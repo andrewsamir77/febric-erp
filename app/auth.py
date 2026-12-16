@@ -175,10 +175,25 @@ PHASE3_KEYS = ["ret_supplier_raw", "ret_supplier_ready", "ret_customer",
 
 
 def migrate_permissions():
+    if not db.query("SELECT 1 FROM app_meta WHERE key = 'perm_pricing' LIMIT 1"):
+        _migrate_pricing()
     if not db.query("SELECT 1 FROM app_meta WHERE key = 'perm_phase3' LIMIT 1"):
         _migrate_phase3()
     if not db.query("SELECT 1 FROM app_meta WHERE key = 'perm_lot_card' LIMIT 1"):
         _migrate_lot_card()
+
+
+def _migrate_pricing():
+    """قايمة التسعير: كل دور بيشوف الأسعار بياخدها مرة واحدة (المحاسبة)."""
+    for r in db.query("SELECT id, is_admin, see_prices FROM roles"):
+        if r["is_admin"] or not r["see_prices"]:
+            continue
+        db.query(
+            "INSERT INTO role_permissions(role_id, screen_key, can_view, can_inquire,"
+            " can_add, can_edit, can_cancel) VALUES (%s,'pricing_queue',TRUE,TRUE,TRUE,FALSE,FALSE)"
+            " ON CONFLICT (role_id, screen_key) DO NOTHING", (r["id"],))
+    db.query("INSERT INTO app_meta(key, value) VALUES ('perm_pricing', '1') "
+             "ON CONFLICT DO NOTHING")
 
 
 def _migrate_phase3():

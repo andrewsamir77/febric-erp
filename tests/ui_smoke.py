@@ -206,6 +206,29 @@ check("التسعير من النافذة حدّث تكلفة اللوط", str(l
 check("المستند بقى مسعّر", db.query("SELECT priced FROM purchases WHERE id = %s",
                                     (res["doc_id"],))[0]["priced"] is True)
 
+# 8) قايمة التسعير: شاشة واحدة بكل الناقص من أي جهاز
+ctx.set_user(session)
+res_q = purchases_svc.create_purchase("raw", "2026-12-16", SUP, 1, "R-UI", "", [
+    {"product_id": 1, "color_id": 1, "kilos": 60, "count_tops": 6}])
+win.open_screen("pricing_queue")
+qt.processEvents()
+pq = win.pages["pricing_queue"]
+check("قايمة التسعير فتحت وفيها المستند الخام الناقص",
+      res_q["doc_id"] in [r["doc_id"] for r in pq.rows], len(pq.rows))
+pq.docs.setCurrentCell(len(pq.rows) - 1, 0)
+qt.processEvents()
+check("سطور المستند ظهرت في القايمة", len(pq.editors) == 1, len(pq.editors))
+for line_id, eds in pq.editors:
+    eds["price"].setValue(Decimal("75"))
+pq.save()
+qt.processEvents()
+lot_q = db.query("SELECT l.cost_per_kg FROM lots l JOIN purchase_lines pl ON pl.lot_id = l.id "
+                 "WHERE pl.doc_id = %s", (res_q["doc_id"],))[0]
+check("التسعير من القايمة حدّث تكلفة اللوط", str(lot_q["cost_per_kg"]) == "75.0000",
+      lot_q["cost_per_kg"])
+check("المستند خرج من القايمة بعد التسعير",
+      res_q["doc_id"] not in [r["doc_id"] for r in pq.rows])
+
 print()
 print("FAILED: " + ", ".join(fails) if fails else "ALL PASSED")
 sys.exit(1 if fails else 0)

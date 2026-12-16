@@ -69,11 +69,17 @@ raw = purchases.create_purchase("raw", "2026-12-14", SUP, DH, "R-NP", "", [
     {"product_id": 1, "color_id": 1, "kilos": 200, "count_tops": 20}])
 raw_lot = db.query("SELECT id, lot_no FROM lots WHERE lot_no = %s",
                    ("R%04d/1" % raw["sys_no"],))[0]
-msg = refused("استلام المصبغة بيرفض لوط خام سعره فاضي", dye.create_dye_receipt,
-              "2026-12-14", DH, WH, "N-2", "", [
-                  {"lot_id": raw_lot["id"], "raw_kilos": 100, "finished_kilos": 90,
-                   "count_tops": 10, "dye_price": 5, "pack_price": 1}])
-check("الرسالة بتقول إن السعر لسه ما اتحددش", msg is not None and "سعر" in (msg or ""), msg)
+rec = dye.create_dye_receipt("2026-12-14", DH, WH, "N-2", "", [
+    {"lot_id": raw_lot["id"], "raw_kilos": 100, "finished_kilos": 90,
+     "count_tops": 10}])
+check("استلام المصبغة بيتسجل من غير أجور", rec["priced"] is False, rec)
+dyed = db.query("SELECT cost_per_kg FROM lots WHERE id = %s", (raw_lot["id"],))[0]
+check("تكلفة اللوط المصبوغ فاضية لحد التسعير", dyed["cost_per_kg"] is None,
+      dyed["cost_per_kg"])
+msg = refused("تسعير الاستلام بيرفض قبل ما الخام يتسعر", dye.set_dye_prices,
+              rec["doc_id"], {dye.lines_with_ids(rec["doc_id"])[0]["id"]:
+                              {"dye_price": 5, "pack_price": 1}})
+check("الرسالة بتقول إن سعر الخام لسه ما اتحددش", msg is not None and "الخام" in (msg or ""), msg)
 refused("مرتجع الخام للمورد بيرفض لوط مش مسعّر", returns.create_supplier_return,
         "raw", "2026-12-14", SUP, "RET-1", "", [
             {"lot_id": raw_lot["id"], "kilos": 10, "count_tops": 1}], dyehouse_id=DH)
@@ -101,17 +107,24 @@ check("سجل التدقيق فيه تسعير",
       bool(db.query("SELECT 1 FROM audit_log WHERE action = 'price' "
                     "AND entity = 'purchases' AND entity_id = %s", (doc_id,))))
 
-# ---------- 4) بعد التسعير الاستلام بيشتغل ----------
-purchases.set_prices(raw["doc_id"], {r["id"]: "60" for r in purchases.lines_with_ids(raw["doc_id"])})
-ok = True
-try:
-    dye.create_dye_receipt("2026-12-15", DH, WH, "N-3", "", [
-        {"lot_id": raw_lot["id"], "raw_kilos": 100, "finished_kilos": 90,
-         "count_tops": 10, "dye_price": 5, "pack_price": 1}])
-except BusinessError as ex:
-    ok = False
-    print("   ", ex)
-check("بعد ما يتسعر الخام الاستلام يشتغل", ok)
+# ---------- 4) قايمة التسعير بتجمع التلاتة من قاعدة البيانات ----------
+from app.services import pricing
+
+q = pricing.queue()
+kinds = sorted({r["doc_type"] for r in q})
+check("القايمة بتجمع الخام والمصبغة في نفس الشاشة", kinds == ["dye", "raw"], kinds)
+
+purchases.set_prices(raw["doc_id"], {r["id"]: "60"
+                                     for r in purchases.lines_with_ids(raw["doc_id"])})
+line = dye.lines_with_ids(rec["doc_id"])[0]
+res5 = dye.set_dye_prices(rec["doc_id"], {line["id"]: {"dye_price": "5", "pack_price": "1"}})
+check("تسعير الاستلام اتحفظ", res5["unpriced_lines"] == 0, res5)
+dyed2 = db.query("SELECT cost_per_kg FROM lots WHERE id = %s", (raw_lot["id"],))[0]
+# (100 × 60) + (100 × 5) + (10 × 1) = 6510 على 90 كيلو = 72.3333
+check("تكلفة الكيلو المصبوغ اتحسبت صح", str(dyed2["cost_per_kg"]) == "72.3333",
+      dyed2["cost_per_kg"])
+check("الإذن خرج من القايمة",
+      rec["doc_id"] not in [r["doc_id"] for r in pricing.queue("dye")])
 
 # ---------- 5) أمين المخزن ما يسعّرش ----------
 rid = users.create_role("أمين مخزن بلا أسعار 2")
@@ -123,11 +136,16 @@ context.set_user(keeper)
 res3 = purchases.create_purchase("ready", "2026-12-15", SUP, WH, "P-NP2", "", [
     {"product_id": 1, "color_id": 1, "kilos": 50, "count_tops": 5}])
 check("أمين المخزن بيسجل الكميات من غير سعر", res3["priced"] is False, res3)
+refused("أمين المخزن ما يفتحش قايمة التسعير", pricing.queue)
 lines3 = purchases.lines_with_ids(res3["doc_id"])
 check("أمين المخزن ما بيشوفش السعر في السطور", lines3[0]["price"] is None)
 refused("أمين المخزن ما يقدرش يسعّر", purchases.set_prices,
         res3["doc_id"], {lines3[0]["id"]: "70"})
 context.set_user(admin)
+kinds3 = sorted({r["doc_type"] for r in pricing.queue()})
+check("قايمة المحاسب فيها أمر الشراء الجاهز الناقص", kinds3 == ["ready"], kinds3)
+check("مستند أمين المخزن ظاهر في القايمة عند المحاسب",
+      res3["doc_id"] in [r["doc_id"] for r in pricing.queue("ready")])
 res4 = purchases.set_prices(res3["doc_id"], {lines3[0]["id"]: "70"})
 check("المحاسب سعّر مستند أمين المخزن", res4["unpriced_lines"] == 0, res4)
 

@@ -215,8 +215,11 @@ class DyeReceiptScreen(QWidget):
                       else (lot["color"] or "")),
             "raw_kilos": Decimal(str(raw)), "finished_kilos": Decimal(str(fin)),
             "count_tops": count,
-            "dye_price": Decimal(str(self.dye_price.value())),
-            "pack_price": Decimal(str(self.pack_price.value())),
+            # صفر = لسه ما اتحددش: الأجور بتتدخل بعدين من قايمة التسعير
+            "dye_price": (None if self.dye_price.value() == 0
+                          else Decimal(str(self.dye_price.value()))),
+            "pack_price": (None if self.pack_price.value() == 0
+                           else Decimal(str(self.pack_price.value()))),
             "lot_kilos": Decimal(str(lot["kilos"])),
             "lot_cpk": dec(lot["cost_per_kg"]),
         })
@@ -237,8 +240,8 @@ class DyeReceiptScreen(QWidget):
         for i, ln in enumerate(self.lines, 1):
             # نفس حساب الحفظ: تكلفة الخام كله + الصباغة + التعبئة
             raw_cost = ln["lot_kilos"] * ln["lot_cpk"]
-            dye_cost = ln["raw_kilos"] * ln["dye_price"]
-            pack_cost = Decimal(ln["count_tops"]) * ln["pack_price"]
+            dye_cost = ln["raw_kilos"] * dec(ln["dye_price"])
+            pack_cost = Decimal(ln["count_tops"]) * dec(ln["pack_price"])
             line_total = raw_cost + dye_cost + pack_cost
             total += line_total
             cpk = (line_total / ln["finished_kilos"]) if ln["finished_kilos"] else Decimal(0)

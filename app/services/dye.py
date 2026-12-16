@@ -3,14 +3,32 @@
 from decimal import Decimal
 
 from app import db
-from app.errors import BusinessError
+from app.errors import BusinessError, NotAllowed, NotFound
 from app.money import D, money
 from app.repos import docs, dye as repo
-from app.services import audit, perm, stock
+from app.services import audit, context, perm, stock
 
 
 def raw_lots_for_dyehouse(dyehouse_id):
     return repo.raw_lots(dyehouse_id)
+
+
+def _opt(value):
+    """رقم اختياري: فاضي = None (يعني لسه ما اتحددش)."""
+    if value is None or value == "":
+        return None
+    return D(value)
+
+
+def _raw_price(cur, lot):
+    """سعر كيلو الخام: من أمر الشراء اللي عمل اللوط، أو من تكلفة اللوط لو موجودة."""
+    cur.execute("SELECT price FROM purchase_lines WHERE lot_id = %s", (lot["id"],))
+    row = cur.fetchone()
+    if row and row["price"] is not None:
+        return D(row["price"])
+    if lot["cost_per_kg"] is not None:
+        return D(lot["cost_per_kg"])
+    return None
 
 
 def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines):
@@ -22,9 +40,13 @@ def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines
     if not lines:
         raise BusinessError("ضيف سطر واحد على الأقل")
 
+    priced = all(ln.get("dye_price") not in (None, "") and
+                 ln.get("pack_price") not in (None, "") for ln in lines)
+
     with db.transaction() as cur:
         sys_no = docs.next_sys_no(cur, "dye_receipts")
-        doc_id = repo.insert(cur, sys_no, serial, doc_date, dyehouse_id, warehouse_id, notes)
+        doc_id = repo.insert(cur, sys_no, serial, doc_date, dyehouse_id, warehouse_id,
+                             notes, priced=priced)
 
         for i, ln in enumerate(lines, 1):
             cur.execute("SELECT * FROM lots WHERE id = %s FOR UPDATE", (ln["lot_id"],))
@@ -37,16 +59,11 @@ def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines
                 raise BusinessError(f"سطر {i}: اللوط {lot['lot_no']} اتبعت لمصبغة تانية")
             if lot["received"]:
                 raise BusinessError(f"سطر {i}: اللوط {lot['lot_no']} اتستلم قبل كده")
-            if lot["cost_per_kg"] is None:
-                raise BusinessError(
-                    f"سطر {i}: اللوط {lot['lot_no']} سعره لسه ما اتحددش — "
-                    "لازم تسعير أمر الشراء الأول علشان التكلفة تتحسب صح.")
-
             raw_k = D(ln["raw_kilos"])
             fin_k = D(ln["finished_kilos"])
             count = int(ln["count_tops"])
-            dye_p = D(ln["dye_price"])
-            pack_p = D(ln["pack_price"])
+            dye_p = _opt(ln.get("dye_price"))
+            pack_p = _opt(ln.get("pack_price"))
             if raw_k <= 0:
                 raise BusinessError(f"سطر {i}: الكيلو الخام لازم يكون أكبر من صفر")
 
@@ -63,15 +80,22 @@ def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines
                     f"({base_c} توب متبقي للوط {lot['lot_no']})")
             if fin_k <= 0:
                 raise BusinessError(f"سطر {i}: الكيلو النهائي لازم يكون أكبر من صفر")
-            if count < 0 or dye_p < 0 or pack_p < 0:
+            if count < 0 or (dye_p or 0) < 0 or (pack_p or 0) < 0:
                 raise BusinessError(f"سطر {i}: الأرقام ما ينفعش تكون سالبة")
 
-            raw_cost = base_k * D(lot["cost_per_kg"])
-            total = raw_cost + raw_k * dye_p + D(count) * pack_p
-            cost_per_kg = (total / fin_k).quantize(Decimal("0.0001"))
-
+            raw_price = _raw_price(cur, lot)
+            if priced and raw_price is None:
+                raise BusinessError(
+                    f"سطر {i}: اللوط {lot['lot_no']} سعره لسه ما اتحددش — سعّر أمر "
+                    "الشراء الأول، أو سيب أجور الصباغة فاضية وحددها بعدين.")
+            if priced:
+                total = money(base_k * raw_price + raw_k * dye_p + D(count) * pack_p)
+                cost_per_kg = (D(total) / fin_k).quantize(Decimal("0.0001"))
+            else:
+                total = None
+                cost_per_kg = None
             repo.insert_line(cur, doc_id, lot["id"], raw_k, fin_k, count, dye_p, pack_p,
-                             money(total), cost_per_kg)
+                             total, cost_per_kg)
             # الرصيد بيتحدّث من دفتر المخزون تحت (stock.post)، مش هنا،
             # علشان مايتحسبش مرتين
             cur.execute(
@@ -81,8 +105,8 @@ def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines
             stock.post(cur, "dye_receipt", doc_id, lot["id"], warehouse_id, fin_k, count,
                        doc_line_id=lot["id"])
         audit.record(cur, "create", "dye_receipts", doc_id, f"{sys_no}/{serial}",
-                     f"{len(lines)} سطر")
-    return {"sys_no": sys_no, "doc_id": doc_id}
+                     f"{len(lines)} سطر" + ("" if priced else " — بدون أجور (ناقص تسعير)"))
+    return {"sys_no": sys_no, "doc_id": doc_id, "priced": priced}
 
 
 def dye_docs(limit=200):
@@ -91,3 +115,71 @@ def dye_docs(limit=200):
 
 def dye_lines(doc_id):
     return perm.hide_money(repo.lines(doc_id))
+
+
+def set_dye_prices(doc_id, prices):
+    """تسعير استلام مصبغة محفوظ: أجور الصباغة والتعبئة لكل سطر.
+
+    التكلفة زي الاستلام العادي: (الخام × سعره) + (كيلو الصباغة × أجرها)
+    + (العدد × التعبئة)، مقسومة على الكيلو النهائي. محتاج سعر الخام يكون معروف.
+    """
+    if not prices:
+        raise BusinessError("مفيش أسعار اتكتبت.")
+    with db.transaction() as cur:
+        doc = repo.get_doc(cur, doc_id)
+        if not doc:
+            raise NotFound("إذن الاستلام مش موجود.")
+        perm.require("dye_receipt", "edit")
+        if not perm.can_see_prices():
+            raise NotAllowed("تسعير إذن الاستلام محتاج صلاحية «يشوف الأسعار».")
+        if doc["status"] != "posted":
+            raise BusinessError("الإذن ملغي، مينفعش يتسعر.")
+        rows = repo.lines_with_ids(doc_id)
+        if not rows:
+            raise BusinessError("الإذن مفيش فيه سطور.")
+        from app.repos import docs as docs_repo
+        head = docs_repo.header(cur, "dye_receipts", doc_id)
+        docs_repo.save_version(cur, "dye_receipts", doc_id, head["version"],
+                               docs_repo.snapshot(cur, "dye_receipts", doc_id))
+        priced_lines = 0
+        for row in rows:
+            value = prices.get(row["id"])
+            if not value:
+                continue
+            dye_p = _opt(value.get("dye_price"))
+            pack_p = _opt(value.get("pack_price"))
+            if dye_p is None or pack_p is None:
+                raise BusinessError(
+                    f"سطر اللوط {row['lot_no']}: لازم أجر الصباغة وأجر التعبئة الاتنين.")
+            if row["raw_price"] is None:
+                raise BusinessError(
+                    f"سطر اللوط {row['lot_no']}: سعر الخام لسه ما اتحددش — "
+                    "سعّر أمر الشراء الأول.")
+            base_k = D(row["raw_kilos"])
+            fin_k = D(row["finished_kilos"])
+            total = money(base_k * D(row["raw_price"]) + base_k * dye_p
+                          + int(row["count_tops"]) * pack_p)
+            cost_per_kg = (D(total) / fin_k).quantize(Decimal("0.0001"))
+            repo.set_line_prices(cur, row["id"], dye_p, pack_p, total, cost_per_kg)
+            cur.execute("UPDATE lots SET cost_per_kg = %s WHERE id = %s",
+                        (cost_per_kg, row["lot_id"]))
+            priced_lines += 1
+        left = int(db.query(
+            "SELECT COUNT(*) AS n FROM dye_receipt_lines WHERE doc_id = %s "
+            "AND cost_per_kg IS NULL", (doc_id,))[0]["n"])
+        if left == 0:
+            repo.mark_priced(cur, doc_id, context.user_id())
+        docs_repo.bump_version(cur, "dye_receipts", doc_id)
+        audit.record(cur, "price", "dye_receipts", doc_id,
+                     f"{head['sys_no']}/{head['serial']}",
+                     f"تسعير {priced_lines} سطر" + ("" if left == 0 else f" — فاضل {left}"))
+    return {"doc_id": doc_id, "unpriced_lines": left}
+
+
+def unpriced_docs(limit=200):
+    """أذون استلام مصبغة لسه بدون أجور."""
+    return perm.hide_money(repo.unpriced(limit))
+
+
+def lines_with_ids(doc_id):
+    return perm.hide_money(repo.lines_with_ids(doc_id))
