@@ -1,6 +1,7 @@
 import configparser
 import os
 import sys
+import threading
 from contextlib import contextmanager
 
 import psycopg2
@@ -11,7 +12,11 @@ if getattr(sys, "frozen", False):
 else:
     BASE_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
-_conn = None
+# اتصال لكل thread: الواجهة بتشتغل على الـ main thread، وأي شغل في الخلفية
+# بياخد اتصاله لوحده، فمفيش اتصال مشترك بين اتنين.
+_local = threading.local()
+
+MIGRATIONS_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)), "migrations")
 
 
 def _read_ini(path):
@@ -44,20 +49,21 @@ def _cfg():
 
 
 def conn():
-    global _conn
-    if _conn is None or _conn.closed:
-        _conn = psycopg2.connect(connect_timeout=5, **_cfg())
-    return _conn
+    c = getattr(_local, "conn", None)
+    if c is None or c.closed:
+        c = psycopg2.connect(connect_timeout=5, **_cfg())
+        _local.conn = c
+    return c
 
 
 def reset():
-    global _conn
+    c = getattr(_local, "conn", None)
     try:
-        if _conn is not None:
-            _conn.close()
+        if c is not None:
+            c.close()
     except Exception:
         pass
-    _conn = None
+    _local.conn = None
 
 
 def query(sql, params=None):
@@ -94,10 +100,53 @@ def transaction():
         raise
 
 
+def migrations():
+    """ملفات الترقية المرقّمة: [(رقم, اسم الملف)] مرتبة."""
+    if not os.path.isdir(MIGRATIONS_DIR):
+        return []
+    out = []
+    for name in os.listdir(MIGRATIONS_DIR):
+        if not name.endswith(".sql"):
+            continue
+        try:
+            version = int(name.split("_", 1)[0])
+        except ValueError:
+            continue
+        out.append((version, name))
+    return sorted(out)
+
+
+def schema_version():
+    rows = query("SELECT COALESCE(MAX(version), 0) AS v FROM schema_version")
+    return int(rows[0]["v"]) if rows else 0
+
+
+def migrate():
+    """بيطبّق أي ترقية لسه ما اتطبقتش، كل ملف في معاملة واحدة، وبيسجلها
+    في schema_version. آمن لو اتشغل أكتر من مرة."""
+    applied = []
+    with transaction() as cur:
+        cur.execute(
+            "CREATE TABLE IF NOT EXISTS schema_version ("
+            " version INT PRIMARY KEY, name TEXT NOT NULL,"
+            " applied_at TIMESTAMPTZ NOT NULL DEFAULT now())")
+        cur.execute("SELECT COALESCE(MAX(version), 0) AS v FROM schema_version")
+        current = int(cur.fetchone()["v"])
+        for version, name in migrations():
+            if version <= current:
+                continue
+            with open(os.path.join(MIGRATIONS_DIR, name), encoding="utf-8") as f:
+                cur.execute(f.read())
+            cur.execute("INSERT INTO schema_version(version, name) VALUES (%s, %s)",
+                        (version, name))
+            applied.append(name)
+    return applied
+
+
 def init_schema():
-    path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "schema.sql")
-    with open(path, encoding="utf-8") as f:
-        query(f.read())
+    """بيجهّز قاعدة البيانات: يطبّق الترقيات الناقصة، ويحط الأدوار والمستخدم
+    الافتراضي لو القاعدة جديدة."""
+    migrate()
     from app import auth
     try:
         auth.seed_defaults()
@@ -107,3 +156,4 @@ def init_schema():
         auth.migrate_permissions()
     except psycopg2.errors.UniqueViolation:
         pass
+    auth.flag_default_admin_password()

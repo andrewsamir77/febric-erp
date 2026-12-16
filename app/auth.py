@@ -32,10 +32,12 @@ class Session:
     def __init__(self, user, perms):
         self.user_id = user["id"]
         self.username = user["username"]
+        self.email = user.get("email") or ""
         self.full_name = user["full_name"]
         self.role_name = user["role_name"]
         self.is_admin = user["is_admin"]
         self._see_prices = user["see_prices"]
+        self.must_change_password = bool(user.get("must_change_password"))
         self.perms = perms
 
     @property
@@ -49,12 +51,16 @@ class Session:
         return self.is_admin or (key in self.perms and self.perms[key][1])
 
 
-def login(username, password):
+def login(identity, password):
+    """الدخول بالإيميل أو باسم المستخدم (الاسم لسه شغال للمستخدمين القدام)."""
+    identity = (identity or "").strip()
     rows = db.query(
         "SELECT u.id, u.username, u.full_name, u.password_hash, u.active, "
+        "u.email, u.must_change_password, "
         "r.id AS role_id, r.name AS role_name, r.is_admin, r.see_prices "
-        "FROM users u JOIN roles r ON r.id = u.role_id WHERE u.username = %s",
-        (username,),
+        "FROM users u JOIN roles r ON r.id = u.role_id "
+        "WHERE lower(u.email) = lower(%s) OR u.username = %s",
+        (identity, identity),
     )
     if not rows:
         return None
@@ -68,7 +74,43 @@ def login(username, password):
             (u["role_id"],),
         )
     }
+    db.query("UPDATE users SET last_login_at = now() WHERE id = %s", (u["id"],))
     return Session(u, perms)
+
+
+def change_password(user_id, old_password, new_password, confirm=None):
+    """تغيير كلمة المرور بعد التحقق من القديمة."""
+    from app.errors import BusinessError
+    if confirm is not None and new_password != confirm:
+        raise BusinessError("كلمتا المرور الجديدتين مش زي بعض")
+    if len(new_password or "") < 6:
+        raise BusinessError("كلمة المرور لازم 6 حروف أو أرقام على الأقل")
+    if new_password == old_password:
+        raise BusinessError("كلمة المرور الجديدة لازم تختلف عن القديمة")
+    rows = db.query("SELECT password_hash FROM users WHERE id = %s", (user_id,))
+    if not rows or not verify_password(old_password, rows[0]["password_hash"]):
+        raise BusinessError("كلمة المرور الحالية غلط")
+    with db.transaction() as cur:
+        cur.execute(
+            "UPDATE users SET password_hash = %s, must_change_password = FALSE WHERE id = %s",
+            (hash_password(new_password), user_id))
+        from app.services import audit
+        audit.record(cur, "edit", "users", entity_id=user_id,
+                     details="تغيير كلمة المرور")
+    return True
+
+
+def flag_default_admin_password():
+    """لو admin لسه على كلمة المرور الافتراضية، لازم يغيّرها أول دخول."""
+    rows = db.query(
+        "SELECT id, password_hash FROM users WHERE username = 'admin' AND active")
+    if not rows:
+        return False
+    if verify_password("admin", rows[0]["password_hash"]):
+        db.query("UPDATE users SET must_change_password = TRUE WHERE id = %s",
+                 (rows[0]["id"],))
+        return True
+    return False
 
 
 def seed_defaults():
