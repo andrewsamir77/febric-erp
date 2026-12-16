@@ -6,7 +6,9 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox,
                                QPushButton, QTableWidget, QTableWidgetItem,
                                QTabWidget, QVBoxLayout, QWidget)
 
-from app import auth, db
+from app import auth
+from app.errors import BusinessError
+from app.services import users as users_svc
 
 
 class UsersWidget(QWidget):
@@ -52,10 +54,9 @@ class UsersWidget(QWidget):
 
     def refresh(self):
         self.role.clear()
-        for r in db.query("SELECT id, name FROM roles ORDER BY id"):
+        for r in users_svc.roles():
             self.role.addItem(r["name"], r["id"])
-        self.users = db.query(
-            "SELECT u.*, r.name AS role_name FROM users u JOIN roles r ON r.id=u.role_id ORDER BY u.id")
+        self.users = users_svc.users()
         self.grid.blockSignals(True)
         self.grid.setRowCount(len(self.users))
         for i, u in enumerate(self.users):
@@ -102,20 +103,11 @@ class UsersWidget(QWidget):
             QMessageBox.warning(self, "تنبيه", "ما ينفعش توقف المستخدم اللي داخل بيه")
             return
         try:
-            if self.current_id is None:
-                db.query("INSERT INTO users(username, full_name, password_hash, role_id, active) "
-                         "VALUES (%s,%s,%s,%s,%s)",
-                         (username, self.full_name.text().strip(), auth.hash_password(pw),
-                          self.role.currentData(), self.active.isChecked()))
-            else:
-                db.query("UPDATE users SET username=%s, full_name=%s, role_id=%s, active=%s WHERE id=%s",
-                         (username, self.full_name.text().strip(), self.role.currentData(),
-                          self.active.isChecked(), self.current_id))
-                if pw:
-                    db.query("UPDATE users SET password_hash=%s WHERE id=%s",
-                             (auth.hash_password(pw), self.current_id))
-        except errors.UniqueViolation:
-            QMessageBox.warning(self, "تنبيه", "اسم المستخدم ده موجود قبل كده")
+            users_svc.save_user(self.current_id, username, self.full_name.text().strip(),
+                                self.role.currentData(), self.active.isChecked(),
+                                pw or None)
+        except BusinessError as ex:
+            QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
             QMessageBox.critical(self, "خطأ", str(ex))
@@ -167,7 +159,7 @@ class RolesWidget(QWidget):
         self.refresh()
 
     def refresh(self, select_id=None):
-        roles = db.query("SELECT id, name FROM roles ORDER BY id")
+        roles = users_svc.roles()
         self.list.blockSignals(True)
         self.list.clear()
         self.role_ids = [r["id"] for r in roles]
@@ -192,9 +184,8 @@ class RolesWidget(QWidget):
         if idx < 0 or idx >= len(self.role_ids):
             return
         rid = self.role_ids[idx]
-        role = db.query("SELECT * FROM roles WHERE id=%s", (rid,))[0]
-        perms = {p["screen_key"]: p for p in
-                 db.query("SELECT * FROM role_permissions WHERE role_id=%s", (rid,))}
+        role = users_svc.role(rid)
+        perms = {p["screen_key"]: p for p in users_svc.permissions(rid)}
         self.is_admin_role = role["is_admin"]
         self.name.setText(role["name"])
         self.prices.setChecked(role["see_prices"] or role["is_admin"])
@@ -209,8 +200,7 @@ class RolesWidget(QWidget):
     def new_role(self):
         try:
             n = len(self.role_ids) + 1
-            rid = db.query("INSERT INTO roles(name) VALUES (%s) RETURNING id",
-                           (f"دور جديد {n}",))[0]["id"]
+            rid = users_svc.create_role(f"دور جديد {n}")
         except Exception as ex:
             QMessageBox.critical(self, "خطأ", str(ex))
             return
@@ -226,19 +216,13 @@ class RolesWidget(QWidget):
             QMessageBox.warning(self, "تنبيه", "اكتب اسم الدور")
             return
         try:
-            if self.is_admin_role:
-                db.query("UPDATE roles SET name=%s WHERE id=%s", (name, rid))
-            else:
-                with db.transaction() as cur:
-                    cur.execute("UPDATE roles SET name=%s, see_prices=%s WHERE id=%s",
-                                (name, self.prices.isChecked(), rid))
-                    cur.execute("DELETE FROM role_permissions WHERE role_id=%s", (rid,))
-                    for r, (key, _) in enumerate(auth.SCREENS):
-                        edit = self.grid.item(r, 2).checkState() == Qt.CheckState.Checked
-                        view = self.grid.item(r, 1).checkState() == Qt.CheckState.Checked or edit
-                        if view:
-                            cur.execute("INSERT INTO role_permissions(role_id, screen_key, can_view, can_edit) "
-                                        "VALUES (%s,%s,TRUE,%s)", (rid, key, edit))
+            perms = []
+            for r, (key, _) in enumerate(auth.SCREENS):
+                edit = self.grid.item(r, 2).checkState() == Qt.CheckState.Checked
+                view = self.grid.item(r, 1).checkState() == Qt.CheckState.Checked or edit
+                perms.append((key, view, edit))
+            users_svc.save_role_full(rid, name,
+                                     self.prices.isChecked() or self.is_admin_role, perms)
         except errors.UniqueViolation:
             QMessageBox.warning(self, "تنبيه", "اسم الدور ده موجود قبل كده")
             return

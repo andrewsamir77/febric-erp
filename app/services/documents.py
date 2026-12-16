@@ -1,0 +1,140 @@
+"""التعديل والإلغاء: مفيش حذف فعلي لأي مستند مرحّل.
+
+• الإلغاء: المستند الأصلي بيفضل ظاهر بحالة «ملغي» مع السبب، وأثره على المخزون
+  بيتعكس بحركات عكسية في الدفتر (append-only)، وبنسجل في سجل التدقيق.
+• التعديل: بنحفظ نسخة المستند القديمة، وبنعكس أثرها، وبنرحّل الجديدة، في
+  transaction واحدة. لو التعديل هيكسر مستندات لاحقة (الرصيد هيبقى أقل من صفر)
+  بيترفض برسالة عربية واضحة.
+• التحويلات وأذون الاستلام من المصبغة بتغيّر خصائص اللوط نفسه (مخزن/مرحلة/تكلفة)،
+  فإلغاؤها محتاج مستند عكسي مخصوص — بيترفض دلوقتي برسالة واضحة.
+"""
+
+from decimal import Decimal
+
+from app import db
+from app.errors import BusinessError, DocumentLocked, NotFound
+from app.money import D, money, qty
+from app.repos import docs as docs_repo, sales as sales_repo
+from app.services import audit, sales as sales_svc, stock
+
+# أنواع الحركات اللي بيعكسها كل مستند
+LEDGER_TYPES = {
+    "purchases": ("purchase_ready",),
+    "sales_invoices": ("sale",),
+    "returns_customer": ("return_customer",),
+    "returns_supplier": ("return_supplier_ready",),
+}
+
+# مستندات بتغيّر خصائص اللوط: الإلغاء لسه مش مدعوم
+STRUCTURAL = ("dye_receipts", "transfers", "dye_transfers")
+
+
+def _doc_types(table):
+    if table in STRUCTURAL:
+        raise BusinessError(
+            f"إلغاء {docs_repo.label(table)} لسه مش مدعوم، لأنه بيغيّر بيانات اللوط نفسه "
+            "(المخزن أو المرحلة أو التكلفة) وبيحتاج مستند عكسي مخصوص.")
+    if table not in LEDGER_TYPES:
+        raise NotFound("نوع المستند غير معروف.")
+    return LEDGER_TYPES[table]
+
+
+def _rows(cur, table, doc_id):
+    types = list(_doc_types(table))
+    cur.execute(
+        "SELECT id, lot_id, warehouse_id, kilos, count_tops FROM stock_ledger "
+        "WHERE doc_id = %s AND doc_type = ANY(%s) ORDER BY id", (doc_id, types))
+    return cur.fetchall()
+
+
+def _balance_map(cur, rows):
+    seen = {}
+    for r in rows:
+        key = (r["lot_id"], r["warehouse_id"])
+        if key in seen:
+            continue
+        cur.execute("SELECT kilos FROM stock_balances WHERE lot_id = %s AND warehouse_id = %s",
+                    key)
+        row = cur.fetchone()
+        seen[key] = D(row["kilos"]) if row else Decimal("0")
+    return seen
+
+
+def _reverse(cur, table, doc_id, reason):
+    """يعكس أثر المستند على المخزون، وبيرفض لو هيكسر مستندات لاحقة."""
+    rows = _rows(cur, table, doc_id)
+    if not rows:
+        return 0
+    before = _balance_map(cur, rows)
+    for r in rows:
+        stock.post(cur, f"{table}_reverse", doc_id, r["lot_id"], r["warehouse_id"],
+                   -D(r["kilos"]), -int(r["count_tops"]),
+                   note=f"عكس أثر مستند: {reason}"[:200])
+    for (lot_id, warehouse_id), old in before.items():
+        cur.execute("SELECT b.kilos, l.lot_no FROM stock_balances b "
+                    "JOIN lots l ON l.id = b.lot_id "
+                    "WHERE b.lot_id = %s AND b.warehouse_id = %s", (lot_id, warehouse_id))
+        now = cur.fetchone()
+        new_k = D(now["kilos"]) if now else Decimal("0")
+        if new_k < 0 and old >= 0:
+            raise DocumentLocked(
+                f"مينفعش نعمل الحركة دي: رصيد اللوط {now['lot_no']} هيبقى سالب "
+                f"({qty(new_k)} كيلو) بعد العكس. فيه مستندات لاحقة اتعملت على اللوط ده، "
+                "الغِها أو عدّلها الأول.")
+    return len(rows)
+
+
+def cancel_document(table, doc_id, reason):
+    """إلغاء مستند: الأصل بيفضل بحالة ملغي، وأثره بيتعكس."""
+    reason = (reason or "").strip()
+    if not reason:
+        raise BusinessError("اكتب سبب الإلغاء.")
+    _doc_types(table)
+    with db.transaction() as cur:
+        head = docs_repo.header(cur, table, doc_id)
+        if head["status"] == "cancelled":
+            raise BusinessError("المستند ملغي قبل كده.")
+        docs_repo.save_version(cur, table, doc_id, head["version"],
+                               docs_repo.snapshot(cur, table, doc_id))
+        _reverse(cur, table, doc_id, f"إلغاء — {reason}")
+        docs_repo.set_status(cur, table, doc_id, "cancelled", reason,
+                             _user_id())
+        docs_repo.bump_version(cur, table, doc_id)
+        if table == "purchases":
+            cur.execute("UPDATE lots SET status = 'void' WHERE id IN "
+                        "(SELECT lot_id FROM purchase_lines WHERE doc_id = %s)", (doc_id,))
+        audit.record(cur, "cancel", table, doc_id, f"{head['sys_no']}/{head['serial']}",
+                     f"إلغاء: {reason}")
+    return {"doc_id": doc_id, "status": "cancelled"}
+
+
+def edit_sales_invoice(doc_id, doc_date, customer_id, sales_rep_id, payment, serial,
+                       notes, lines, warehouse_id=None):
+    """تعديل فاتورة بيع: نسخة قديمة محفوظة + عكس الأثر القديم + ترحيل الجديد."""
+    if not lines:
+        raise BusinessError("ضيف سطر واحد على الأقل")
+    with db.transaction() as cur:
+        head = docs_repo.header(cur, "sales_invoices", doc_id)
+        if head["status"] != "posted":
+            raise BusinessError("الفاتورة ملغية، مينفعش تتعدل.")
+        docs_repo.save_version(cur, "sales_invoices", doc_id, head["version"],
+                               docs_repo.snapshot(cur, "sales_invoices", doc_id))
+        _reverse(cur, "sales_invoices", doc_id, "تعديل الفاتورة")
+        sales_repo.delete_lines(cur, doc_id)
+        sales_repo.update_header(cur, doc_id, doc_date, customer_id, sales_rep_id,
+                                 warehouse_id, payment, serial, notes)
+        total = sales_svc.post_lines(cur, doc_id, lines, warehouse_id)
+        sales_repo.set_total(cur, doc_id, total)
+        docs_repo.bump_version(cur, "sales_invoices", doc_id)
+        audit.record(cur, "edit", "sales_invoices", doc_id, f"{head['sys_no']}/{serial}",
+                     f"تعديل — الإجمالي الجديد {money(total)}")
+    return {"doc_id": doc_id, "total": total}
+
+
+def versions(table, doc_id):
+    return docs_repo.versions(table, doc_id)
+
+
+def _user_id():
+    from app.services import context
+    return context.user_id()

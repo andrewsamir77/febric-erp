@@ -7,7 +7,8 @@ from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel,
                                QLineEdit, QMessageBox, QPushButton, QSpinBox,
                                QTabWidget, QVBoxLayout, QWidget)
 
-from app import db, erp
+from app import erp
+from app.services import codes as codes_svc
 from app.ui.doc_common import (HistoryPanel, date_edit, fill_combo, money,
                                put_row, qty, table)
 from app.ui.purchase_screen import count_spin, kilos_spin, price_spin
@@ -94,8 +95,7 @@ class DyeReceiptScreen(QWidget):
         line.addWidget(QLabel("اللون بعد الصباغة"))
         self.new_color = QComboBox()
         self.new_color.setMinimumWidth(120)
-        fill_combo(self.new_color,
-                   db.query("SELECT id, name FROM colors WHERE active ORDER BY name"),
+        fill_combo(self.new_color, codes_svc.active("colors"),
                    lambda r: r["name"], keep_empty=True)
         line.addWidget(self.new_color)
         line.addWidget(QLabel("كيلو خام"))

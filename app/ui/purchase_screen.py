@@ -7,31 +7,20 @@ from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel,
                                QLineEdit, QMessageBox, QPushButton, QSpinBox,
                                QTabWidget, QVBoxLayout, QWidget)
 
-from app import db, erp
-from app.ui.doc_common import (HistoryPanel, code_field, date_edit, fill_combo,
-                               money, put_row, qty, table)
+from app import erp
+from app.services import codes as codes_svc
+from app.ui.doc_common import (DecimalEdit, HistoryPanel, code_field, date_edit,
+                               fill_combo, money, put_row, qty, table)
 
 
 def kilos_spin():
-    s = QDoubleSpinBox()
-    s.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
-    s.setDecimals(3)
-    s.setMaximum(1_000_000)
-    s.setMinimum(0)
-    s.setFixedWidth(110)
-    s.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    return s
+    """وزن: 3 خانات عشرية (الكيلو والجرام)، أرقام هندية وفاصلة عربية مقبولة."""
+    return DecimalEdit(places=3, width=110, label="الكيلو", example="1.350")
 
 
 def price_spin():
-    s = QDoubleSpinBox()
-    s.setButtonSymbols(QDoubleSpinBox.ButtonSymbols.NoButtons)
-    s.setDecimals(2)
-    s.setMaximum(10_000_000)
-    s.setMinimum(0)
-    s.setFixedWidth(110)
-    s.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    return s
+    """سعر الكيلو: خانتين عشريتين للعرض والإدخال."""
+    return DecimalEdit(places=2, width=110, label="سعر الكيلو", example="165.25")
 
 
 def count_spin():
@@ -137,7 +126,7 @@ class PurchaseScreen(QWidget):
         line.addWidget(QLabel("الصنف"))
         self.product = QComboBox()
         self.product.setMinimumWidth(160)
-        fill_combo(self.product, db.query("SELECT id, name FROM products WHERE active ORDER BY name"),
+        fill_combo(self.product, codes_svc.active("products"),
                    lambda r: r["name"], keep_empty=True)
         line.addWidget(self.product)
 
@@ -147,8 +136,7 @@ class PurchaseScreen(QWidget):
             line.addWidget(QLabel("اللون"))
             self.color = QComboBox()
             self.color.setMinimumWidth(130)
-            fill_combo(self.color,
-                       db.query("SELECT id, name FROM colors WHERE active ORDER BY name"),
+            fill_combo(self.color, codes_svc.active("colors"),
                        lambda r: r["name"], keep_empty=True)
             line.addWidget(self.color)
 

@@ -5,32 +5,92 @@ from decimal import Decimal
 from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDateEdit, QFrame,
                                QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-                               QPushButton, QTableWidget, QTableWidgetItem,
-                               QVBoxLayout, QWidget)
+                               QMessageBox, QPushButton, QTableWidget,
+                               QTableWidgetItem, QVBoxLayout, QWidget)
+
+from app.errors import ValidationError
+from app.money import (fmt_money, fmt_qty, parse_money, parse_price,
+                       parse_weight)
 
 
 def money(v):
+    """الفلوس من مكان واحد (app.money) — خانتين و ROUND_HALF_UP."""
     if v is None:
         return "—"
     try:
-        d = Decimal(str(v))
+        return fmt_money(v)
     except Exception:
         return "—"
-    # العلامة السالبة على الشمال حتى في الاتجاه العربي
-    return ("\u200e" if d < 0 else "") + f"{d:,.2f}"
 
 
 def qty(v):
+    """الوزن من مكان واحد (app.money) — 3 خانات عشرية."""
     if v is None:
         return "—"
     try:
-        d = Decimal(str(v))
+        return fmt_qty(v)
     except Exception:
         return "—"
-    s = f"{d:,.3f}"
-    if "." in s:
-        s = s.rstrip("0").rstrip(".")
-    return ("\u200e" if d < 0 else "") + s
+
+
+class DecimalEdit(QLineEdit):
+    """خانة إدخال رقم عشرية: أرقام هندية، فاصلة عربية أو إنجليزية،
+    وترفض اللي أكتر من الخانات المسموحة برسالة عربية واضحة."""
+
+    def __init__(self, places=3, width=110, label="الوزن", example="1.350"):
+        super().__init__()
+        self._places = places
+        self._label = label
+        self._example = example
+        self._value = Decimal("0")
+        self.setFixedWidth(width)
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setText("0")
+        self.editingFinished.connect(self._commit)
+
+    def places(self):
+        return self._places
+
+    def set_places(self, places, label=None, example=None):
+        self._places = places
+        if label:
+            self._label = label
+        if example:
+            self._example = example
+
+    def _parse(self, text):
+        if self._places == 3:
+            return parse_weight(text, self._label)
+        if self._places == 2:
+            return parse_money(text, self._label)
+        return parse_price(text, self._label)
+
+    def _format(self, value):
+        if self._places == 3:
+            return fmt_qty(value, trim=False)
+        return f"{value:.{self._places}f}"
+
+    def value(self):
+        return self._value
+
+    def setValue(self, value):
+        try:
+            self._value = self._parse(str(value)) if not isinstance(value, Decimal) else value
+        except Exception:
+            self._value = Decimal(str(value)) if value is not None else Decimal("0")
+        self.setText(self._format(self._value))
+
+    def _commit(self):
+        raw = self.text()
+        try:
+            parsed = self._parse(raw)
+        except ValidationError as ex:
+            QMessageBox.warning(self, "تنبيه", str(ex))
+            self.setText(self._format(self._value))
+            self.selectAll()
+            return
+        self._value = parsed
+        self.setText(self._format(parsed))
 
 
 def date_edit():

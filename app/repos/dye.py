@@ -1,0 +1,61 @@
+"""استعلامات الاستلام من المصبغة."""
+
+from app import db
+
+
+def insert(cur, sys_no, serial, doc_date, dyehouse_id, warehouse_id, notes):
+    cur.execute(
+        "INSERT INTO dye_receipts(sys_no, serial, doc_date, dyehouse_id, warehouse_id, notes) "
+        "VALUES (%s,%s,%s,%s,%s,%s) RETURNING id",
+        (sys_no, serial or "", doc_date, dyehouse_id, warehouse_id, notes or ""))
+    return cur.fetchone()["id"]
+
+
+def insert_line(cur, doc_id, lot_id, raw_kilos, finished_kilos, count_tops,
+                dye_price, pack_price, total_cost, cost_per_kg):
+    cur.execute(
+        "INSERT INTO dye_receipt_lines(doc_id, lot_id, raw_kilos, finished_kilos, "
+        "count_tops, dye_price, pack_price, total_cost, cost_per_kg) "
+        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+        (doc_id, lot_id, raw_kilos, finished_kilos, count_tops, dye_price, pack_price,
+         total_cost, cost_per_kg))
+
+
+def raw_lots(dyehouse_id):
+    return db.query(
+        "SELECT l.id, l.lot_no, l.kilos, l.count_tops, l.cost_per_kg, "
+        "p.name AS product, c.name AS color "
+        "FROM lots l JOIN products p ON p.id = l.product_id "
+        "LEFT JOIN colors c ON c.id = l.color_id "
+        "WHERE l.stage = 'raw' AND l.received = FALSE AND l.dyehouse_id = %s "
+        "ORDER BY l.id", (dyehouse_id,))
+
+
+def docs(limit=200):
+    return db.query(
+        "SELECT r.id, r.sys_no, r.serial, r.doc_date, d.name AS party, w.name AS dest, "
+        "r.status, COALESCE(SUM(l.raw_kilos), 0) AS raw_kilos, "
+        "COALESCE(SUM(l.finished_kilos), 0) AS finished_kilos, "
+        "COALESCE(SUM(l.count_tops), 0) AS count_tops, "
+        "COALESCE(SUM(l.total_cost), 0) AS total "
+        "FROM dye_receipts r JOIN dyehouses d ON d.id = r.dyehouse_id "
+        "JOIN warehouses w ON w.id = r.warehouse_id "
+        "LEFT JOIN dye_receipt_lines l ON l.doc_id = r.id "
+        "GROUP BY r.id, d.name, w.name ORDER BY r.sys_no DESC LIMIT %s", (limit,))
+
+
+def lines(doc_id):
+    return db.query(
+        "SELECT l.raw_kilos, l.finished_kilos, l.count_tops, l.dye_price, l.pack_price, "
+        "l.total_cost, l.cost_per_kg, lt.lot_no, p.name AS product, c.name AS color "
+        "FROM dye_receipt_lines l JOIN lots lt ON lt.id = l.lot_id "
+        "JOIN products p ON p.id = lt.product_id "
+        "LEFT JOIN colors c ON c.id = lt.color_id "
+        "WHERE l.doc_id = %s ORDER BY l.id", (doc_id,))
+
+
+def returned_kilos(cur, lot_id):
+    """اللي رجع للمورد من اللوط ده (خام) قبل الاستلام."""
+    cur.execute("SELECT COALESCE(SUM(kilos), 0) AS k, COALESCE(SUM(count_tops), 0) AS c "
+                "FROM return_supplier_lines WHERE lot_id = %s", (lot_id,))
+    return cur.fetchone()

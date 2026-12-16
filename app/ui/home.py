@@ -4,7 +4,7 @@ from PySide6.QtCore import Qt, Signal
 from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel,
                                QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
-from app import db
+from app.services import codes as codes_svc
 from app.screens import SECTION_CODES, SECTION_MOVE, in_section
 
 # كروت الأرقام: (مفتاح الشاشة، اسم الجدول، العنوان، رقم التبويب)
@@ -172,7 +172,7 @@ class HomePage(QWidget):
             card = StatCard(caption)
             card.clicked.connect(lambda k=key, t=tab: self.open_screen.emit(k, t))
             try:
-                card.set_value(db.query(f"SELECT count(*) AS c FROM {table}")[0]["c"])
+                card.set_value(codes_svc.count(table))
             except Exception:
                 card.set_value(None)
             self.stats_lay.addWidget(card, 1)

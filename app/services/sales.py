@@ -1,0 +1,79 @@
+"""فاتورة البيع (شاشة 11)."""
+
+from decimal import Decimal
+
+from app import db
+from app.errors import BusinessError
+from app.money import D, money, price as price_of
+from app.repos import docs, sales as repo
+from app.services import audit, stock
+from app.services.purchases import CASH, CREDIT, OVERSELL_KG, _check_line
+
+
+def lots_for_sale(warehouse_id=None):
+    return repo.lots_for_sale(warehouse_id)
+
+
+def create_sale(doc_date, customer_id, sales_rep_id, payment, serial, notes, lines,
+                warehouse_id=None):
+    if not customer_id:
+        raise BusinessError("اختار العميل")
+    if payment not in (CASH, CREDIT):
+        raise BusinessError("اختار نقدي ولا آجل")
+    if not lines:
+        raise BusinessError("ضيف سطر واحد على الأقل")
+
+    with db.transaction() as cur:
+        sys_no = docs.next_sys_no(cur, "sales_invoices")
+        doc_id = repo.insert(cur, sys_no, serial, doc_date, customer_id, sales_rep_id,
+                             warehouse_id, payment, notes)
+        total = post_lines(cur, doc_id, lines, warehouse_id)
+        repo.set_total(cur, doc_id, total)
+        audit.record(cur, "create", "sales_invoices", doc_id, f"{sys_no}/{serial}",
+                     f"{len(lines)} سطر — إجمالي {money(total)}")
+    return {"sys_no": sys_no, "doc_id": doc_id, "total": total}
+
+
+def post_lines(cur, doc_id, lines, warehouse_id):
+    """يرحّل سطور الفاتورة على المخزون ويرجع الإجمالي (بيتستخدم في الإضافة والتعديل)."""
+    total = Decimal("0")
+    for i, ln in enumerate(lines, 1):
+        cur.execute("SELECT * FROM lots WHERE id = %s FOR UPDATE", (ln["lot_id"],))
+        lot = cur.fetchone()
+        if lot is None:
+            raise BusinessError(f"سطر {i}: اللوط مش موجود")
+        if lot["stage"] not in ("ready", "dyed"):
+            raise BusinessError(
+                f"سطر {i}: اللوط {lot['lot_no']} خام ولسه ما اتصبغش، البيع للمنتج الجاهز بس")
+        if lot["status"] != "active":
+            raise BusinessError(f"سطر {i}: اللوط {lot['lot_no']} ملغي، مينفعش تبيع منه")
+        wh = warehouse_id
+        if not wh:
+            have = stock.warehouses_of_lot(cur, lot["id"])
+            if len(have) == 1:
+                wh = have[0]
+            else:
+                raise BusinessError("اختار المخزن اللي البضاعة هتخرج منه")
+        kilos = D(ln["kilos"])
+        count = int(ln["count_tops"])
+        price = price_of(ln["price"])
+        _check_line(i, kilos, count, price)
+
+        stock.check_available(cur, lot["id"], wh, kilos, count, lot["lot_no"],
+                              allow_kilos=OVERSELL_KG)
+        repo.insert_line(cur, doc_id, lot["id"], wh, kilos, count, price)
+        stock.post(cur, "sale", doc_id, lot["id"], wh, -kilos, -count)
+        total += kilos * price
+    return money(total)
+
+
+def sale_docs(limit=200):
+    return repo.docs(limit)
+
+
+def sale_lines(doc_id):
+    return repo.lines(doc_id)
+
+
+def last_price(customer_id, lot_id):
+    return repo.last_price(customer_id, lot_id)

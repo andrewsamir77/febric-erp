@@ -1,0 +1,59 @@
+"""استعلامات أوامر الشراء (جاهز وخام)."""
+
+from app import db
+
+
+def insert(cur, sys_no, serial, doc_date, kind, supplier_id, warehouse_id, dyehouse_id, notes):
+    cur.execute(
+        "INSERT INTO purchases(sys_no, serial, doc_date, kind, supplier_id, "
+        "warehouse_id, dyehouse_id, notes) VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
+        (sys_no, serial or "", doc_date, kind, supplier_id, warehouse_id, dyehouse_id,
+         notes or ""))
+    return cur.fetchone()["id"]
+
+
+def insert_lot(cur, lot_no, product_id, color_id, stage, supplier_id, warehouse_id,
+               dyehouse_id, kilos, count_tops, kilos_available, count_available, price):
+    cur.execute(
+        "INSERT INTO lots(lot_no, product_id, color_id, stage, supplier_id, warehouse_id, "
+        "dyehouse_id, kilos, count_tops, kilos_available, count_available, cost_per_kg) "
+        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
+        (lot_no, product_id, color_id, stage, supplier_id, warehouse_id, dyehouse_id,
+         kilos, count_tops, kilos_available, count_available, price))
+    return cur.fetchone()["id"]
+
+
+def insert_line(cur, doc_id, product_id, color_id, kilos, count_tops, price, lot_id):
+    cur.execute(
+        "INSERT INTO purchase_lines(doc_id, product_id, color_id, kilos, count_tops, "
+        "price, lot_id) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+        (doc_id, product_id, color_id, kilos, count_tops, price, lot_id))
+
+
+def docs(kind, limit=200):
+    return db.query(
+        "SELECT p.id, p.sys_no, p.serial, p.doc_date, s.name AS party, "
+        "COALESCE(w.name, d.name) AS dest, p.status, "
+        "COALESCE(SUM(pl.kilos), 0) AS kilos, COALESCE(SUM(pl.count_tops), 0) AS count_tops, "
+        "COALESCE(SUM(pl.kilos * pl.price), 0) AS total "
+        "FROM purchases p JOIN suppliers s ON s.id = p.supplier_id "
+        "LEFT JOIN warehouses w ON w.id = p.warehouse_id "
+        "LEFT JOIN dyehouses d ON d.id = p.dyehouse_id "
+        "LEFT JOIN purchase_lines pl ON pl.doc_id = p.id "
+        "WHERE p.kind = %s GROUP BY p.id, s.name, w.name, d.name "
+        "ORDER BY p.sys_no DESC LIMIT %s", (kind, limit))
+
+
+def lines(doc_id):
+    return db.query(
+        "SELECT pl.kilos, pl.count_tops, pl.price, pl.kilos * pl.price AS total, "
+        "p.name AS product, c.name AS color, l.lot_no "
+        "FROM purchase_lines pl JOIN products p ON p.id = pl.product_id "
+        "LEFT JOIN colors c ON c.id = pl.color_id "
+        "LEFT JOIN lots l ON l.id = pl.lot_id "
+        "WHERE pl.doc_id = %s ORDER BY pl.id", (doc_id,))
+
+
+def lot(cur, lot_id):
+    cur.execute("SELECT * FROM lots WHERE id = %s FOR UPDATE", (lot_id,))
+    return cur.fetchone()

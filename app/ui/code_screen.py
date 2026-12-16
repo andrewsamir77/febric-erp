@@ -6,7 +6,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QFormLayout, QHBoxLayout,
                                QPushButton, QTableWidget, QTableWidgetItem,
                                QTabWidget, QVBoxLayout, QWidget)
 
-from app import db
+from app.errors import BusinessError
+from app.services import codes as codes_svc
 
 
 class CodeWidget(QWidget):
@@ -64,7 +65,7 @@ class CodeWidget(QWidget):
         self.refresh()
 
     def refresh(self):
-        self.rows = db.query(f"SELECT * FROM {self.table} ORDER BY id")
+        self.rows = codes_svc.rows(self.table)
         self.fill()
 
     def fill(self):
@@ -113,15 +114,10 @@ class CodeWidget(QWidget):
             QMessageBox.warning(self, "تنبيه", f"اكتب {self.fields[0][1]}")
             return
         try:
-            if self.current_id is None:
-                cols = ",".join(c for c, _ in self.fields)
-                ph = ",".join(["%s"] * len(vals))
-                db.query(f"INSERT INTO {self.table}({cols}) VALUES ({ph})", vals)
-            else:
-                sets = ",".join(f"{c}=%s" for c, _ in self.fields)
-                db.query(f"UPDATE {self.table} SET {sets} WHERE id=%s", vals + [self.current_id])
-        except errors.UniqueViolation:
-            QMessageBox.warning(self, "تنبيه", "الاسم ده موجود قبل كده")
+            values = {c: v for (c, _), v in zip(self.fields, vals)}
+            codes_svc.save(self.table, self.current_id, values)
+        except BusinessError as ex:
+            QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
             QMessageBox.critical(self, "خطأ", str(ex))
@@ -133,7 +129,7 @@ class CodeWidget(QWidget):
         if self.current_id is None:
             return
         try:
-            db.query(f"UPDATE {self.table} SET active = NOT active WHERE id=%s", (self.current_id,))
+            codes_svc.toggle(self.table, self.current_id)
         except Exception as ex:
             QMessageBox.critical(self, "خطأ", str(ex))
             return

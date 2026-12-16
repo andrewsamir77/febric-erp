@@ -7,7 +7,8 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit,
                                QMessageBox, QPushButton, QTabWidget, QVBoxLayout,
                                QWidget)
 
-from app import db, erp, returns
+from app import erp, returns
+from app.services import sales as sales_svc
 from app.ui.doc_common import (HistoryPanel, code_field, date_edit, fill_combo,
                                money, put_row, qty, table)
 from app.ui.purchase_screen import count_spin, kilos_spin, price_spin
@@ -482,11 +483,7 @@ class CustomerReturnScreen(QWidget):
         lot = self.current_lot()
         if not lot:
             return
-        last = db.query(
-            "SELECT sl.price FROM sales_invoice_lines sl "
-            "JOIN sales_invoices i ON i.id = sl.doc_id "
-            "WHERE sl.lot_id = %s AND i.customer_id = %s ORDER BY sl.id DESC LIMIT 1",
-            (lot["id"], self.customer.currentData()))
+        last = sales_svc.last_price(self.customer.currentData(), lot["id"])
         if last:
             self.price.setValue(float(last[0]["price"]))
         wh = self.warehouse.currentData()

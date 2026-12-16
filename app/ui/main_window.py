@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QListWidget,
 
 from app.screens import (APP_NAME, APP_TAGLINE, BY_KEY, SCREENS,
                          section_order)
+from app.services import context
 from app.ui.admin_screens import UsersAdminScreen
 from app.ui.code_screen import CodeWidget, ProductColorScreen
 from app.ui.dye_receipt_screen import DyeReceiptScreen
@@ -43,6 +44,8 @@ class MainWindow(QMainWindow):
     def __init__(self, session):
         super().__init__()
         self.session = session
+        # المستخدم الحالي للخدمات (سجل التدقيق بيسجل مين عمل إيه)
+        context.set_user(session)
         self.setWindowTitle(
             f"{APP_NAME} — {session.full_name or session.username} ({session.role_name})")
         self.resize(1280, 800)
