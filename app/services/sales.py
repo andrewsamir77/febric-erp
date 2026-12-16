@@ -48,6 +48,10 @@ def post_lines(cur, doc_id, lines, warehouse_id):
                 f"سطر {i}: اللوط {lot['lot_no']} خام ولسه ما اتصبغش، البيع للمنتج الجاهز بس")
         if lot["status"] != "active":
             raise BusinessError(f"سطر {i}: اللوط {lot['lot_no']} ملغي، مينفعش تبيع منه")
+        if lot["cost_per_kg"] is None:
+            raise BusinessError(
+                f"سطر {i}: اللوط {lot['lot_no']} لسه ما اتسعرش في المخزن — "
+                "لازم تسعير أمر الشراء الأول قبل البيع.")
         wh = warehouse_id
         if not wh:
             have = stock.warehouses_of_lot(cur, lot["id"])

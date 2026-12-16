@@ -43,7 +43,7 @@ if not db.query("SELECT 1 FROM suppliers LIMIT 1"):
     with open(os.path.join(root, "sample_data.sql"), encoding="utf-8") as f:
         db.query(f.read())
 
-WH, SUP, DH = 1, 1, 1
+WH, SUP, DH, CUS = 1, 1, 1, 1
 admin = auth.login("admin", "admin")
 context.set_user(admin)
 
@@ -107,12 +107,30 @@ check("سجل التدقيق فيه تسعير",
       bool(db.query("SELECT 1 FROM audit_log WHERE action = 'price' "
                     "AND entity = 'purchases' AND entity_id = %s", (doc_id,))))
 
+# ---------- 3ب) البيع ممنوع على لوط مش مسعّر ----------
+from app.services import sales
+
+np2 = purchases.create_purchase("ready", "2026-12-15", SUP, WH, "P-NP3", "", [
+    {"product_id": 1, "color_id": 1, "kilos": 30, "count_tops": 3}])
+np2_lot = db.query("SELECT id, lot_no FROM lots WHERE lot_no = %s",
+                   ("P%04d/1" % np2["sys_no"],))[0]
+msg_sale = refused("البيع بيرفض لوط مش مسعّر", sales.create_sale,
+                   "2026-12-15", CUS, 1, "cash", "S-NP", "", [
+                       {"lot_id": np2_lot["id"], "kilos": 5, "count_tops": 1,
+                        "price": 200}], warehouse_id=WH)
+check("رسالة البيع بتسمّي اللوط وتقول لازم تسعير",
+      msg_sale is not None and np2_lot["lot_no"] in msg_sale and "تسعير" in msg_sale,
+      msg_sale)
+check("البيع مامسحش حاجة من المخزون",
+      str(db.query("SELECT kilos FROM stock_balances WHERE lot_id = %s",
+                   (np2_lot["id"],))[0]["kilos"]) == "30.000")
+
 # ---------- 4) قايمة التسعير بتجمع التلاتة من قاعدة البيانات ----------
 from app.services import pricing
 
 q = pricing.queue()
 kinds = sorted({r["doc_type"] for r in q})
-check("القايمة بتجمع الخام والمصبغة في نفس الشاشة", kinds == ["dye", "raw"], kinds)
+check("القايمة بتجمع التلات أنواع في شاشة واحدة", kinds == ["dye", "raw", "ready"], kinds)
 
 purchases.set_prices(raw["doc_id"], {r["id"]: "60"
                                      for r in purchases.lines_with_ids(raw["doc_id"])})
