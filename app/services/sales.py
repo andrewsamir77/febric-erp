@@ -6,7 +6,7 @@ from app import db
 from app.errors import BusinessError
 from app.money import D, money, price as price_of
 from app.repos import docs, sales as repo
-from app.services import audit, perm, stock
+from app.services import audit, entries, perm, stock
 from app.services.purchases import CASH, CREDIT, OVERSELL_KG, _check_line
 
 
@@ -30,6 +30,8 @@ def create_sale(doc_date, customer_id, sales_rep_id, payment, serial, notes, lin
                              warehouse_id, payment, notes)
         total = post_lines(cur, doc_id, lines, warehouse_id)
         repo.set_total(cur, doc_id, total)
+        entries.sale(cur, doc_id, doc_date, payment, customer_id, total,
+                     doc_cost(cur, doc_id), f"{sys_no}/{serial}")
         audit.record(cur, "create", "sales_invoices", doc_id, f"{sys_no}/{serial}",
                      f"{len(lines)} سطر — إجمالي {money(total)}")
     return {"sys_no": sys_no, "doc_id": doc_id, "total": total}
@@ -70,6 +72,15 @@ def post_lines(cur, doc_id, lines, warehouse_id):
         stock.post(cur, "sale", doc_id, lot["id"], wh, -kilos, -count)
         total += kilos * price
     return money(total)
+
+
+def doc_cost(cur, doc_id):
+    """تكلفة البضاعة المباعة في الفاتورة (كيلو × تكلفة اللوط)."""
+    cur.execute(
+        "SELECT COALESCE(SUM(l.kilos * lt.cost_per_kg), 0) AS c "
+        "FROM sales_invoice_lines l JOIN lots lt ON lt.id = l.lot_id "
+        "WHERE l.doc_id = %s", (doc_id,))
+    return D(cur.fetchone()["c"])
 
 
 def sale_docs(limit=200):

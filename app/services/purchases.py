@@ -6,7 +6,7 @@ from app import db
 from app.errors import BusinessError, NotAllowed, NotFound
 from app.money import D, money, price as price_of
 from app.repos import docs, purchases as repo
-from app.services import audit, context, perm, stock
+from app.services import audit, context, entries, perm, stock
 
 OVERSELL_KG = Decimal("10")   # مسموح بالبيع لحد 10 كيلو زيادة عن المتاح
 CASH = "cash"
@@ -72,6 +72,11 @@ def create_purchase(kind, doc_date, supplier_id, dest_id, serial, notes, lines):
                            doc_line_id=lot_id)
             repo.insert_line(cur, doc_id, ln["product_id"], ln.get("color_id"), kilos,
                              count, price, lot_id, stock_posted=posted)
+        if priced:
+            total_p = sum((D(ln["kilos"]) * _price_or_none(ln.get("price"))
+                           for ln in lines), Decimal("0"))
+            entries.purchase(cur, doc_id, doc_date, kind, supplier_id, total_p,
+                             f"{sys_no}/{serial}")
         audit.record(cur, "create", "purchases", doc_id, f"{sys_no}/{serial}",
                      f"{'جاهز' if kind == 'ready' else 'خام'} — {len(lines)} سطر"
                      + ("" if priced else " — بدون سعر (ناقص تسعير)"))
@@ -144,6 +149,14 @@ def set_prices(doc_id, prices):
         total = db.query(
             "SELECT SUM(kilos * price) AS t FROM purchase_lines WHERE doc_id = %s",
             (doc_id,))[0]["t"]
+        if left == 0:
+            # القيد التلقائي: أول تسعير بيعمل القيد، وإعادة التسعير بتعكس القديم
+            entries.reverse_for(cur, "purchases", doc_id, head["doc_date"],
+                                "إعادة تسعير")
+            supplier_id = db.query("SELECT supplier_id FROM purchases WHERE id = %s",
+                                   (doc_id,))[0]["supplier_id"]
+            entries.purchase(cur, doc_id, head["doc_date"], doc["kind"], supplier_id,
+                             total or 0, f"{head['sys_no']}/{head['serial']}")
         audit.record(cur, "price", "purchases", doc_id,
                      f"{head['sys_no']}/{head['serial']}",
                      f"تسعير {priced_lines} سطر — الإجمالي {money(total or 0)}"

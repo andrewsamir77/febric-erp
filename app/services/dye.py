@@ -6,7 +6,7 @@ from app import db
 from app.errors import BusinessError, NotAllowed, NotFound
 from app.money import D, money
 from app.repos import docs, dye as repo
-from app.services import audit, context, perm, stock
+from app.services import audit, context, entries, perm, stock
 
 
 def raw_lots_for_dyehouse(dyehouse_id):
@@ -29,6 +29,17 @@ def _raw_price(cur, lot):
     if lot["cost_per_kg"] is not None:
         return D(lot["cost_per_kg"])
     return None
+
+
+def _entry_parts(rows):
+    """أجزاء القيد لكل سطر: (التكلفة الكلية، تكلفة الخام، أجور الصباغة والتعبئة)."""
+    parts = []
+    for r in rows:
+        raw_part = D(r["raw_kilos"]) * D(r["raw_price"] or 0)
+        fees = D(r["raw_kilos"]) * D(r["dye_price"] or 0) + \
+            int(r["count_tops"] or 0) * D(r["pack_price"] or 0)
+        parts.append((D(r["total_cost"] or 0), raw_part, fees))
+    return parts
 
 
 def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines):
@@ -109,6 +120,10 @@ def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines
                 # لسه ما اتسعرش: اللوط بيفضل خام عند المصبغة في الدفاتر
                 cur.execute("UPDATE lots SET color_id = COALESCE(%s, color_id) "
                             "WHERE id = %s", (ln.get("color_id"), lot["id"]))
+        if priced:
+            entries.dye_receipt(cur, doc_id, doc_date, dyehouse_id,
+                                _entry_parts(repo.lines_with_ids(doc_id)),
+                                f"{sys_no}/{serial}")
         audit.record(cur, "create", "dye_receipts", doc_id, f"{sys_no}/{serial}",
                      f"{len(lines)} سطر" + ("" if priced else " — بدون أجور (ناقص تسعير)"))
     return {"sys_no": sys_no, "doc_id": doc_id, "priced": priced}
@@ -183,6 +198,14 @@ def set_dye_prices(doc_id, prices):
         if left == 0:
             repo.mark_priced(cur, doc_id, context.user_id())
         docs_repo.bump_version(cur, "dye_receipts", doc_id)
+        if left == 0:
+            entries.reverse_for(cur, "dye_receipts", doc_id, head["doc_date"],
+                                "إعادة تسعير")
+            dyehouse_id = db.query("SELECT dyehouse_id FROM dye_receipts WHERE id = %s",
+                                   (doc_id,))[0]["dyehouse_id"]
+            entries.dye_receipt(cur, doc_id, head["doc_date"], dyehouse_id,
+                                _entry_parts(repo.lines_with_ids(doc_id)),
+                                f"{head['sys_no']}/{head['serial']}")
         audit.record(cur, "price", "dye_receipts", doc_id,
                      f"{head['sys_no']}/{head['serial']}",
                      f"تسعير {priced_lines} سطر" + ("" if left == 0 else f" — فاضل {left}"))

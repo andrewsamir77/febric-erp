@@ -15,7 +15,7 @@ from app import db
 from app.errors import BusinessError, DocumentLocked, NotFound
 from app.money import D, money, qty
 from app.repos import docs as docs_repo, sales as sales_repo
-from app.services import audit, perm, sales as sales_svc, stock
+from app.services import audit, entries, perm, sales as sales_svc, stock
 
 # أنواع الحركات اللي بيعكسها كل مستند
 LEDGER_TYPES = {
@@ -121,6 +121,7 @@ def cancel_document(table, doc_id, reason):
         docs_repo.save_version(cur, table, doc_id, head["version"],
                                docs_repo.snapshot(cur, table, doc_id))
         _reverse(cur, table, doc_id, f"إلغاء — {reason}")
+        entries.reverse_for(cur, table, doc_id, head["doc_date"], f"إلغاء — {reason}")
         docs_repo.set_status(cur, table, doc_id, "cancelled", reason,
                              _user_id())
         docs_repo.bump_version(cur, table, doc_id)
@@ -144,12 +145,16 @@ def edit_sales_invoice(doc_id, doc_date, customer_id, sales_rep_id, payment, ser
             raise BusinessError("الفاتورة ملغية، مينفعش تتعدل.")
         docs_repo.save_version(cur, "sales_invoices", doc_id, head["version"],
                                docs_repo.snapshot(cur, "sales_invoices", doc_id))
+        entries.reverse_for(cur, "sales_invoices", doc_id, head["doc_date"],
+                            "تعديل الفاتورة")
         _reverse(cur, "sales_invoices", doc_id, "تعديل الفاتورة")
         sales_repo.delete_lines(cur, doc_id)
         sales_repo.update_header(cur, doc_id, doc_date, customer_id, sales_rep_id,
                                  warehouse_id, payment, serial, notes)
         total = sales_svc.post_lines(cur, doc_id, lines, warehouse_id)
         sales_repo.set_total(cur, doc_id, total)
+        entries.sale(cur, doc_id, doc_date, payment, customer_id, total,
+                     sales_svc.doc_cost(cur, doc_id), f"{head['sys_no']}/{serial}")
         docs_repo.bump_version(cur, "sales_invoices", doc_id)
         audit.record(cur, "edit", "sales_invoices", doc_id, f"{head['sys_no']}/{serial}",
                      f"تعديل — الإجمالي الجديد {money(total)}")

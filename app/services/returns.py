@@ -6,7 +6,7 @@ from app import db
 from app.errors import BusinessError
 from app.money import D, money
 from app.repos import docs, returns as repo
-from app.services import audit, perm, stock
+from app.services import audit, entries, perm, stock
 
 
 # ================= 12 و 13: مرتجع للمورد =================
@@ -95,6 +95,8 @@ def create_supplier_return(kind, doc_date, supplier_id, serial, notes, lines,
                                       kilos, count, price, line_total)
 
         repo.set_supplier_total(cur, doc_id, total)
+        entries.supplier_return(cur, doc_id, doc_date, supplier_id, total, kind,
+                                f"{sys_no}/{serial}")
         audit.record(cur, "create", "returns_supplier", doc_id, f"{sys_no}/{serial}",
                      f"{kind} — {len(lines)} سطر — {money(total)}")
     return {"sys_no": sys_no, "doc_id": doc_id, "total": total}
@@ -155,6 +157,13 @@ def create_customer_return(doc_date, customer_id, sales_rep_id, serial, notes, l
                                       price, line_total)
 
         repo.set_customer_total(cur, doc_id, total)
+        cur.execute(
+            "SELECT COALESCE(SUM(l.kilos * lt.cost_per_kg), 0) AS c "
+            "FROM return_customer_lines l JOIN lots lt ON lt.id = l.lot_id "
+            "WHERE l.doc_id = %s", (doc_id,))
+        cost = D(cur.fetchone()["c"])
+        entries.customer_return(cur, doc_id, doc_date, customer_id, "credit", total,
+                                cost, f"{sys_no}/{serial}")
         audit.record(cur, "create", "returns_customer", doc_id, f"{sys_no}/{serial}",
                      f"{len(lines)} سطر — {money(total)}")
     return {"sys_no": sys_no, "doc_id": doc_id, "total": total}
