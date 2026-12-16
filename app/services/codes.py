@@ -3,7 +3,7 @@
 from app import db
 from app.errors import BusinessError, ValidationError
 from app.repos import codes as repo
-from app.services import audit
+from app.services import audit, perm
 
 LABELS = {
     "products": "الصنف",
@@ -25,8 +25,16 @@ def active(key):
     return repo.list_active(key)
 
 
+CODE_SCREEN = {"products": "products_colors", "colors": "products_colors"}
+
+
+def screen_of(key):
+    return CODE_SCREEN.get(key, key)
+
+
 def save(key, row_id, values):
     """إضافة أو تعديل كود، مع منع تكرار الاسم."""
+    perm.require(screen_of(key), "edit" if row_id else "add")
     name = (values.get("name") or "").strip()
     if not name:
         raise ValidationError(f"اكتب اسم {LABELS.get(key, 'السجل')}.")
@@ -46,6 +54,7 @@ def save(key, row_id, values):
 
 
 def toggle(key, row_id):
+    perm.require(screen_of(key), "edit")
     with db.transaction() as cur:
         repo.toggle(cur, key, row_id)
         audit.record(cur, "edit", key, row_id, "", "إيقاف/تفعيل")

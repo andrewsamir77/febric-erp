@@ -41,9 +41,12 @@ def save_user(user_id, username, full_name, role_id, active, password=None):
         return new_id
 
 
-def save_permission(role_id, screen_key, can_view, can_edit):
+def save_permission(role_id, screen_key, can_view, can_edit, can_add=None,
+                    can_inquire=None, can_cancel=None):
     with db.transaction() as cur:
-        repo.set_permission(cur, role_id, screen_key, bool(can_view), bool(can_edit))
+        repo.set_permission(cur, role_id, screen_key, bool(can_view), bool(can_edit),
+                            can_add=can_add, can_inquire=can_inquire,
+                            can_cancel=can_cancel)
         audit.record(cur, "permission", "roles", role_id, screen_key,
                      f"عرض={bool(can_view)} تعديل={bool(can_edit)}")
 
@@ -85,7 +88,9 @@ def create_role(name):
 
 
 def save_role_full(role_id, name, see_prices, perms):
-    """perms: [(screen_key, can_view, can_edit)] — بيستبدل صلاحيات الدور."""
+    """perms: [(screen_key, can_view, can_edit)] أو
+    [(screen_key, can_inquire, can_add, can_edit, can_cancel)] —
+    بيستبدل صلاحيات الدور."""
     name = (name or "").strip()
     if not name:
         raise ValidationError("اكتب اسم الدور.")
@@ -93,8 +98,16 @@ def save_role_full(role_id, name, see_prices, perms):
         cur.execute("UPDATE roles SET name=%s, see_prices=%s WHERE id=%s",
                     (name, bool(see_prices), role_id))
         cur.execute("DELETE FROM role_permissions WHERE role_id=%s", (role_id,))
-        for key, view, edit in perms:
-            if view or edit:
-                repo.set_permission(cur, role_id, key, True, bool(edit))
+        for item in perms:
+            if len(item) == 5:
+                key, inquire, add, edit, cancel = item
+                if not (inquire or add or edit or cancel):
+                    continue
+                repo.set_permission(cur, role_id, key, True, edit, can_add=add,
+                                    can_inquire=inquire, can_cancel=cancel)
+            else:
+                key, view, edit = item
+                if view or edit:
+                    repo.set_permission(cur, role_id, key, True, bool(edit))
         audit.record(cur, "permission", "roles", role_id, name,
                      f"صلاحيات: {len(perms)} شاشة — يشوف الأسعار={bool(see_prices)}")

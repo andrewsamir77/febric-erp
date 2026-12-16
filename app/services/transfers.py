@@ -4,7 +4,7 @@ from app import db
 from app.errors import BusinessError
 from app.money import D
 from app.repos import docs, transfers as repo
-from app.services import audit, stock
+from app.services import audit, perm, stock
 
 
 def lots_in_warehouse(warehouse_id):
@@ -12,6 +12,7 @@ def lots_in_warehouse(warehouse_id):
 
 
 def create_warehouse_transfer(doc_date, from_wh, to_wh, serial, notes, lines):
+    perm.require("transfer_wh", "add")
     if not from_wh or not to_wh:
         raise BusinessError("اختار المخزن اللي منه واللي إليه")
     if from_wh == to_wh:
@@ -72,6 +73,7 @@ def raw_lots_at_dyehouse(dyehouse_id):
 
 
 def create_dye_transfer(doc_date, from_dh, to_dh, serial, notes, lines):
+    perm.require("transfer_dye", "add")
     if not from_dh or not to_dh:
         raise BusinessError("اختار المصبغة اللي منها واللي إليها")
     if from_dh == to_dh:

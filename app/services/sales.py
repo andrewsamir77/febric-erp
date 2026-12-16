@@ -6,7 +6,7 @@ from app import db
 from app.errors import BusinessError
 from app.money import D, money, price as price_of
 from app.repos import docs, sales as repo
-from app.services import audit, stock
+from app.services import audit, perm, stock
 from app.services.purchases import CASH, CREDIT, OVERSELL_KG, _check_line
 
 
@@ -16,6 +16,7 @@ def lots_for_sale(warehouse_id=None):
 
 def create_sale(doc_date, customer_id, sales_rep_id, payment, serial, notes, lines,
                 warehouse_id=None):
+    perm.require("sales_invoice", "add")
     if not customer_id:
         raise BusinessError("اختار العميل")
     if payment not in (CASH, CREDIT):

@@ -15,7 +15,7 @@ from app import db
 from app.errors import BusinessError, DocumentLocked, NotFound
 from app.money import D, money, qty
 from app.repos import docs as docs_repo, sales as sales_repo
-from app.services import audit, sales as sales_svc, stock
+from app.services import audit, perm, sales as sales_svc, stock
 
 # أنواع الحركات اللي بيعكسها كل مستند
 LEDGER_TYPES = {
@@ -27,6 +27,29 @@ LEDGER_TYPES = {
 
 # مستندات بتغيّر خصائص اللوط: الإلغاء لسه مش مدعوم
 STRUCTURAL = ("dye_receipts", "transfers", "dye_transfers")
+
+# المستند بيرجع لأنھي شاشة (لصلاحية الإلغاء)
+DOC_SCREENS = {
+    "purchases": ("po_ready", "po_raw"),
+    "sales_invoices": ("sales_invoice",),
+    "returns_customer": ("ret_customer",),
+    "returns_supplier": ("ret_supplier_ready", "ret_supplier_raw"),
+    "dye_receipts": ("dye_receipt",),
+    "transfers": ("transfer_wh",),
+    "dye_transfers": ("transfer_dye",),
+}
+
+
+def _require_any(table, action):
+    """صلاحية على أي شاشة من شاشات المستند (أمر شراء جاهز أو خام مثلاً)."""
+    from app.services import context
+    user = context.current_user()
+    if user is None:
+        return
+    keys = DOC_SCREENS.get(table, (table,))
+    if any(user.can(k, action) for k in keys):
+        return
+    perm.require(keys[0], action)
 
 
 def _doc_types(table):
@@ -86,6 +109,7 @@ def _reverse(cur, table, doc_id, reason):
 
 def cancel_document(table, doc_id, reason):
     """إلغاء مستند: الأصل بيفضل بحالة ملغي، وأثره بيتعكس."""
+    _require_any(table, "cancel")
     reason = (reason or "").strip()
     if not reason:
         raise BusinessError("اكتب سبب الإلغاء.")
@@ -111,6 +135,7 @@ def cancel_document(table, doc_id, reason):
 def edit_sales_invoice(doc_id, doc_date, customer_id, sales_rep_id, payment, serial,
                        notes, lines, warehouse_id=None):
     """تعديل فاتورة بيع: نسخة قديمة محفوظة + عكس الأثر القديم + ترحيل الجديد."""
+    _require_any("sales_invoices", "edit")
     if not lines:
         raise BusinessError("ضيف سطر واحد على الأقل")
     with db.transaction() as cur:

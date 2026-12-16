@@ -44,11 +44,26 @@ class Session:
     def see_prices(self):
         return self.is_admin or self._see_prices
 
+    # الإجراءات الأربعة اللي ممكن تتعمل على أي شاشة
+    ACTIONS = ("inquire", "add", "edit", "cancel")
+
+    def can(self, key, action="inquire"):
+        """الصلاحية على إجراء معين في شاشة معينة. المدير بيعمل كل حاجة."""
+        if self.is_admin:
+            return True
+        p = self.perms.get(key)
+        if not p:
+            return False
+        return bool(p.get(action))
+
     def can_view(self, key):
-        return self.is_admin or (key in self.perms and self.perms[key][0])
+        """يقدر يفتح الشاشة (عرض/استفسار)."""
+        return self.can(key, "inquire")
 
     def can_edit(self, key):
-        return self.is_admin or (key in self.perms and self.perms[key][1])
+        """أي أمر بيكتب: إضافة أو تعديل أو إلغاء."""
+        return (self.can(key, "add") or self.can(key, "edit")
+                or self.can(key, "cancel"))
 
 
 def login(identity, password):
@@ -68,9 +83,15 @@ def login(identity, password):
     if not u["active"] or not verify_password(password, u["password_hash"]):
         return None
     perms = {
-        r["screen_key"]: (r["can_view"], r["can_edit"])
+        r["screen_key"]: {
+            "inquire": r["can_inquire"] or r["can_view"],
+            "add": r["can_add"],
+            "edit": r["can_edit"],
+            "cancel": r["can_cancel"],
+        }
         for r in db.query(
-            "SELECT screen_key, can_view, can_edit FROM role_permissions WHERE role_id = %s",
+            "SELECT screen_key, can_view, can_inquire, can_add, can_edit, can_cancel "
+            "FROM role_permissions WHERE role_id = %s",
             (u["role_id"],),
         )
     }
@@ -127,9 +148,9 @@ def seed_defaults():
         )[0]["id"]
         for k in set(view) | set(edit):
             db.query(
-                "INSERT INTO role_permissions(role_id, screen_key, can_view, can_edit) "
-                "VALUES (%s,%s,TRUE,%s)",
-                (rid, k, k in edit),
+                "INSERT INTO role_permissions(role_id, screen_key, can_view, can_inquire,"
+                " can_add, can_edit, can_cancel) VALUES (%s,%s,TRUE,TRUE,%s,%s,%s)",
+                (rid, k, k in edit, k in edit, k in edit),
             )
         return rid
 

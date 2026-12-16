@@ -141,8 +141,9 @@ class RolesWidget(QWidget):
         right.addLayout(form)
         self.note = QLabel("")
         right.addWidget(self.note)
-        self.grid = QTableWidget(len(auth.SCREENS), 3)
-        self.grid.setHorizontalHeaderLabels(["الشاشة", "عرض", "تعديل"])
+        self.grid = QTableWidget(len(auth.SCREENS), 5)
+        self.grid.setHorizontalHeaderLabels(
+            ["الشاشة", "استفسار", "إضافة", "تعديل", "إلغاء"])
         self.grid.verticalHeader().setVisible(False)
         self.grid.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
         for r, (_, title) in enumerate(auth.SCREENS):
@@ -194,8 +195,10 @@ class RolesWidget(QWidget):
         for r, (key, _) in enumerate(auth.SCREENS):
             p = perms.get(key)
             on = role["is_admin"]
-            self._set_check(r, 1, on or bool(p and p["can_view"]), not on)
-            self._set_check(r, 2, on or bool(p and p["can_edit"]), not on)
+            self._set_check(r, 1, on or bool(p and (p["can_inquire"] or p["can_view"])), not on)
+            self._set_check(r, 2, on or bool(p and p["can_add"]), not on)
+            self._set_check(r, 3, on or bool(p and p["can_edit"]), not on)
+            self._set_check(r, 4, on or bool(p and p["can_cancel"]), not on)
 
     def new_role(self):
         try:
@@ -218,9 +221,10 @@ class RolesWidget(QWidget):
         try:
             perms = []
             for r, (key, _) in enumerate(auth.SCREENS):
-                edit = self.grid.item(r, 2).checkState() == Qt.CheckState.Checked
-                view = self.grid.item(r, 1).checkState() == Qt.CheckState.Checked or edit
-                perms.append((key, view, edit))
+                cells = [self.grid.item(r, c).checkState() == Qt.CheckState.Checked
+                         for c in (1, 2, 3, 4)]
+                inquire, add, edit, cancel = cells
+                perms.append((key, inquire or add or edit or cancel, add, edit, cancel))
             users_svc.save_role_full(rid, name,
                                      self.prices.isChecked() or self.is_admin_role, perms)
         except errors.UniqueViolation:

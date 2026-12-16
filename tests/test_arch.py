@@ -61,7 +61,17 @@ created = {r["table_name"] for r in db.query(
 check("الأوقات TIMESTAMPTZ", {"lots", "sales_invoices", "purchases"} <= created, sorted(created))
 
 # ============ 3) مسار كامل: شراء ← بيع ← مرتجع ============
-context.set_user(type("U", (), {"user_id": 1, "username": "admin"})())
+class _StubUser:
+    """مستخدم مدير وهمي: الاختبار ده مش بيختبر الصلاحيات (شوف test_perms.py)."""
+    user_id = 1
+    username = "admin"
+    is_admin = True
+
+    def can(self, key, action="inquire"):
+        return True
+
+
+context.set_user(_StubUser())
 erp.create_purchase("ready", "2026-12-01", SUP, WH1, "A-1", "", [
     {"product_id": 1, "color_id": 1, "kilos": "100.500", "count_tops": 10, "price": "85"}])
 lot = db.query("SELECT id, lot_no FROM lots WHERE lot_no = 'P0001/1'")[0]

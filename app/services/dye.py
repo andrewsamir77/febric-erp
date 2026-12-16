@@ -6,7 +6,7 @@ from app import db
 from app.errors import BusinessError
 from app.money import D, money
 from app.repos import docs, dye as repo
-from app.services import audit, stock
+from app.services import audit, perm, stock
 
 
 def raw_lots_for_dyehouse(dyehouse_id):
@@ -14,6 +14,7 @@ def raw_lots_for_dyehouse(dyehouse_id):
 
 
 def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines):
+    perm.require("dye_receipt", "add")
     if not dyehouse_id:
         raise BusinessError("اختار المصبغة")
     if not warehouse_id:

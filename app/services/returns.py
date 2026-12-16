@@ -6,7 +6,7 @@ from app import db
 from app.errors import BusinessError
 from app.money import D, money
 from app.repos import docs, returns as repo
-from app.services import audit, stock
+from app.services import audit, perm, stock
 
 
 # ================= 12 و 13: مرتجع للمورد =================
@@ -22,6 +22,7 @@ def create_supplier_return(kind, doc_date, supplier_id, serial, notes, lines,
                            dyehouse_id=None, warehouse_id=None):
     if kind not in ("ready", "raw"):
         raise BusinessError("نوع المرتجع غير معروف")
+    perm.require("ret_supplier_ready" if kind == "ready" else "ret_supplier_raw", "add")
     if not supplier_id:
         raise BusinessError("اختار المورد")
     if kind == "raw" and not dyehouse_id:
@@ -102,6 +103,7 @@ def lots_for_customer_return(customer_id):
 
 def create_customer_return(doc_date, customer_id, sales_rep_id, serial, notes, lines,
                            warehouse_id=None):
+    perm.require("ret_customer", "add")
     if not customer_id:
         raise BusinessError("اختار العميل")
     if not warehouse_id:

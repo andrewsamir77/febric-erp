@@ -3,7 +3,66 @@ from PySide6.QtWidgets import (QDialog, QFormLayout, QLabel, QLineEdit,
                                QMessageBox, QPushButton, QVBoxLayout)
 
 from app import auth
+from app.errors import BusinessError
 from app.screens import APP_TAGLINE
+
+
+class ChangePasswordDialog(QDialog):
+    """بيظهر أول دخول (أو لما المدير يطلب من المستخدم يغيّر كلمة المرور)."""
+
+    def __init__(self, session, forced=True):
+        super().__init__()
+        self.session = session
+        self.forced = forced
+        self.setWindowTitle("تغيير كلمة المرور")
+        self.setMinimumWidth(380)
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(22, 20, 22, 18)
+        lay.setSpacing(10)
+        msg = ("لازم تغيّر كلمة المرور قبل ما تبدأ."
+               if forced else "اكتب كلمة المرور القديمة والجديدة.")
+        note = QLabel(msg)
+        note.setWordWrap(True)
+        lay.addWidget(note)
+        form = QFormLayout()
+        form.setSpacing(8)
+        self.old = QLineEdit()
+        self.old.setEchoMode(QLineEdit.EchoMode.Password)
+        self.new = QLineEdit()
+        self.new.setEchoMode(QLineEdit.EchoMode.Password)
+        self.confirm = QLineEdit()
+        self.confirm.setEchoMode(QLineEdit.EchoMode.Password)
+        form.addRow("كلمة المرور الحالية", self.old)
+        form.addRow("كلمة المرور الجديدة", self.new)
+        form.addRow("تأكيد كلمة المرور", self.confirm)
+        lay.addLayout(form)
+        btn = QPushButton("حفظ")
+        btn.setObjectName("Primary")
+        btn.setMinimumHeight(34)
+        btn.setDefault(True)
+        btn.clicked.connect(self.save)
+        lay.addWidget(btn)
+        self.old.setFocus()
+
+    def save(self):
+        try:
+            auth.change_password(self.session.user_id, self.old.text(),
+                                 self.new.text(), self.confirm.text())
+        except BusinessError as ex:
+            QMessageBox.warning(self, "تنبيه", str(ex))
+            return
+        except Exception as ex:
+            QMessageBox.critical(self, "خطأ", str(ex))
+            return
+        self.session.must_change_password = False
+        QMessageBox.information(self, "تم", "كلمة المرور اتغيرت.")
+        self.accept()
+
+    def reject(self):
+        """ما ينفعش يقفل النافذة لو إجبارية — لازم يغيّر أو يقفل البرنامج."""
+        if self.forced:
+            return
+        super().reject()
 
 
 class LoginDialog(QDialog):
@@ -61,4 +120,9 @@ class LoginDialog(QDialog):
             QMessageBox.warning(self, "خطأ", "اسم المستخدم أو كلمة المرور غير صحيحة")
             return
         self.session = s
+        if s.must_change_password:
+            dlg = ChangePasswordDialog(s, forced=True)
+            if dlg.exec() != QDialog.DialogCode.Accepted:
+                self.session = None
+                return
         self.accept()
