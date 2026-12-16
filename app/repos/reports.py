@@ -14,7 +14,8 @@ def supplier_statement(supplier_id):
         "  FROM purchases p LEFT JOIN purchase_lines pl ON pl.doc_id = p.id "
         "  LEFT JOIN warehouses w ON w.id = p.warehouse_id "
         "  LEFT JOIN dyehouses d ON d.id = p.dyehouse_id "
-        "  WHERE p.supplier_id = %s GROUP BY p.id, w.name, d.name "
+        "  WHERE p.supplier_id = %s AND p.priced = TRUE "
+        "  GROUP BY p.id, w.name, d.name "
         "  UNION ALL "
         "  SELECT r.doc_date, r.sys_no, r.serial, "
         "         CASE r.kind WHEN 'ready' THEN 'مرتجع جاهز' ELSE 'مرتجع خام' END, "
@@ -53,7 +54,8 @@ def dyehouse_statement(dyehouse_id):
         "FROM dye_receipts r JOIN dye_receipt_lines rl ON rl.doc_id = r.id "
         "JOIN lots l ON l.id = rl.lot_id JOIN products pr ON pr.id = l.product_id "
         "LEFT JOIN colors c ON c.id = l.color_id JOIN warehouses w ON w.id = r.warehouse_id "
-        "WHERE r.dyehouse_id = %s ORDER BY r.doc_date, r.sys_no, rl.id", (dyehouse_id,))
+        "WHERE r.dyehouse_id = %s AND r.priced = TRUE "
+        "ORDER BY r.doc_date, r.sys_no, rl.id", (dyehouse_id,))
     pending = db.query(
         "SELECT l.lot_no, pr.name AS product, c.name AS color, l.kilos, l.count_tops "
         "FROM lots l JOIN products pr ON pr.id = l.product_id "

@@ -95,15 +95,20 @@ def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines
                 total = None
                 cost_per_kg = None
             repo.insert_line(cur, doc_id, lot["id"], raw_k, fin_k, count, dye_p, pack_p,
-                             total, cost_per_kg)
+                             total, cost_per_kg, stock_posted=priced)
             # الرصيد بيتحدّث من دفتر المخزون تحت (stock.post)، مش هنا،
             # علشان مايتحسبش مرتين
-            cur.execute(
-                "UPDATE lots SET stage = 'dyed', received = TRUE, warehouse_id = %s, "
-                "cost_per_kg = %s, color_id = COALESCE(%s, color_id) WHERE id = %s",
-                (warehouse_id, cost_per_kg, ln.get("color_id"), lot["id"]))
-            stock.post(cur, "dye_receipt", doc_id, lot["id"], warehouse_id, fin_k, count,
-                       doc_line_id=lot["id"])
+            if priced:
+                cur.execute(
+                    "UPDATE lots SET stage = 'dyed', received = TRUE, warehouse_id = %s, "
+                    "cost_per_kg = %s, color_id = COALESCE(%s, color_id) WHERE id = %s",
+                    (warehouse_id, cost_per_kg, ln.get("color_id"), lot["id"]))
+                stock.post(cur, "dye_receipt", doc_id, lot["id"], warehouse_id, fin_k,
+                           count, doc_line_id=lot["id"])
+            else:
+                # لسه ما اتسعرش: اللوط بيفضل خام عند المصبغة في الدفاتر
+                cur.execute("UPDATE lots SET color_id = COALESCE(%s, color_id) "
+                            "WHERE id = %s", (ln.get("color_id"), lot["id"]))
         audit.record(cur, "create", "dye_receipts", doc_id, f"{sys_no}/{serial}",
                      f"{len(lines)} سطر" + ("" if priced else " — بدون أجور (ناقص تسعير)"))
     return {"sys_no": sys_no, "doc_id": doc_id, "priced": priced}
@@ -163,6 +168,14 @@ def set_dye_prices(doc_id, prices):
             repo.set_line_prices(cur, row["id"], dye_p, pack_p, total, cost_per_kg)
             cur.execute("UPDATE lots SET cost_per_kg = %s WHERE id = %s",
                         (cost_per_kg, row["lot_id"]))
+            if not row["stock_posted"]:
+                cur.execute(
+                    "UPDATE lots SET stage = 'dyed', received = TRUE, warehouse_id = %s "
+                    "WHERE id = %s", (doc["warehouse_id"], row["lot_id"]))
+                stock.post(cur, "dye_receipt", doc_id, row["lot_id"],
+                           doc["warehouse_id"], row["finished_kilos"],
+                           row["count_tops"], doc_line_id=row["lot_id"])
+                repo.mark_line_posted(cur, row["id"])
             priced_lines += 1
         left = int(db.query(
             "SELECT COUNT(*) AS n FROM dye_receipt_lines WHERE doc_id = %s "

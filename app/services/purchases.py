@@ -64,12 +64,14 @@ def create_purchase(kind, doc_date, supplier_id, dest_id, serial, notes, lines):
                 kilos, count,
                 Decimal("0"), 0,
                 price)
-            if kind == "ready":
-                # الجاهز بيدخل المخزن: الحركة بتتسجل في دفتر المخزون
+            # الجاهز بيدخل المخزن، بس الحركة بتتسجل وقت التسعير:
+            # البضاعة اللي لسه ما اتسعرتش مش بتدخل الدفاتر ولا المخزن.
+            posted = kind != "ready" or price is not None
+            if posted and kind == "ready":
                 stock.post(cur, "purchase_ready", doc_id, lot_id, dest_id, kilos, count,
                            doc_line_id=lot_id)
             repo.insert_line(cur, doc_id, ln["product_id"], ln.get("color_id"), kilos,
-                             count, price, lot_id)
+                             count, price, lot_id, stock_posted=posted)
         audit.record(cur, "create", "purchases", doc_id, f"{sys_no}/{serial}",
                      f"{'جاهز' if kind == 'ready' else 'خام'} — {len(lines)} سطر"
                      + ("" if priced else " — بدون سعر (ناقص تسعير)"))
@@ -124,6 +126,15 @@ def set_prices(doc_id, prices):
             repo.set_line_price(cur, row["id"], price)
             if row["lot_id"]:
                 repo.set_lot_cost(cur, row["lot_id"], price)
+            if doc["kind"] == "ready" and row["lot_id"] and doc["warehouse_id"]:
+                cur.execute("SELECT stock_posted, kilos, count_tops FROM purchase_lines "
+                            "WHERE id = %s", (row["id"],))
+                line_row = cur.fetchone()
+                if not line_row["stock_posted"]:
+                    stock.post(cur, "purchase_ready", doc_id, row["lot_id"],
+                               doc["warehouse_id"], line_row["kilos"],
+                               line_row["count_tops"], doc_line_id=row["lot_id"])
+                    repo.mark_line_posted(cur, row["id"])
         left = int(db.query(
             "SELECT COUNT(*) AS n FROM purchase_lines WHERE doc_id = %s AND price IS NULL",
             (doc_id,))[0]["n"])

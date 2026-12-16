@@ -16,8 +16,8 @@ def insert(cur, sys_no, serial, doc_date, kind, supplier_id, warehouse_id, dyeho
 
 def get_doc(cur, doc_id):
     """أمر الشراء مقفول (FOR UPDATE) للتسعير."""
-    cur.execute("SELECT id, kind, status, priced, sys_no, serial FROM purchases "
-                "WHERE id = %s FOR UPDATE", (doc_id,))
+    cur.execute("SELECT id, kind, status, priced, sys_no, serial, warehouse_id "
+                "FROM purchases WHERE id = %s FOR UPDATE", (doc_id,))
     return cur.fetchone()
 
 
@@ -55,11 +55,22 @@ def insert_lot(cur, lot_no, product_id, color_id, stage, supplier_id, warehouse_
     return cur.fetchone()["id"]
 
 
-def insert_line(cur, doc_id, product_id, color_id, kilos, count_tops, price, lot_id):
+def insert_line(cur, doc_id, product_id, color_id, kilos, count_tops, price, lot_id,
+                stock_posted=True):
     cur.execute(
         "INSERT INTO purchase_lines(doc_id, product_id, color_id, kilos, count_tops, "
-        "price, lot_id) VALUES (%s,%s,%s,%s,%s,%s,%s)",
-        (doc_id, product_id, color_id, kilos, count_tops, price, lot_id))
+        "price, lot_id, stock_posted) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+        (doc_id, product_id, color_id, kilos, count_tops, price, lot_id,
+         bool(stock_posted)))
+
+
+def mark_line_posted(cur, line_id):
+    cur.execute("UPDATE purchase_lines SET stock_posted = TRUE WHERE id = %s", (line_id,))
+
+
+def unposted_lines(doc_id):
+    return db.query("SELECT id, lot_id, kilos, count_tops FROM purchase_lines "
+                    "WHERE doc_id = %s AND stock_posted = FALSE ORDER BY id", (doc_id,))
 
 
 def docs(kind, limit=200):

@@ -205,8 +205,12 @@ class MainWindow(QMainWindow):
             return CodeWidget(table, fields, edit)
         if key == "users_admin":
             return UsersAdminScreen(self.session)
-        if key == "pricing_queue":
-            return PricingScreen(self.session)
+        if key == "pricing_raw":
+            return PricingScreen("raw", self.session)
+        if key == "pricing_ready":
+            return PricingScreen("ready", self.session)
+        if key == "pricing_dye":
+            return PricingScreen("dye", self.session)
         if key == "settings":
             return SettingsScreen(self.session)
         if key == "po_ready":

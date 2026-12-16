@@ -12,6 +12,7 @@ SECTION_CODES = "الأكواد الأساسية"
 SECTION_MOVE = "الحركة والمخازن"
 SECTION_REPORTS = "التقارير"
 SECTION_ADMIN = "الإدارة"
+SECTION_PRICING = "التسعير"
 
 
 class Screen:
@@ -63,8 +64,12 @@ SCREENS = [
 
     Screen("users_admin", "المستخدمون والصلاحيات", SECTION_ADMIN, None, True,
            "المستخدمين والأدوار وصلاحيات كل شاشة"),
-    Screen("pricing_queue", "قايمة التسعير", SECTION_ADMIN, None, True,
-           "كل المستندات المحفوظة بدون أسعار من أي جهاز: الشراء الجاهز والخام واستلام المصبغة"),
+    Screen("pricing_raw", "تسعير الخام", SECTION_PRICING, None, True,
+           "أوامر شراء الخام اللي وصلت ولسه ما اتسعرتش — شغل المحاسبة"),
+    Screen("pricing_ready", "تسعير الجاهز", SECTION_PRICING, None, True,
+           "الجاهز اللي دخل المخزن ولسه ما اتسعرش — شغل المحاسبة"),
+    Screen("pricing_dye", "تسعير المسابك", SECTION_PRICING, None, True,
+           "الشغل اللي رجع من المصبغة ولسه ما اتسعرش — شغل المحاسبة"),
     Screen("settings", "إعدادات البرنامج", SECTION_ADMIN, None, True,
            "اسم الشركة والعملة وسياسة الشيك المرتجع والمخزن الافتراضي وتاريخ القفل"),
 ]
@@ -73,7 +78,8 @@ BY_KEY = {s.key: s for s in SCREENS}
 
 
 def section_order():
-    return [SECTION_CODES, SECTION_MOVE, SECTION_REPORTS, SECTION_ADMIN]
+    return [SECTION_CODES, SECTION_MOVE, SECTION_REPORTS, SECTION_PRICING,
+            SECTION_ADMIN]
 
 
 def in_section(section):

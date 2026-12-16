@@ -15,11 +15,20 @@ from app.ui.doc_common import qty, table
 from app.ui.purchase_screen import price_spin
 
 
+TITLES = {
+    "raw": ("تسعير الخام", "أوامر شراء الخام اللي وصلت ولسه ما اتسعرتش."),
+    "ready": ("تسعير الجاهز", "الجاهز اللي دخل المخزن ولسه ما اتسعرش."),
+    "dye": ("تسعير المسابك", "الشغل اللي رجع من المصبغة ولسه ما اتسعرش."),
+}
+
+
 class PricingScreen(QWidget):
-    def __init__(self, session):
+    def __init__(self, kind, session):
         super().__init__()
+        self.kind = kind
         self.session = session
-        self.can_price = session.can("pricing_queue", "add") and bool(session.see_prices)
+        self.screen_key = pricing.screen_of(kind)
+        self.can_price = session.can(self.screen_key, "add") and bool(session.see_prices)
         self.rows = []
         self.editors = []
 
@@ -27,24 +36,18 @@ class PricingScreen(QWidget):
         lay.setContentsMargins(18, 14, 18, 14)
         lay.setSpacing(10)
 
-        cap = QLabel("قايمة التسعير — مستندات محفوظة بدون أسعار")
+        title, subtitle = TITLES[kind]
+        cap = QLabel(title + " — مستندات محفوظة بدون أسعار")
         cap.setObjectName("SectionTitle")
         lay.addWidget(cap)
-        note = QLabel("الموظف بيسجل الكميات ورقم الإذن والمورد والمصبغة، والسعر "
-                      "بيتحدد هنا. المستند بيفضل «ناقص سعر» لحد ما كل سطوره تاخد سعر.")
+        note = QLabel(subtitle + " الموظف بيسجل الكميات ورقم الإذن والمورد والمصبغة، "
+                      "والسعر بيتحدد هنا. البضاعة ما بتدخلش المخزن ولا كشف المورد "
+                      "إلا بعد التسعير.")
         note.setObjectName("AppTagline")
         note.setWordWrap(True)
         lay.addWidget(note)
 
         top = QHBoxLayout()
-        top.addWidget(QLabel("النوع"))
-        self.kind = QComboBox()
-        self.kind.addItem("الكل", None)
-        self.kind.addItem("أمر شراء منتج جاهز", "ready")
-        self.kind.addItem("أمر شراء خام", "raw")
-        self.kind.addItem("استلام من المصبغة", "dye")
-        self.kind.currentIndexChanged.connect(self.refresh)
-        top.addWidget(self.kind)
         b_reload = QPushButton("تحديث")
         b_reload.clicked.connect(self.refresh)
         top.addWidget(b_reload)
@@ -82,7 +85,7 @@ class PricingScreen(QWidget):
 
     def refresh(self):
         try:
-            self.rows = pricing.queue(self.kind.currentData())
+            self.rows = pricing.queue(self.kind)
         except Exception as ex:
             QMessageBox.warning(self, "تنبيه", str(ex))
             self.rows = []

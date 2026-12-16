@@ -210,10 +210,10 @@ check("المستند بقى مسعّر", db.query("SELECT priced FROM purchases
 ctx.set_user(session)
 res_q = purchases_svc.create_purchase("raw", "2026-12-16", SUP, 1, "R-UI", "", [
     {"product_id": 1, "color_id": 1, "kilos": 60, "count_tops": 6}])
-win.open_screen("pricing_queue")
+win.open_screen("pricing_raw")
 qt.processEvents()
-pq = win.pages["pricing_queue"]
-check("قايمة التسعير فتحت وفيها المستند الخام الناقص",
+pq = win.pages["pricing_raw"]
+check("شاشة تسعير الخام فيها المستند الناقص",
       res_q["doc_id"] in [r["doc_id"] for r in pq.rows], len(pq.rows))
 pq.docs.setCurrentCell(len(pq.rows) - 1, 0)
 qt.processEvents()
@@ -226,7 +226,7 @@ lot_q = db.query("SELECT l.cost_per_kg FROM lots l JOIN purchase_lines pl ON pl.
                  "WHERE pl.doc_id = %s", (res_q["doc_id"],))[0]
 check("التسعير من القايمة حدّث تكلفة اللوط", str(lot_q["cost_per_kg"]) == "75.0000",
       lot_q["cost_per_kg"])
-check("المستند خرج من القايمة بعد التسعير",
+check("المستند خرج من شاشة التسعير بعد التسعير",
       res_q["doc_id"] not in [r["doc_id"] for r in pq.rows])
 
 print()
