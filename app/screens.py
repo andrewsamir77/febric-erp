@@ -63,6 +63,8 @@ SCREENS = [
 
     Screen("users_admin", "المستخدمون والصلاحيات", SECTION_ADMIN, None, True,
            "المستخدمين والأدوار وصلاحيات كل شاشة"),
+    Screen("settings", "إعدادات البرنامج", SECTION_ADMIN, None, True,
+           "اسم الشركة والعملة وسياسة الشيك المرتجع والمخزن الافتراضي وتاريخ القفل"),
 ]
 
 BY_KEY = {s.key: s for s in SCREENS}

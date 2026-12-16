@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit,
                                QWidget)
 
 from app import erp
-from app.ui.doc_common import (HistoryPanel, code_field, date_edit, fill_combo,
+from app.ui.doc_common import (HistoryPanel, code_field, date_edit, dec, fill_combo,
                                money, put_row, qty, table)
 from app.ui.purchase_screen import count_spin, kilos_spin, price_spin
 
@@ -244,7 +244,7 @@ class SalesScreen(QWidget):
         self.grid.setRowCount(len(self.lines))
         total = Decimal("0")
         for i, ln in enumerate(self.lines, 1):
-            line_total = ln["kilos"] * ln["price"]
+            line_total = dec(ln["kilos"]) * dec(ln["price"])
             total += line_total
             put_row(self.grid, i - 1,
                     [i, ln["lot_no"], ln["product"], ln["color"] or "—",

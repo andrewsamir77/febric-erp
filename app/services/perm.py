@@ -52,6 +52,30 @@ def can_see_prices():
     return bool(getattr(user, "see_prices", False))
 
 
+# أي عمود فيه واحدة من دي بيتشال من النتيجة لو المستخدم ما يشوفش الأسعار
+MONEY_HINTS = ("price", "cost", "amount", "total", "balance", "paid", "due",
+               "discount", "debit", "credit", "value")
+
+
+def hide_money(rows):
+    """بيشيل أي حقل فلوس من صفوف النتيجة لو المستخدم ما لوش صلاحية الأسعار.
+
+    بيشتغل على اسم العمود (سعر/تكلفة/إجمالي/رصيد/مدفوع...) علشان ما نضطرش
+    نعدّد الأعمدة في كل كشف، وأي عمود جديد بيتغطى تلقائي.
+    """
+    if can_see_prices():
+        return rows
+    out = []
+    for r in rows:
+        d = dict(r)
+        for k in list(d):
+            lk = k.lower()
+            if any(h in lk for h in MONEY_HINTS):
+                d[k] = None
+        out.append(d)
+    return out
+
+
 def hide_prices(rows, fields=("price", "cost", "cost_per_kg", "price_per_kg",
                              "amount", "total", "total_amount", "value")):
     """بيشيل حقول الفلوس من النتايج لو المستخدم ما لوش صلاحية يشوف الأسعار."""

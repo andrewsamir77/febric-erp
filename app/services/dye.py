@@ -82,8 +82,8 @@ def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines
 
 
 def dye_docs(limit=200):
-    return repo.docs(limit)
+    return perm.hide_money(repo.docs(limit))
 
 
 def dye_lines(doc_id):
-    return repo.lines(doc_id)
+    return perm.hide_money(repo.lines(doc_id))

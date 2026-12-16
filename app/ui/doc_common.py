@@ -23,6 +23,19 @@ def money(v):
         return "—"
 
 
+def dec(v, default="0"):
+    """تحويل داخلي للحساب: None (حقل مخفي للي ما يشوفش الأسعار) بيبقى صفر.
+    العرض للمستخدم بيفضل من money()/qty()."""
+    if v is None or v == "":
+        return Decimal(default)
+    if isinstance(v, Decimal):
+        return v
+    try:
+        return Decimal(str(v))
+    except Exception:
+        return Decimal(default)
+
+
 def qty(v):
     """الوزن من مكان واحد (app.money) — 3 خانات عشرية."""
     if v is None:
@@ -136,7 +149,7 @@ def table(headers, stretch_last=False):
 
 def put_row(t, row, values, doc_id=None):
     for j, v in enumerate(values):
-        text = str(v)
+        text = "—" if v is None else str(v)
         if text.startswith("-"):
             text = "\u200e" + text
         it = QTableWidgetItem(text)

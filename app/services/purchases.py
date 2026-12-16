@@ -67,8 +67,8 @@ def create_purchase(kind, doc_date, supplier_id, dest_id, serial, notes, lines):
 
 
 def purchase_docs(kind, limit=200):
-    return repo.docs(kind, limit)
+    return perm.hide_money(repo.docs(kind, limit))
 
 
 def purchase_lines(doc_id):
-    return repo.lines(doc_id)
+    return perm.hide_money(repo.lines(doc_id))

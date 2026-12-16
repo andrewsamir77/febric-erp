@@ -1,6 +1,7 @@
 """الكشوف: الموردين والمصابغ والعملاء والمناديب والمخازن."""
 
 from app.repos import codes, reports as repo, stock
+from app.services import perm
 
 
 def suppliers_list():
@@ -24,23 +25,23 @@ def warehouses_list():
 
 
 def supplier_statement(supplier_id):
-    return repo.supplier_statement(supplier_id)
+    return perm.hide_money(repo.supplier_statement(supplier_id))
 
 
 def dyehouse_statement(dyehouse_id):
-    return repo.dyehouse_statement(dyehouse_id)
+    return perm.hide_money(repo.dyehouse_statement(dyehouse_id))
 
 
 def customer_statement(customer_id):
-    return repo.customer_statement(customer_id)
+    return perm.hide_money(repo.customer_statement(customer_id))
 
 
 def rep_statement(rep_id):
-    return repo.rep_statement(rep_id)
+    return perm.hide_money(repo.rep_statement(rep_id))
 
 
 def warehouse_movements(warehouse_id):
-    return repo.warehouse_movements(warehouse_id)
+    return perm.hide_money(repo.warehouse_movements(warehouse_id))
 
 
 def warehouse_stock(warehouse_id):

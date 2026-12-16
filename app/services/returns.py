@@ -157,16 +157,16 @@ def create_customer_return(doc_date, customer_id, sales_rep_id, serial, notes, l
 
 
 def supplier_return_docs(kind, limit=200):
-    return repo.supplier_docs(kind, limit)
+    return perm.hide_money(repo.supplier_docs(kind, limit))
 
 
 def supplier_return_lines(doc_id):
-    return repo.supplier_lines(doc_id)
+    return perm.hide_money(repo.supplier_lines(doc_id))
 
 
 def customer_return_docs(limit=200):
-    return repo.customer_docs(limit)
+    return perm.hide_money(repo.customer_docs(limit))
 
 
 def customer_return_lines(doc_id):
-    return repo.customer_lines(doc_id)
+    return perm.hide_money(repo.customer_lines(doc_id))

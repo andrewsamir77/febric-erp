@@ -69,12 +69,15 @@ def post_lines(cur, doc_id, lines, warehouse_id):
 
 
 def sale_docs(limit=200):
-    return repo.docs(limit)
+    return perm.hide_money(repo.docs(limit))
 
 
 def sale_lines(doc_id):
-    return repo.lines(doc_id)
+    return perm.hide_money(repo.lines(doc_id))
 
 
 def last_price(customer_id, lot_id):
+    """آخر سعر اتباع بيه للعميل — بيرجع None للي ما يشوفش الأسعار."""
+    if not perm.can_see_prices():
+        return None
     return repo.last_price(customer_id, lot_id)

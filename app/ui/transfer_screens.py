@@ -8,7 +8,7 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit,
                                QWidget)
 
 from app import erp, returns
-from app.ui.doc_common import (HistoryPanel, date_edit, fill_combo, money,
+from app.ui.doc_common import (HistoryPanel, date_edit, dec, fill_combo, money,
                                put_row, qty, table)
 from app.ui.purchase_screen import count_spin, kilos_spin
 
@@ -173,7 +173,7 @@ class WarehouseTransferScreen(QWidget):
             "lot_id": lot["id"], "lot_no": lot["lot_no"],
             "product": lot["product"], "color": lot["color"] or "",
             "kilos": Decimal(str(k)), "count_tops": c,
-            "cost_per_kg": Decimal(str(lot["cost_per_kg"])),
+            "cost_per_kg": dec(lot["cost_per_kg"]),
         })
         self.kilos.setValue(0)
         self.count.setValue(0)

@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit,
 
 from app import erp, returns
 from app.services import sales as sales_svc
-from app.ui.doc_common import (HistoryPanel, code_field, date_edit, fill_combo,
+from app.ui.doc_common import (HistoryPanel, code_field, date_edit, dec, fill_combo,
                                money, put_row, qty, table)
 from app.ui.purchase_screen import count_spin, kilos_spin, price_spin
 
@@ -227,7 +227,7 @@ class SupplierReturnScreen(QWidget):
     def show_lot(self):
         lot = self.current_lot()
         if lot:
-            self.price.setValue(float(lot["cost_per_kg"]))
+            self.price.setValue(float(lot["cost_per_kg"] or 0))
             avail = (f"متاح في المخزن ده {qty(lot['kilos_available'])} كيلو، "
                      f"{lot['count_available']} توب"
                      if self.kind == "ready" else
@@ -253,7 +253,7 @@ class SupplierReturnScreen(QWidget):
             "lot_id": lot["id"], "lot_no": lot["lot_no"],
             "product": lot["product"], "color": lot["color"] or "",
             "kilos": Decimal(str(k)), "count_tops": c,
-            "price": Decimal(str(lot["cost_per_kg"])),
+            "price": dec(lot["cost_per_kg"]),
         })
         self.kilos.setValue(0)
         self.count.setValue(0)
@@ -269,7 +269,7 @@ class SupplierReturnScreen(QWidget):
         self.grid.setRowCount(len(self.lines))
         total = Decimal("0")
         for i, ln in enumerate(self.lines, 1):
-            line_total = ln["kilos"] * ln["price"]
+            line_total = dec(ln["kilos"]) * dec(ln["price"])
             total += line_total
             put_row(self.grid, i - 1, [i, ln["lot_no"], ln["product"], ln["color"] or "—",
                                        qty(ln["kilos"]), ln["count_tops"],
@@ -485,7 +485,7 @@ class CustomerReturnScreen(QWidget):
             return
         last = sales_svc.last_price(self.customer.currentData(), lot["id"])
         if last:
-            self.price.setValue(float(last[0]["price"]))
+            self.price.setValue(float(last[0]["price"] or 0))
         wh = self.warehouse.currentData()
         wh_name = self.warehouse.currentText() if wh else ""
         where = (f"اللوط دلوقتي في {lot['warehouse']}" if lot["warehouse"] else "")
@@ -525,7 +525,7 @@ class CustomerReturnScreen(QWidget):
         self.grid.setRowCount(len(self.lines))
         total = Decimal("0")
         for i, ln in enumerate(self.lines, 1):
-            line_total = ln["kilos"] * ln["price"]
+            line_total = dec(ln["kilos"]) * dec(ln["price"])
             total += line_total
             put_row(self.grid, i - 1, [i, ln["lot_no"], ln["product"], ln["color"] or "—",
                                        qty(ln["kilos"]), ln["count_tops"],

@@ -105,19 +105,19 @@ def create_dye_transfer(doc_date, from_dh, to_dh, serial, notes, lines):
 
 
 def transfer_docs(limit=200):
-    return repo.docs(limit)
+    return perm.hide_money(repo.docs(limit))
 
 
 def transfer_lines(doc_id):
-    return repo.lines(doc_id)
+    return perm.hide_money(repo.lines(doc_id))
 
 
 def dye_transfer_docs(limit=200):
-    return repo.dye_docs(limit)
+    return perm.hide_money(repo.dye_docs(limit))
 
 
 def dye_transfer_lines(doc_id):
-    return repo.dye_lines(doc_id)
+    return perm.hide_money(repo.dye_lines(doc_id))
 
 
 def dye_transfers_for(dyehouse_id):

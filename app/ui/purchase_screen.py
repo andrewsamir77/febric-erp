@@ -10,7 +10,7 @@ from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel,
 from app import erp
 from app.services import codes as codes_svc
 from app.ui.doc_common import (DecimalEdit, HistoryPanel, code_field, date_edit,
-                               fill_combo, money, put_row, qty, table)
+                               dec, fill_combo, money, put_row, qty, table)
 
 
 def kilos_spin():
@@ -230,7 +230,7 @@ class PurchaseScreen(QWidget):
         self.grid.setRowCount(len(self.lines))
         total = Decimal("0")
         for i, ln in enumerate(self.lines, 1):
-            line_total = ln["kilos"] * ln["price"]
+            line_total = dec(ln["kilos"]) * dec(ln["price"])
             total += line_total
             row = [i, ln["product"]]
             if self.kind == "ready":

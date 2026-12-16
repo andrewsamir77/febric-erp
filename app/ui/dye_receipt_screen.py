@@ -9,7 +9,7 @@ from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel,
 
 from app import erp
 from app.services import codes as codes_svc
-from app.ui.doc_common import (HistoryPanel, date_edit, fill_combo, money,
+from app.ui.doc_common import (HistoryPanel, date_edit, dec, fill_combo, money,
                                put_row, qty, table)
 from app.ui.purchase_screen import count_spin, kilos_spin, price_spin
 
@@ -218,7 +218,7 @@ class DyeReceiptScreen(QWidget):
             "dye_price": Decimal(str(self.dye_price.value())),
             "pack_price": Decimal(str(self.pack_price.value())),
             "lot_kilos": Decimal(str(lot["kilos"])),
-            "lot_cpk": Decimal(str(lot["cost_per_kg"])),
+            "lot_cpk": dec(lot["cost_per_kg"]),
         })
         self.raw.setValue(0)
         self.fin.setValue(0)

@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from app.money import D
 from app.repos import lotcard as repo, stock
+from app.services import perm
 
 
 def lots_list():
@@ -11,7 +12,11 @@ def lots_list():
 
 
 def lot_facts(lot_id):
-    return repo.lot_facts(lot_id)
+    """بيانات اللوط الأساسية (dict واحد) — التكلفة بتتشال للي ما يشوفش الأسعار."""
+    row = repo.lot_facts(lot_id)
+    if row is None:
+        return None
+    return perm.hide_money([row])[0]
 
 
 def lot_balances(lot_id):
@@ -33,4 +38,4 @@ def lot_timeline(lot_id):
         r["bal_t"] = bt
         r["doc"] = f"{r['sys_no']} / {r['serial']}" if r["serial"] else str(r["sys_no"])
         out.append(r)
-    return out
+    return perm.hide_money(out)

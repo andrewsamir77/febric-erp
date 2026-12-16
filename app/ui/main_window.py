@@ -14,6 +14,7 @@ from app.ui.code_screen import CodeWidget, ProductColorScreen
 from app.ui.dye_receipt_screen import DyeReceiptScreen
 from app.ui.home import HomePage
 from app.ui.lot_card_screen import LotCardScreen
+from app.ui.settings_screen import SettingsScreen
 from app.ui.purchase_screen import PurchaseScreen
 from app.ui.reports import ReportsScreen
 from app.ui.returns_screens import CustomerReturnScreen, SupplierReturnScreen
@@ -203,6 +204,8 @@ class MainWindow(QMainWindow):
             return CodeWidget(table, fields, edit)
         if key == "users_admin":
             return UsersAdminScreen(self.session)
+        if key == "settings":
+            return SettingsScreen(self.session)
         if key == "po_ready":
             return PurchaseScreen("ready", self.session)
         if key == "po_raw":
