@@ -168,6 +168,44 @@ for i, tab in enumerate(rep.tabs):
         qt.processEvents()
 check("كل تبويبات الكشوف اشتغلت", True)
 
+# 7) التسعير: أمين المخزن بيسجل كميات بس، واللي معاه صلاحية الأسعار بيسعّر
+from app.services import purchases as purchases_svc, users as users_svc
+from app.ui.purchase_screen import PricingDialog
+
+rid = users_svc.create_role("أمين مخزن (اختبار الواجهة)")
+users_svc.save_role_full(rid, "أمين مخزن (اختبار الواجهة)", False,
+                         [("po_ready", True, True, True, False)])
+users_svc.save_user(None, "keeper_ui", "أمين مخزن", rid, True, "123456")
+keeper = auth.login("keeper_ui", "123456")
+win_k = MainWindow(keeper)
+win_k.resize(1400, 900)
+win_k.show()
+qt.processEvents()
+win_k.open_screen("po_ready")
+qt.processEvents()
+pk = win_k.pages["po_ready"]
+check("خانة السعر مخفية لأمين المخزن", not pk.price.isVisible())
+check("زر التسعير مخفي لأمين المخزن", not pk.btn_price.isVisible())
+
+res = purchases_svc.create_purchase("ready", "2026-12-16", SUP, WH1, "P-UI", "", [
+    {"product_id": 1, "color_id": 1, "kilos": 40, "count_tops": 4}])
+check("أمر شراء بدون سعر اتحفظ", res["priced"] is False, res)
+from app.services import context as ctx
+ctx.set_user(session)          # المدير هو اللي بيسعّر
+dlg = PricingDialog("ready", purchases_svc.unpriced_docs("ready"), win)
+dlg.show()
+qt.processEvents()
+for line_id, ed in dlg.editors:
+    ed.setValue(Decimal("90"))
+dlg.save()
+qt.processEvents()
+lot_row = db.query("SELECT l.cost_per_kg FROM lots l JOIN purchase_lines pl ON pl.lot_id = l.id "
+                   "WHERE pl.doc_id = %s", (res["doc_id"],))[0]
+check("التسعير من النافذة حدّث تكلفة اللوط", str(lot_row["cost_per_kg"]) == "90.0000",
+      lot_row["cost_per_kg"])
+check("المستند بقى مسعّر", db.query("SELECT priced FROM purchases WHERE id = %s",
+                                    (res["doc_id"],))[0]["priced"] is True)
+
 print()
 print("FAILED: " + ", ".join(fails) if fails else "ALL PASSED")
 sys.exit(1 if fails else 0)

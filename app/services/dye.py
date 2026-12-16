@@ -37,6 +37,10 @@ def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines
                 raise BusinessError(f"سطر {i}: اللوط {lot['lot_no']} اتبعت لمصبغة تانية")
             if lot["received"]:
                 raise BusinessError(f"سطر {i}: اللوط {lot['lot_no']} اتستلم قبل كده")
+            if lot["cost_per_kg"] is None:
+                raise BusinessError(
+                    f"سطر {i}: اللوط {lot['lot_no']} سعره لسه ما اتحددش — "
+                    "لازم تسعير أمر الشراء الأول علشان التكلفة تتحسب صح.")
 
             raw_k = D(ln["raw_kilos"])
             fin_k = D(ln["finished_kilos"])

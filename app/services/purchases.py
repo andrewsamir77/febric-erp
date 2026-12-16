@@ -3,10 +3,10 @@
 from decimal import Decimal
 
 from app import db
-from app.errors import BusinessError
+from app.errors import BusinessError, NotAllowed, NotFound
 from app.money import D, money, price as price_of
 from app.repos import docs, purchases as repo
-from app.services import audit, perm, stock
+from app.services import audit, context, perm, stock
 
 OVERSELL_KG = Decimal("10")   # مسموح بالبيع لحد 10 كيلو زيادة عن المتاح
 CASH = "cash"
@@ -18,8 +18,15 @@ def _check_line(i, kilos, count, price, need_count=True):
         raise BusinessError(f"سطر {i}: الكيلو لازم يكون أكبر من صفر")
     if need_count and int(count) <= 0:
         raise BusinessError(f"سطر {i}: العدد لازم يكون أكبر من صفر")
-    if D(price) < 0:
+    if price is not None and D(price) < 0:
         raise BusinessError(f"سطر {i}: السعر ما ينفعش يكون سالب")
+
+
+def _price_or_none(value):
+    """السعر ممكن يكون فاضي: أمين المخزن بيسجل الكميات بس والسعر بييجي بعدين."""
+    if value is None or value == "":
+        return None
+    return price_of(value)
 
 
 def create_purchase(kind, doc_date, supplier_id, dest_id, serial, notes, lines):
@@ -36,18 +43,20 @@ def create_purchase(kind, doc_date, supplier_id, dest_id, serial, notes, lines):
     for i, ln in enumerate(lines, 1):
         if not ln.get("product_id"):
             raise BusinessError(f"سطر {i}: اختار الصنف")
-        _check_line(i, ln["kilos"], ln["count_tops"], ln["price"])
+        _check_line(i, ln["kilos"], ln["count_tops"], ln.get("price"))
+    priced = all(ln.get("price") not in (None, "") for ln in lines)
 
     with db.transaction() as cur:
         sys_no = docs.next_sys_no(cur, "purchases")
         doc_id = repo.insert(
             cur, sys_no, serial, doc_date, kind, supplier_id,
             dest_id if kind == "ready" else None,
-            dest_id if kind == "raw" else None, notes)
+            dest_id if kind == "raw" else None, notes, priced=priced)
         prefix = "P" if kind == "ready" else "R"
         for i, ln in enumerate(lines, 1):
             lot_no = f"{prefix}{sys_no:04d}/{i}"
-            kilos, count, price = D(ln["kilos"]), int(ln["count_tops"]), price_of(ln["price"])
+            kilos, count = D(ln["kilos"]), int(ln["count_tops"])
+            price = _price_or_none(ln.get("price"))
             lot_id = repo.insert_lot(
                 cur, lot_no, ln["product_id"], ln.get("color_id"), kind, supplier_id,
                 dest_id if kind == "ready" else None,
@@ -62,8 +71,73 @@ def create_purchase(kind, doc_date, supplier_id, dest_id, serial, notes, lines):
             repo.insert_line(cur, doc_id, ln["product_id"], ln.get("color_id"), kilos,
                              count, price, lot_id)
         audit.record(cur, "create", "purchases", doc_id, f"{sys_no}/{serial}",
-                     f"{'جاهز' if kind == 'ready' else 'خام'} — {len(lines)} سطر")
-    return {"sys_no": sys_no, "doc_id": doc_id}
+                     f"{'جاهز' if kind == 'ready' else 'خام'} — {len(lines)} سطر"
+                     + ("" if priced else " — بدون سعر (ناقص تسعير)"))
+    return {"sys_no": sys_no, "doc_id": doc_id, "priced": priced}
+
+
+def unpriced_docs(kind, limit=200):
+    """أوامر شراء محفوظة والكميات مسجلة بس السعر لسه ما دخلش."""
+    return perm.hide_money(repo.unpriced(kind, limit))
+
+
+def lines_with_ids(doc_id):
+    """سطور أمر الشراء بأرقامها (للتسعير) — الأسعار بتتشال للي ما يشوفهاش."""
+    return perm.hide_money(repo.lines_with_ids(doc_id))
+
+
+def set_prices(doc_id, prices):
+    """تسعير أمر شراء محفوظ: بيدخل سعر الكيلو لكل سطر (أو بعض السطور).
+
+    محتاج صلاحية الأسعار + صلاحية تعديل على شاشة أمر الشراء. بيحدّث سعر السطر
+    وتكلفة اللوط، وبيعلّم المستند «مسعّر» لما كل السطور تبقى ليها سعر، وبيحفظ
+    نسخة المستند القديمة ويسجّل في سجل التدقيق.
+    """
+    if not prices:
+        raise BusinessError("مفيش أسعار اتكتبت.")
+    with db.transaction() as cur:
+        doc = repo.get_doc(cur, doc_id)
+        if not doc:
+            raise NotFound("أمر الشراء مش موجود.")
+        screen = "po_ready" if doc["kind"] == "ready" else "po_raw"
+        perm.require(screen, "edit")
+        if not perm.can_see_prices():
+            raise NotAllowed("تسعير أمر الشراء محتاج صلاحية «يشوف الأسعار».")
+        if doc["status"] != "posted":
+            raise BusinessError("أمر الشراء ملغي، مينفعش يتسعر.")
+        rows = repo.lines_with_ids(doc_id)
+        if not rows:
+            raise BusinessError("أمر الشراء مفيش فيه سطور.")
+        from app.repos import docs as docs_repo
+        head = docs_repo.header(cur, "purchases", doc_id)
+        docs_repo.save_version(cur, "purchases", doc_id, head["version"],
+                               docs_repo.snapshot(cur, "purchases", doc_id))
+        priced_lines = 0
+        for row in rows:
+            value = prices.get(row["id"])
+            if value in (None, ""):
+                continue
+            price = price_of(value)
+            priced_lines += 1
+            if row["price"] is not None and D(row["price"]) == price:
+                continue
+            repo.set_line_price(cur, row["id"], price)
+            if row["lot_id"]:
+                repo.set_lot_cost(cur, row["lot_id"], price)
+        left = int(db.query(
+            "SELECT COUNT(*) AS n FROM purchase_lines WHERE doc_id = %s AND price IS NULL",
+            (doc_id,))[0]["n"])
+        if left == 0:
+            repo.mark_priced(cur, doc_id, context.user_id())
+        docs_repo.bump_version(cur, "purchases", doc_id)
+        total = db.query(
+            "SELECT SUM(kilos * price) AS t FROM purchase_lines WHERE doc_id = %s",
+            (doc_id,))[0]["t"]
+        audit.record(cur, "price", "purchases", doc_id,
+                     f"{head['sys_no']}/{head['serial']}",
+                     f"تسعير {priced_lines} سطر — الإجمالي {money(total or 0)}"
+                     + ("" if left == 0 else f" — فاضل {left} سطر بدون سعر"))
+    return {"doc_id": doc_id, "total": total, "unpriced_lines": left}
 
 
 def purchase_docs(kind, limit=200):

@@ -56,6 +56,10 @@ def create_supplier_return(kind, doc_date, supplier_id, serial, notes, lines,
                 raise BusinessError(f"سطر {i}: الكيلو لازم يكون أكبر من صفر")
             if count < 0:
                 raise BusinessError(f"سطر {i}: العدد ما ينفعش يكون سالب")
+            if lot["cost_per_kg"] is None:
+                raise BusinessError(
+                    f"سطر {i}: اللوط {lot['lot_no']} سعره لسه ما اتحددش — "
+                    "سعّر أمر الشراء الأول علشان مبلغ المرتجع يتحسب صح.")
             price = D(lot["cost_per_kg"])
 
             if kind == "ready":
