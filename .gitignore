@@ -1,0 +1,31 @@
+# بيانات السيرفر الحقيقية لكل جهاز — ما بتتحطش في المستودع
+config.local.ini
+
+# ملفات بايثون المؤقتة
+__pycache__/
+*.py[cod]
+*.pyo
+
+# البيئات الافتراضية
+.venv/
+venv/
+env/
+ENV/
+
+# قواعد البيانات المحلية والنسخ الاحتياطية
+*.sqlite
+*.sqlite3
+*.db
+*.dump
+*.backup
+backup/
+
+# بيانات تجريبية أو تفريغ جداول
+sample_data.sql
+
+# ملفات النظام والمحرر
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.log

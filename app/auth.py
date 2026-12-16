@@ -1,0 +1,153 @@
+import hashlib
+import hmac
+import os
+
+from app import db
+from app.screens import SCREENS as _SCREEN_DEFS
+
+# كل شاشات البرنامج (الشاشات اللي لسه ما اتبنتش متسجلة من دلوقتي علشان الصلاحيات)
+# القايمة نفسها في app/screens.py علشان البرنامج وشاشة الصلاحيات ما يختلفوش.
+SCREENS = [
+    (s.key, f"{s.number}. {s.title}" if s.number else s.title)
+    for s in _SCREEN_DEFS
+]
+
+
+def hash_password(pw, iterations=200_000):
+    salt = os.urandom(16)
+    h = hashlib.pbkdf2_hmac("sha256", pw.encode(), salt, iterations)
+    return f"pbkdf2${iterations}${salt.hex()}${h.hex()}"
+
+
+def verify_password(pw, stored):
+    try:
+        _, it, salt, h = stored.split("$")
+        calc = hashlib.pbkdf2_hmac("sha256", pw.encode(), bytes.fromhex(salt), int(it))
+        return hmac.compare_digest(calc.hex(), h)
+    except Exception:
+        return False
+
+
+class Session:
+    def __init__(self, user, perms):
+        self.user_id = user["id"]
+        self.username = user["username"]
+        self.full_name = user["full_name"]
+        self.role_name = user["role_name"]
+        self.is_admin = user["is_admin"]
+        self._see_prices = user["see_prices"]
+        self.perms = perms
+
+    @property
+    def see_prices(self):
+        return self.is_admin or self._see_prices
+
+    def can_view(self, key):
+        return self.is_admin or (key in self.perms and self.perms[key][0])
+
+    def can_edit(self, key):
+        return self.is_admin or (key in self.perms and self.perms[key][1])
+
+
+def login(username, password):
+    rows = db.query(
+        "SELECT u.id, u.username, u.full_name, u.password_hash, u.active, "
+        "r.id AS role_id, r.name AS role_name, r.is_admin, r.see_prices "
+        "FROM users u JOIN roles r ON r.id = u.role_id WHERE u.username = %s",
+        (username,),
+    )
+    if not rows:
+        return None
+    u = rows[0]
+    if not u["active"] or not verify_password(password, u["password_hash"]):
+        return None
+    perms = {
+        r["screen_key"]: (r["can_view"], r["can_edit"])
+        for r in db.query(
+            "SELECT screen_key, can_view, can_edit FROM role_permissions WHERE role_id = %s",
+            (u["role_id"],),
+        )
+    }
+    return Session(u, perms)
+
+
+def seed_defaults():
+    """أدوار افتراضية + مستخدم admin / admin (غيّر كلمة المرور بعد أول دخول)."""
+    if db.query("SELECT 1 FROM roles LIMIT 1"):
+        return
+    keys = [k for k, _ in SCREENS if k != "users_admin"]
+    codes = keys[:7]
+
+    def add_role(name, admin=False, prices=False, view=(), edit=()):
+        rid = db.query(
+            "INSERT INTO roles(name, is_admin, see_prices) VALUES (%s,%s,%s) RETURNING id",
+            (name, admin, prices),
+        )[0]["id"]
+        for k in set(view) | set(edit):
+            db.query(
+                "INSERT INTO role_permissions(role_id, screen_key, can_view, can_edit) "
+                "VALUES (%s,%s,TRUE,%s)",
+                (rid, k, k in edit),
+            )
+        return rid
+
+    admin = add_role("مدير", admin=True, prices=True)
+    add_role("محاسب", prices=True, view=keys, edit=keys)
+    add_role("أمين مخزن", view=codes + ["po_ready", "po_raw", "dye_receipt", "lot_card"],
+             edit=["po_ready", "dye_receipt"])
+    add_role("مبيعات", prices=True,
+             view=["products_colors", "customers", "sales_reps", "sales_invoice",
+                   "lot_card"],
+             edit=["sales_invoice"])
+    db.query(
+        "INSERT INTO users(username, full_name, password_hash, role_id) VALUES (%s,%s,%s,%s)",
+        ("admin", "المدير", hash_password("admin"), admin),
+    )
+
+
+# صلاحيات الشاشات الجديدة (12 إلى 16) بتتضاف مرة واحدة بس للأدوار الافتراضية،
+# وبعد كده تقدر تعدلها من شاشة الأدوار والصلاحيات عادي.
+PHASE3_KEYS = ["ret_supplier_raw", "ret_supplier_ready", "ret_customer",
+               "transfer_wh", "transfer_dye"]
+
+
+def migrate_permissions():
+    if not db.query("SELECT 1 FROM app_meta WHERE key = 'perm_phase3' LIMIT 1"):
+        _migrate_phase3()
+    if not db.query("SELECT 1 FROM app_meta WHERE key = 'perm_lot_card' LIMIT 1"):
+        _migrate_lot_card()
+
+
+def _migrate_phase3():
+    grants = {
+        "محاسب": {k: (True, True) for k in PHASE3_KEYS},
+        "أمين مخزن": {"ret_supplier_raw": (True, True), "ret_supplier_ready": (True, True),
+                      "transfer_wh": (True, True), "transfer_dye": (True, True),
+                      "ret_customer": (True, False)},
+        "مبيعات": {"ret_customer": (True, True)},
+    }
+    for role_name, perms in grants.items():
+        rows = db.query("SELECT id, is_admin FROM roles WHERE name = %s", (role_name,))
+        if not rows or rows[0]["is_admin"]:
+            continue
+        rid = rows[0]["id"]
+        for key, (view, edit) in perms.items():
+            db.query(
+                "INSERT INTO role_permissions(role_id, screen_key, can_view, can_edit) "
+                "VALUES (%s,%s,%s,%s) ON CONFLICT (role_id, screen_key) DO NOTHING",
+                (rid, key, view, edit))
+    db.query("INSERT INTO app_meta(key, value) VALUES ('perm_phase3', '1') "
+             "ON CONFLICT DO NOTHING")
+
+
+def _migrate_lot_card():
+    """كارت اللوط: عرض لكل الأدوار مرة واحدة (شاشة عرض بس، مفيش تعديل)."""
+    for r in db.query("SELECT id, is_admin FROM roles"):
+        if r["is_admin"]:
+            continue
+        db.query(
+            "INSERT INTO role_permissions(role_id, screen_key, can_view, can_edit) "
+            "VALUES (%s,'lot_card',TRUE,FALSE) ON CONFLICT (role_id, screen_key) DO NOTHING",
+            (r["id"],))
+    db.query("INSERT INTO app_meta(key, value) VALUES ('perm_lot_card', '1') "
+             "ON CONFLICT DO NOTHING")

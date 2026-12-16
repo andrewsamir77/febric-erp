@@ -1,0 +1,76 @@
+"""بيانات الشاشات: القسم، الرقم، وهل الشاشة اتبنت ولا لسه.
+
+دي المصدر الوحيد لقايمة الشاشات. auth.SCREENS بتتبني من هنا، فشاشة الصلاحيات
+بتفضل متطابقة مع القوايم اللي المستخدم بيشوفها في البرنامج.
+"""
+
+APP_NAME = "نظام تجارة الأقمشة"
+APP_TAGLINE = "تجارة الأقمشة بالجملة"
+
+# أقسام القايمة الجانبية بالترتيب
+SECTION_CODES = "الأكواد الأساسية"
+SECTION_MOVE = "الحركة والمخازن"
+SECTION_REPORTS = "التقارير"
+SECTION_ADMIN = "الإدارة"
+
+
+class Screen:
+    def __init__(self, key, title, section, number=None, built=True,
+                 summary="", planned=()):
+        self.key = key
+        self.title = title
+        self.section = section
+        self.number = number
+        self.built = built
+        self.summary = summary
+        self.planned = list(planned)
+
+
+SCREENS = [
+    Screen("products_colors", "المنتجات والألوان", SECTION_CODES, 1, True,
+           "المنتج واللون، كل واحد في تبويب منفصل"),
+    Screen("suppliers", "الموردين", SECTION_CODES, 2, True, "الاسم والتليفون"),
+    Screen("customers", "العملاء", SECTION_CODES, 3, True, "الاسم والتليفون"),
+    Screen("warehouses", "المخازن", SECTION_CODES, 4, True, "الاسم والعنوان"),
+    Screen("dyehouses", "المصابغ", SECTION_CODES, 5, True, "الاسم والعنوان"),
+    Screen("branches", "الفروع", SECTION_CODES, 6, True, "اسم الفرع"),
+    Screen("sales_reps", "مناديب البيع", SECTION_CODES, 7, True, "الاسم والتليفون"),
+
+    Screen("po_ready", "أمر شراء منتج جاهز", SECTION_MOVE, 8, True,
+           "شراء توبات جاهزة من المورد ودخولها مخزن، وكل سطر بياخد لوط"),
+    Screen("po_raw", "أمر شراء خام", SECTION_MOVE, 9, True,
+           "شراء خام من المورد وتوجيهه لمصبغة، وكل سطر بياخد لوط"),
+    Screen("dye_receipt", "استلام من المصبغة", SECTION_MOVE, 10, True,
+           "استلام اللوط من المصبغة وحساب التكلفة بعد الهدر"),
+    Screen("sales_invoice", "فاتورة البيع", SECTION_MOVE, 11, True,
+           "بيع المنتج الجاهز من لوط واحد في كل سطر"),
+
+    Screen("ret_supplier_raw", "مرتجع للمورد — خام", SECTION_MOVE, 12, True,
+           "رجوع خام للمورد من اللوط اللي عند المصبغة"),
+    Screen("ret_supplier_ready", "مرتجع للمورد — جاهز", SECTION_MOVE, 13, True,
+           "رجوع منتج جاهز للمورد من المخزن بتكلفة اللوط"),
+    Screen("ret_customer", "مرتجع من العميل", SECTION_MOVE, 14, True,
+           "رجوع بضاعة من العميل لنفس اللوط وبنفس تكلفته"),
+    Screen("transfer_wh", "تحويل بين المخازن", SECTION_MOVE, 15, True,
+           "نقل لوط أو جزء منه بين مخزنين بنفس التكلفة"),
+    Screen("transfer_dye", "تحويل بين المصابغ", SECTION_MOVE, 16, True,
+           "نقل لوط خام من مصبغة لمصبغة قبل الاستلام"),
+
+    Screen("reports", "كشوف الحساب والمخازن", SECTION_REPORTS, None, True,
+           "كشوف الموردين والمصابغ والعملاء والمناديب وحركة المخازن"),
+    Screen("lot_card", "كارت اللوط", SECTION_REPORTS, None, True,
+           "تاريخ اللوط كامل بالترتيب: الشراء، المخزن، البيع، المرتجعات، التحويلات"),
+
+    Screen("users_admin", "المستخدمون والصلاحيات", SECTION_ADMIN, None, True,
+           "المستخدمين والأدوار وصلاحيات كل شاشة"),
+]
+
+BY_KEY = {s.key: s for s in SCREENS}
+
+
+def section_order():
+    return [SECTION_CODES, SECTION_MOVE, SECTION_REPORTS, SECTION_ADMIN]
+
+
+def in_section(section):
+    return [s for s in SCREENS if s.section == section]

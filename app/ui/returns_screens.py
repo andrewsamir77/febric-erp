@@ -1,0 +1,563 @@
+"""شاشة 12 و 13 (مرتجع للمورد) وشاشة 14 (مرتجع من العميل)."""
+
+from decimal import Decimal
+
+from PySide6.QtCore import Qt
+from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit,
+                               QMessageBox, QPushButton, QTabWidget, QVBoxLayout,
+                               QWidget)
+
+from app import db, erp, returns
+from app.ui.doc_common import (HistoryPanel, code_field, date_edit, fill_combo,
+                               money, put_row, qty, table)
+from app.ui.purchase_screen import count_spin, kilos_spin, price_spin
+
+
+class SupplierReturnScreen(QWidget):
+    """مرتجع للمورد: جاهز (13) أو خام (12)."""
+
+    def __init__(self, kind, session):
+        super().__init__()
+        self.kind = kind
+        self.session = session
+        self.can_edit = session.can_edit("ret_supplier_ready" if kind == "ready"
+                                         else "ret_supplier_raw")
+        self.lines, self.lots = [], []
+
+        self.tabs = QTabWidget()
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(self.tabs)
+        self.tabs.addTab(self.build_entry(), "مرتجع جديد")
+
+        self.history = HistoryPanel(
+            (["الرقم الآلي", "رقم الإذن", "التاريخ", "المورد", "المصبغة", "كيلو",
+              "عدد", "القيمة"] if kind == "raw" else
+             ["الرقم الآلي", "رقم الإذن", "التاريخ", "المورد", "المخزن", "كيلو",
+              "عدد", "القيمة"]),
+            ([("sys_no", "sys_no", None), ("serial", "serial", lambda v, r: v or "—"),
+              ("doc_date", "doc_date", None), ("party", "party", None),
+              ("dh", "dyehouse", lambda v, r: v or "—"),
+              ("kilos", "kilos", lambda v, r: qty(v)),
+              ("count", "count_tops", lambda v, r: v),
+              ("total", "total", lambda v, r: money(v))] if kind == "raw" else
+             [("sys_no", "sys_no", None), ("serial", "serial", lambda v, r: v or "—"),
+              ("doc_date", "doc_date", None), ("party", "party", None),
+              ("wh", "warehouse", lambda v, r: v or "—"),
+              ("kilos", "kilos", lambda v, r: qty(v)),
+              ("count", "count_tops", lambda v, r: v),
+              ("total", "total", lambda v, r: money(v))]),
+            ["اللوط", "الصنف", "اللون", "كيلو", "عدد", "تكلفة الكيلو", "القيمة"],
+            [("lot", "lot_no", None), ("product", "product", None),
+             ("color", "color", lambda v, r: v or "—"),
+             ("kilos", "kilos", lambda v, r: qty(v)),
+             ("count", "count_tops", lambda v, r: v),
+             ("price", "price", lambda v, r: money(v)),
+             ("total", "total", lambda v, r: money(v))],
+            load_docs=lambda: returns.supplier_return_docs(kind),
+            load_lines=returns.supplier_return_lines)
+        self.tabs.addTab(self.history, "المرتجعات السابقة")
+        self.history.refresh()
+
+    def build_entry(self):
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(0, 12, 0, 0)
+        lay.setSpacing(10)
+
+        head = QHBoxLayout()
+        head.setSpacing(8)
+        self.date = date_edit()
+        head.addWidget(QLabel("التاريخ"))
+        head.addWidget(self.date)
+        head.addWidget(QLabel("المورد"))
+        self.supplier = QComboBox()
+        self.supplier.setMinimumWidth(200)
+        fill_combo(self.supplier, erp.suppliers_list(), lambda r: r["name"], keep_empty=True)
+        self.supplier.currentIndexChanged.connect(self.on_supplier)
+        head.addWidget(self.supplier)
+        head.addWidget(QLabel("كود المورد"))
+        self.supplier_code = code_field()
+        head.addWidget(self.supplier_code)
+        # الخام بيرجع من المصبغة اللي عنده، والجاهز بيخرج من مخزن
+        self.dyehouse = None
+        self.warehouse = None
+        if self.kind == "raw":
+            head.addWidget(QLabel("المصبغة اللي راجع منها"))
+            self.dyehouse = QComboBox()
+            self.dyehouse.setMinimumWidth(180)
+            fill_combo(self.dyehouse, [], lambda r: r["name"], keep_empty=True)
+            self.dyehouse.currentIndexChanged.connect(self.load_lots)
+            head.addWidget(self.dyehouse)
+        else:
+            head.addWidget(QLabel("المخزن اللي هتخرج منه"))
+            self.warehouse = QComboBox()
+            self.warehouse.setMinimumWidth(180)
+            fill_combo(self.warehouse, erp.warehouses_list(), lambda r: r["name"],
+                       keep_empty=True)
+            self.warehouse.currentIndexChanged.connect(self.load_lots)
+            head.addWidget(self.warehouse)
+        head.addWidget(QLabel("رقم الإذن"))
+        self.serial = QLineEdit()
+        self.serial.setFixedWidth(130)
+        head.addWidget(self.serial)
+        head.addStretch(1)
+        lay.addLayout(head)
+
+        line = QHBoxLayout()
+        line.setSpacing(8)
+        line.addWidget(QLabel("اللوط"))
+        self.lot = QComboBox()
+        self.lot.setMinimumWidth(470)
+        self.lot.currentIndexChanged.connect(self.show_lot)
+        line.addWidget(self.lot)
+        line.addWidget(QLabel("كيلو"))
+        self.kilos = kilos_spin()
+        line.addWidget(self.kilos)
+        line.addWidget(QLabel("عدد"))
+        self.count = count_spin()
+        line.addWidget(self.count)
+        line.addWidget(QLabel("تكلفة الكيلو"))
+        self.price = price_spin()
+        self.price.setReadOnly(True)
+        self.price.setEnabled(False)
+        line.addWidget(self.price)
+        self.btn_add = QPushButton("إضافة سطر")
+        self.btn_add.setObjectName("Primary")
+        self.btn_add.clicked.connect(self.add_line)
+        line.addWidget(self.btn_add)
+        line.addStretch(1)
+        lay.addLayout(line)
+
+        self.lot_hint = QLabel("اختار المورد الأول علشان تظهر لوطاته.")
+        self.lot_hint.setObjectName("Hint")
+        lay.addWidget(self.lot_hint)
+
+        self.grid = table(["#", "اللوط", "الصنف", "اللون", "كيلو", "عدد",
+                           "تكلفة الكيلو", "القيمة"])
+        lay.addWidget(self.grid, 1)
+
+        foot = QHBoxLayout()
+        self.btn_del = QPushButton("حذف السطر المحدد")
+        self.btn_del.clicked.connect(self.del_line)
+        foot.addWidget(self.btn_del)
+        foot.addStretch(1)
+        self.total_lbl = QLabel("قيمة المرتجع: 0.00 ج.م")
+        self.total_lbl.setStyleSheet("font-size:15px; font-weight:700;")
+        foot.addWidget(self.total_lbl)
+        self.btn_save = QPushButton("حفظ المرتجع")
+        self.btn_save.setObjectName("Primary")
+        self.btn_save.setMinimumHeight(34)
+        self.btn_save.clicked.connect(self.save)
+        foot.addWidget(self.btn_save)
+        lay.addLayout(foot)
+
+        hint = QLabel(
+            "المرتجع بيتقيّم بتكلفة اللوط نفسه، وما ينفعش يزيد عن المتاح في المخزن "
+            "اللي اخترته. اللوط بيفضل هو هو بنفس رقمه، والخصم بيتسجل على رصيده في "
+            "المخزن ده، ولو اللوط ليه رصيد في مخزن تاني الرصيد ده ما بيتغيرش."
+            if self.kind == "ready" else
+            "المرتجع الخام بيخرج من الكمية اللي لسه عند المصبغة (مش من المخزن)، "
+            "وبتقلل اللي ينفع تستلمه بعد كده. التقييم بتكلفة الخام في اللوط.")
+        hint.setObjectName("Note")
+        hint.setWordWrap(True)
+        lay.addWidget(hint)
+
+        if not self.can_edit:
+            for w in (self.btn_add, self.btn_save, self.btn_del):
+                w.setEnabled(False)
+        return page
+
+    def on_supplier(self):
+        sid = self.supplier.currentData()
+        self.supplier_code.setText(str(sid) if sid else "")
+        if self.dyehouse is not None:
+            self.load_dyehouses(sid)
+        self.load_lots()
+
+    def load_dyehouses(self, supplier_id):
+        rows = returns.dyehouses_with_lots(supplier_id) if supplier_id else []
+        self.dyehouse.blockSignals(True)
+        self.dyehouse.clear()
+        fill_combo(self.dyehouse, rows, lambda r: r["name"], keep_empty=True)
+        self.dyehouse.blockSignals(False)
+
+    def place_id(self):
+        if self.kind == "raw":
+            return self.dyehouse.currentData() if self.dyehouse is not None else None
+        return self.warehouse.currentData() if self.warehouse is not None else None
+
+    def load_lots(self):
+        sid = self.supplier.currentData()
+        place = self.place_id()
+        if sid and not place:
+            self.lots = []
+        else:
+            self.lots = (returns.lots_for_supplier_return(self.kind, sid, place)
+                         if sid else [])
+        self.lot.blockSignals(True)
+        self.lot.clear()
+        for l in self.lots:
+            if self.kind == "ready":
+                avail_k = erp.D(l["kilos_available"])
+                label = (f"{l['lot_no']} — {l['product']}"
+                         f"{' / ' + l['color'] if l['color'] else ''} — متاح في "
+                         f"المخزن ده {qty(avail_k)} كيلو، {l['count_available']} توب")
+            else:
+                label = (f"{l['lot_no']} — {l['product']}"
+                         f"{' / ' + l['color'] if l['color'] else ''} — عند المصبغة "
+                         f"{qty(l['sent_kilos'])} كيلو، {l['sent_count']} توب")
+            self.lot.addItem(label, l["id"])
+        self.lot.blockSignals(False)
+        if not sid:
+            self.lot_hint.setText("اختار المورد الأول علشان تظهر لوطاته.")
+        elif self.kind == "raw" and not place:
+            self.lot_hint.setText("اختار المصبغة الأول علشان تظهر اللوطات اللي عندها.")
+        elif self.kind == "ready" and not place:
+            self.lot_hint.setText("اختار المخزن الأول علشان تظهر اللوطات اللي فيه.")
+        elif not self.lots:
+            self.lot_hint.setText("مفيش لوطات ينفع ترجع منها للمورد ده.")
+        self.show_lot()
+
+    def current_lot(self):
+        lid = self.lot.currentData()
+        return next((l for l in self.lots if l["id"] == lid), None)
+
+    def show_lot(self):
+        lot = self.current_lot()
+        if lot:
+            self.price.setValue(float(lot["cost_per_kg"]))
+            avail = (f"متاح في المخزن ده {qty(lot['kilos_available'])} كيلو، "
+                     f"{lot['count_available']} توب"
+                     if self.kind == "ready" else
+                     f"عند المصبغة {qty(lot['sent_kilos'])} كيلو، {lot['sent_count']} توب")
+            if self.kind == "ready" and lot.get("lot_total") is not None:
+                total = erp.D(lot["lot_total"])
+                if total != erp.D(lot["kilos_available"]):
+                    avail += (f" — وإجمالي اللوط كله {qty(total)} كيلو "
+                              f"على كل المخازن")
+            self.lot_hint.setText(
+                f"اللوط {lot['lot_no']}: {avail}، تكلفة الكيلو {money(lot['cost_per_kg'])} ج.م")
+
+    def add_line(self):
+        lot = self.current_lot()
+        if not lot:
+            QMessageBox.warning(self, "تنبيه", "اختار اللوط")
+            return
+        k, c = self.kilos.value(), self.count.value()
+        if k <= 0:
+            QMessageBox.warning(self, "تنبيه", "اكتب الكيلو")
+            return
+        self.lines.append({
+            "lot_id": lot["id"], "lot_no": lot["lot_no"],
+            "product": lot["product"], "color": lot["color"] or "",
+            "kilos": Decimal(str(k)), "count_tops": c,
+            "price": Decimal(str(lot["cost_per_kg"])),
+        })
+        self.kilos.setValue(0)
+        self.count.setValue(0)
+        self.fill_lines()
+
+    def del_line(self):
+        row = self.grid.currentRow()
+        if 0 <= row < len(self.lines):
+            self.lines.pop(row)
+            self.fill_lines()
+
+    def fill_lines(self):
+        self.grid.setRowCount(len(self.lines))
+        total = Decimal("0")
+        for i, ln in enumerate(self.lines, 1):
+            line_total = ln["kilos"] * ln["price"]
+            total += line_total
+            put_row(self.grid, i - 1, [i, ln["lot_no"], ln["product"], ln["color"] or "—",
+                                       qty(ln["kilos"]), ln["count_tops"],
+                                       money(ln["price"]), money(line_total)])
+        self.lbl = self.total_lbl
+        self.total_lbl.setText(f"قيمة المرتجع: {money(total)} ج.م")
+
+    def save(self):
+        if not self.can_edit:
+            return
+        try:
+            res = returns.create_supplier_return(
+                self.kind, self.date.date().toPython(), self.supplier.currentData(),
+                self.serial.text().strip(), "", self.lines,
+                dyehouse_id=(self.dyehouse.currentData()
+                             if self.dyehouse is not None else None),
+                warehouse_id=(self.warehouse.currentData()
+                              if self.warehouse is not None else None))
+        except erp.BusinessError as ex:
+            QMessageBox.warning(self, "تنبيه", str(ex))
+            return
+        except Exception as ex:
+            QMessageBox.critical(self, "خطأ", str(ex))
+            return
+        QMessageBox.information(
+            self, "تم الحفظ",
+            f"اتحفظ المرتجع برقم آلي {res['sys_no']} بقيمة {money(res['total'])} ج.م.")
+        self.lines = []
+        self.fill_lines()
+        self.serial.clear()
+        if self.dyehouse is not None:
+            self.load_dyehouses(self.supplier.currentData())
+        self.load_lots()
+        self.history.refresh()
+
+    def refresh(self):
+        self.history.refresh()
+        self.load_lots()
+
+
+class CustomerReturnScreen(QWidget):
+    """مرتجع من العميل: بيرجع لنفس اللوط."""
+
+    def __init__(self, session):
+        super().__init__()
+        self.session = session
+        self.can_edit = session.can_edit("ret_customer")
+        self.lines, self.lots = [], []
+
+        self.tabs = QTabWidget()
+        outer = QVBoxLayout(self)
+        outer.setContentsMargins(0, 0, 0, 0)
+        outer.addWidget(self.tabs)
+        self.tabs.addTab(self.build_entry(), "مرتجع جديد")
+
+        self.history = HistoryPanel(
+            ["الرقم الآلي", "رقم الإذن", "التاريخ", "العميل", "المخزن", "المندوب",
+             "كيلو", "عدد", "القيمة"],
+            [("sys_no", "sys_no", None), ("serial", "serial", lambda v, r: v or "—"),
+             ("doc_date", "doc_date", None), ("party", "party", None),
+             ("wh", "warehouse", lambda v, r: v or "—"),
+             ("rep", "rep", None), ("kilos", "kilos", lambda v, r: qty(v)),
+             ("count", "count_tops", lambda v, r: v),
+             ("total", "total", lambda v, r: money(v))],
+            ["اللوط", "الصنف", "اللون", "كيلو", "عدد", "السعر", "القيمة"],
+            [("lot", "lot_no", None), ("product", "product", None),
+             ("color", "color", lambda v, r: v or "—"),
+             ("kilos", "kilos", lambda v, r: qty(v)),
+             ("count", "count_tops", lambda v, r: v),
+             ("price", "price", lambda v, r: money(v)),
+             ("total", "total", lambda v, r: money(v))],
+            load_docs=returns.customer_return_docs,
+            load_lines=returns.customer_return_lines)
+        self.tabs.addTab(self.history, "المرتجعات السابقة")
+        self.history.refresh()
+
+    def build_entry(self):
+        page = QWidget()
+        lay = QVBoxLayout(page)
+        lay.setContentsMargins(0, 12, 0, 0)
+        lay.setSpacing(10)
+
+        head = QHBoxLayout()
+        head.setSpacing(8)
+        self.date = date_edit()
+        head.addWidget(QLabel("التاريخ"))
+        head.addWidget(self.date)
+        head.addWidget(QLabel("العميل"))
+        self.customer = QComboBox()
+        self.customer.setMinimumWidth(150)
+        fill_combo(self.customer, erp.customers_list(), lambda r: r["name"], keep_empty=True)
+        self.customer.currentIndexChanged.connect(self.on_customer)
+        head.addWidget(self.customer)
+        head.addWidget(QLabel("كود العميل"))
+        self.customer_code = code_field()
+        head.addWidget(self.customer_code)
+        # المرتجع بضاعة جاهزة بترجع لمخزن، فبيتختار المخزن اللي هتدخل فيه
+        head.addWidget(QLabel("المخزن اللي هيرجع فيه"))
+        self.warehouse = QComboBox()
+        self.warehouse.setMinimumWidth(180)
+        fill_combo(self.warehouse, erp.warehouses_list(), lambda r: r["name"],
+                   keep_empty=True)
+        self.warehouse.currentIndexChanged.connect(self.load_lots)
+        head.addWidget(self.warehouse)
+        head.addStretch(1)
+        lay.addLayout(head)
+
+        head2 = QHBoxLayout()
+        head2.setSpacing(8)
+        head2.addWidget(QLabel("المندوب"))
+        self.rep = QComboBox()
+        self.rep.setMinimumWidth(170)
+        fill_combo(self.rep, erp.reps_list(), lambda r: r["name"], keep_empty=True)
+        head2.addWidget(self.rep)
+        head2.addWidget(QLabel("رقم الإذن"))
+        self.serial = QLineEdit()
+        self.serial.setFixedWidth(150)
+        head2.addWidget(self.serial)
+        head2.addStretch(1)
+        lay.addLayout(head2)
+
+        line = QHBoxLayout()
+        line.setSpacing(8)
+        line.addWidget(QLabel("اللوط"))
+        self.lot = QComboBox()
+        self.lot.setMinimumWidth(470)
+        self.lot.currentIndexChanged.connect(self.show_lot)
+        line.addWidget(self.lot)
+        line.addWidget(QLabel("كيلو"))
+        self.kilos = kilos_spin()
+        line.addWidget(self.kilos)
+        line.addWidget(QLabel("عدد"))
+        self.count = count_spin()
+        line.addWidget(self.count)
+        line.addWidget(QLabel("سعر الكيلو"))
+        self.price = price_spin()
+        line.addWidget(self.price)
+        self.btn_add = QPushButton("إضافة سطر")
+        self.btn_add.setObjectName("Primary")
+        self.btn_add.clicked.connect(self.add_line)
+        line.addWidget(self.btn_add)
+        line.addStretch(1)
+        lay.addLayout(line)
+
+        self.lot_hint = QLabel("اختار العميل الأول علشان تظهر اللوطات اللي اشتراها.")
+        self.lot_hint.setObjectName("Hint")
+        lay.addWidget(self.lot_hint)
+
+        self.grid = table(["#", "اللوط", "الصنف", "اللون", "كيلو", "عدد",
+                           "السعر", "القيمة"])
+        lay.addWidget(self.grid, 1)
+
+        foot = QHBoxLayout()
+        self.btn_del = QPushButton("حذف السطر المحدد")
+        self.btn_del.clicked.connect(self.del_line)
+        foot.addWidget(self.btn_del)
+        foot.addStretch(1)
+        self.total_lbl = QLabel("قيمة المرتجع: 0.00 ج.م")
+        self.total_lbl.setStyleSheet("font-size:15px; font-weight:700;")
+        foot.addWidget(self.total_lbl)
+        self.btn_save = QPushButton("حفظ المرتجع")
+        self.btn_save.setObjectName("Primary")
+        self.btn_save.setMinimumHeight(34)
+        self.btn_save.clicked.connect(self.save)
+        foot.addWidget(self.btn_save)
+        lay.addLayout(foot)
+
+        hint = QLabel(
+            "المرتجع بيرجع لنفس اللوط بنفس تكلفته، والكمية محدودة باللي اتباع من "
+            "اللوط للعميل ده ناقص اللي رجع قبل كده. البضاعة بتتحسب في المخزن اللي "
+            "تختاره حتى لو غير المخزن اللي اللوط خرج منه. السعر بيتحط تلقائياً "
+            "بآخر سعر باع بيه للعميل وتقدر تعدله.")
+        hint.setObjectName("Note")
+        hint.setWordWrap(True)
+        lay.addWidget(hint)
+
+        if not self.can_edit:
+            for w in (self.btn_add, self.btn_save, self.btn_del):
+                w.setEnabled(False)
+        return page
+
+    def on_customer(self):
+        cid = self.customer.currentData()
+        self.customer_code.setText(str(cid) if cid else "")
+        self.load_lots()
+
+    def load_lots(self):
+        cid = self.customer.currentData()
+        # المخزن ما بيقصرش القايمة: العميل ممكن يرجع في أي مخزن
+        self.lots = returns.lots_for_customer_return(cid) if cid else []
+        self.lot.blockSignals(True)
+        self.lot.clear()
+        for l in self.lots:
+            where = (f" — اللوط دلوقتي في {l['warehouse']}" if l["warehouse"] else "")
+            self.lot.addItem(
+                f"{l['lot_no']} — {l['product']}"
+                f"{' / ' + l['color'] if l['color'] else ''} — ينفع يرجع "
+                f"{qty(l['left_kilos'])} كيلو، {l['left_count']} توب{where}", l["id"])
+        self.lot.blockSignals(False)
+        if not cid:
+            self.lot_hint.setText("اختار العميل الأول علشان تظهر اللوطات اللي اشتراها.")
+        elif not self.lots:
+            self.lot_hint.setText("مفيش لوطات لسه ينفع ترجع من العميل ده.")
+        self.show_lot()
+
+    def current_lot(self):
+        lid = self.lot.currentData()
+        return next((l for l in self.lots if l["id"] == lid), None)
+
+    def show_lot(self):
+        lot = self.current_lot()
+        if not lot:
+            return
+        last = db.query(
+            "SELECT sl.price FROM sales_invoice_lines sl "
+            "JOIN sales_invoices i ON i.id = sl.doc_id "
+            "WHERE sl.lot_id = %s AND i.customer_id = %s ORDER BY sl.id DESC LIMIT 1",
+            (lot["id"], self.customer.currentData()))
+        if last:
+            self.price.setValue(float(last[0]["price"]))
+        wh = self.warehouse.currentData()
+        wh_name = self.warehouse.currentText() if wh else ""
+        where = (f"اللوط دلوقتي في {lot['warehouse']}" if lot["warehouse"] else "")
+        landing = (f"وهيترجع في {wh_name}" if wh else
+                   "واختار المخزن اللي هيرجع فيه")
+        self.lot_hint.setText(
+            f"اللوط {lot['lot_no']}: الباقي للرجوع {qty(lot['left_kilos'])} كيلو، "
+            f"{lot['left_count']} توب، تكلفة اللوط {money(lot['cost_per_kg'])} ج.م/كيلو "
+            f"— {where}، {landing}")
+
+    def add_line(self):
+        lot = self.current_lot()
+        if not lot:
+            QMessageBox.warning(self, "تنبيه", "اختار اللوط")
+            return
+        k, c = self.kilos.value(), self.count.value()
+        if k <= 0:
+            QMessageBox.warning(self, "تنبيه", "اكتب الكيلو")
+            return
+        self.lines.append({
+            "lot_id": lot["id"], "lot_no": lot["lot_no"],
+            "product": lot["product"], "color": lot["color"] or "",
+            "kilos": Decimal(str(k)), "count_tops": c,
+            "price": Decimal(str(self.price.value())),
+        })
+        self.kilos.setValue(0)
+        self.count.setValue(0)
+        self.fill_lines()
+
+    def del_line(self):
+        row = self.grid.currentRow()
+        if 0 <= row < len(self.lines):
+            self.lines.pop(row)
+            self.fill_lines()
+
+    def fill_lines(self):
+        self.grid.setRowCount(len(self.lines))
+        total = Decimal("0")
+        for i, ln in enumerate(self.lines, 1):
+            line_total = ln["kilos"] * ln["price"]
+            total += line_total
+            put_row(self.grid, i - 1, [i, ln["lot_no"], ln["product"], ln["color"] or "—",
+                                       qty(ln["kilos"]), ln["count_tops"],
+                                       money(ln["price"]), money(line_total)])
+        self.total_lbl.setText(f"قيمة المرتجع: {money(total)} ج.م")
+
+    def save(self):
+        if not self.can_edit:
+            return
+        try:
+            res = returns.create_customer_return(
+                self.date.date().toPython(), self.customer.currentData(),
+                self.rep.currentData(), self.serial.text().strip(), "", self.lines,
+                warehouse_id=self.warehouse.currentData())
+        except erp.BusinessError as ex:
+            QMessageBox.warning(self, "تنبيه", str(ex))
+            return
+        except Exception as ex:
+            QMessageBox.critical(self, "خطأ", str(ex))
+            return
+        QMessageBox.information(
+            self, "تم الحفظ",
+            f"اتحفظ مرتجع العميل برقم آلي {res['sys_no']} بقيمة {money(res['total'])} ج.م.")
+        self.lines = []
+        self.fill_lines()
+        self.serial.clear()
+        self.load_lots()
+        self.history.refresh()
+
+    def refresh(self):
+        self.history.refresh()
+        self.load_lots()

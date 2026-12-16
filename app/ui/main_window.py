@@ -1,0 +1,225 @@
+"""النافذة الرئيسية: هيدر + قايمة جانبية بالأقسام + الشاشة الرئيسية."""
+
+from PySide6.QtCore import QDate, QSize, Qt, Signal
+from PySide6.QtGui import QFont
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QListWidget,
+                               QListWidgetItem, QMainWindow, QPushButton,
+                               QStackedWidget, QVBoxLayout, QWidget)
+
+from app.screens import (APP_NAME, APP_TAGLINE, BY_KEY, SCREENS,
+                         section_order)
+from app.ui.admin_screens import UsersAdminScreen
+from app.ui.code_screen import CodeWidget, ProductColorScreen
+from app.ui.dye_receipt_screen import DyeReceiptScreen
+from app.ui.home import HomePage
+from app.ui.lot_card_screen import LotCardScreen
+from app.ui.purchase_screen import PurchaseScreen
+from app.ui.reports import ReportsScreen
+from app.ui.returns_screens import CustomerReturnScreen, SupplierReturnScreen
+from app.ui.transfer_screens import DyeTransferScreen, WarehouseTransferScreen
+from app.ui.sales_screen import SalesScreen
+from app.ui.placeholder import PlannedScreen
+from app.ui.theme import arabic_date
+
+NAME = ("name", "الاسم")
+PHONE = ("phone", "التليفون")
+ADDRESS = ("address", "العنوان")
+
+CODE_DEFS = {
+    "suppliers": ("suppliers", [NAME, PHONE]),
+    "customers": ("customers", [NAME, PHONE]),
+    "warehouses": ("warehouses", [NAME, ADDRESS]),
+    "dyehouses": ("dyehouses", [NAME, ADDRESS]),
+    "branches": ("branches", [NAME]),
+    "sales_reps": ("sales_reps", [NAME, PHONE]),
+}
+
+HOME_KEY = "__home__"
+
+
+class MainWindow(QMainWindow):
+    logout_requested = Signal()
+
+    def __init__(self, session):
+        super().__init__()
+        self.session = session
+        self.setWindowTitle(
+            f"{APP_NAME} — {session.full_name or session.username} ({session.role_name})")
+        self.resize(1280, 800)
+
+        body = QWidget()
+        body.setObjectName("Body")
+        root = QVBoxLayout(body)
+        root.setContentsMargins(0, 0, 0, 0)
+        root.setSpacing(0)
+        root.addWidget(self.build_header())
+
+        middle = QWidget()
+        mid = QHBoxLayout(middle)
+        mid.setContentsMargins(0, 0, 0, 0)
+        mid.setSpacing(0)
+        self.stack = QStackedWidget()
+        mid.addWidget(self.build_sidebar())
+        mid.addWidget(self.stack, 1)
+        root.addWidget(middle, 1)
+        self.setCentralWidget(body)
+
+        self.statusBar().showMessage(
+            f"متصل بالسيرفر — {session.username} / {session.role_name}")
+
+        self.keys, self.pages = [], {}
+        self.home = HomePage(session)
+        self.home.open_screen.connect(self.open_screen)
+        self.pages[HOME_KEY] = self.home
+        self.stack.addWidget(self.home)
+        self.keys.append(HOME_KEY)
+        self.nav.setCurrentRow(0)
+
+    # ---------- الهيدر ----------
+    def build_header(self):
+        header = QFrame()
+        header.setObjectName("Header")
+        header.setFixedHeight(66)
+        h = QHBoxLayout(header)
+        h.setContentsMargins(18, 10, 18, 10)
+        h.setSpacing(12)
+
+        logo = QLabel("أ")
+        logo.setObjectName("Logo")
+        logo.setFixedSize(44, 44)
+        logo.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        h.addWidget(logo)
+
+        titles = QVBoxLayout()
+        titles.setSpacing(0)
+        t = QLabel(APP_NAME)
+        t.setObjectName("AppTitle")
+        s = QLabel(APP_TAGLINE)
+        s.setObjectName("AppTagline")
+        titles.addWidget(t)
+        titles.addWidget(s)
+        h.addLayout(titles)
+        h.addStretch(1)
+
+        date = QLabel(arabic_date(QDate.currentDate()))
+        date.setObjectName("DateLabel")
+        h.addWidget(date)
+
+        user = QLabel(f"{self.session.full_name or self.session.username}"
+                      f"  •  {self.session.role_name}")
+        user.setObjectName("UserChip")
+        h.addWidget(user)
+
+        out = QPushButton("خروج")
+        out.clicked.connect(self.logout_requested.emit)
+        h.addWidget(out)
+        return header
+
+    # ---------- القايمة ----------
+    def build_sidebar(self):
+        side = QFrame()
+        side.setObjectName("Sidebar")
+        side.setFixedWidth(252)
+        v = QVBoxLayout(side)
+        v.setContentsMargins(0, 12, 0, 10)
+        v.setSpacing(8)
+
+        self.nav = QListWidget()
+        self.nav.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        v.addWidget(self.nav, 1)
+
+        foot = QLabel("المرحلة 1 — الأساس والأكواد")
+        foot.setObjectName("SidebarFoot")
+        foot.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        v.addWidget(foot)
+
+        self.row_key = {}
+        self.add_nav_item(HOME_KEY, "الرئيسية", header=False)
+        for section in section_order():
+            cards = [s for s in SCREENS
+                     if s.section == section and self.session.can_view(s.key)]
+            if not cards:
+                continue
+            self.add_nav_item(None, section, header=True)
+            for s in cards:
+                self.add_nav_item(s.key, s.title, header=False)
+        self.nav.currentRowChanged.connect(self.open_row)
+        return side
+
+    def add_nav_item(self, key, text, header=False):
+        item = QListWidgetItem(text)
+        if header:
+            item.setFlags(Qt.ItemFlag.NoItemFlags)
+            f = QFont()
+            f.setPointSize(9)
+            f.setBold(True)
+            item.setFont(f)
+            item.setForeground(Qt.GlobalColor.gray)
+            item.setSizeHint(QSize(0, 24))
+        row = self.nav.count()
+        self.nav.addItem(item)
+        self.row_key[row] = key
+
+    # ---------- التنقل ----------
+    def open_row(self, row):
+        key = self.row_key.get(row)
+        if not key:
+            return
+        if key not in self.pages:
+            self.pages[key] = self.build(key)
+            self.stack.addWidget(self.pages[key])
+        elif hasattr(self.pages[key], "refresh"):
+            self.pages[key].refresh()
+        self.stack.setCurrentWidget(self.pages[key])
+
+    def open_screen(self, key, tab=None):
+        for row, k in self.row_key.items():
+            if k == key:
+                self.nav.setCurrentRow(row)
+                break
+        page = self.pages.get(key)
+        if tab is not None and hasattr(page, "setCurrentIndex"):
+            page.setCurrentIndex(tab)
+
+    def build(self, key):
+        page = self.build_page(key)
+        lay = page.layout()
+        if lay is not None:
+            lay.setContentsMargins(18, 14, 18, 14)
+        return page
+
+    def build_page(self, key):
+        screen = BY_KEY.get(key)
+        if screen is not None and not screen.built:
+            return PlannedScreen(screen)
+        edit = self.session.can_edit(key)
+        if key == "products_colors":
+            return ProductColorScreen(edit)
+        if key in CODE_DEFS:
+            table, fields = CODE_DEFS[key]
+            return CodeWidget(table, fields, edit)
+        if key == "users_admin":
+            return UsersAdminScreen(self.session)
+        if key == "po_ready":
+            return PurchaseScreen("ready", self.session)
+        if key == "po_raw":
+            return PurchaseScreen("raw", self.session)
+        if key == "dye_receipt":
+            return DyeReceiptScreen(self.session)
+        if key == "sales_invoice":
+            return SalesScreen(self.session)
+        if key == "ret_supplier_raw":
+            return SupplierReturnScreen("raw", self.session)
+        if key == "ret_supplier_ready":
+            return SupplierReturnScreen("ready", self.session)
+        if key == "ret_customer":
+            return CustomerReturnScreen(self.session)
+        if key == "transfer_wh":
+            return WarehouseTransferScreen(self.session)
+        if key == "transfer_dye":
+            return DyeTransferScreen(self.session)
+        if key == "reports":
+            return ReportsScreen()
+        if key == "lot_card":
+            return LotCardScreen(self.session)
+        return PlannedScreen(screen)
