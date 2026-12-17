@@ -1,0 +1,66 @@
+#!/usr/bin/env bash
+# تشغيل كل الاختبارات على PostgreSQL حقيقي (§13.1).
+# كل سويت بياخد قاعدة نظيفة، والنتيجة بتتجمع في الآخر.
+#
+# الاستخدام:
+#   ./run_all_tests.sh                    # بيستخدم إعدادات PGHOST/PGPORT/PGUSER
+#   PGPORT=5432 PGUSER=postgres ./run_all_tests.sh
+set -uo pipefail
+
+PGHOST="${PGHOST:-127.0.0.1}"
+PGPORT="${PGPORT:-5432}"
+PGUSER="${PGUSER:-postgres}"
+SUITES=(
+  "test_arch.py:fabric_t"
+  "test_biz.py:fabric_b"
+  "test_perms.py:fabric_p"
+  "test_prices.py:fabric_pr"
+  "test_pricing.py:fabric_pc"
+  "test_accounting.py:fabric_acc"
+  "test_stock.py:fabric_st"
+  "test_printing.py:fabric_prt"
+  "test_samples.py:fabric_sm"
+  "test_cash.py:fabric_cash"
+  "test_opening.py:fabric_op"
+  "test_financials.py:fabric_fin"
+  "test_selfcheck.py:fabric_chk"
+  "ui_smoke.py:fabric_ui"
+)
+
+total_pass=0
+total_fail=0
+failed_suites=()
+
+for pair in "${SUITES[@]}"; do
+  file="${pair%%:*}"
+  db="${pair##*:}"
+  psql -q -h "$PGHOST" -p "$PGPORT" -U "$PGUSER" -c "DROP DATABASE IF EXISTS $db;" \
+       -c "CREATE DATABASE $db ENCODING 'UTF8';" >/dev/null 2>&1
+  cat > config.local.ini <<INI
+[database]
+host = $PGHOST
+port = $PGPORT
+name = $db
+user = $PGUSER
+password =
+INI
+  out=$(QT_QPA_PLATFORM=offscreen python3 "tests/$file" 2>&1)
+  rm -f config.local.ini
+  pass=$(echo "$out" | grep -c '^PASS')
+  fail=$(echo "$out" | grep -c '^FAIL')
+  total_pass=$((total_pass + pass))
+  total_fail=$((total_fail + fail))
+  printf '%-22s %3d نجح / %d فشل\n' "$file" "$pass" "$fail"
+  if [ "$fail" -ne 0 ]; then
+    failed_suites+=("$file")
+    echo "$out" | grep -E '^FAIL' | head -5
+  fi
+done
+
+echo "--------------------------------------------------"
+echo "الإجمالي: $total_pass تأكيد ناجح، $total_fail فاشل"
+if [ ${#failed_suites[@]} -ne 0 ]; then
+  echo "سويتات فيها فشل: ${failed_suites[*]}"
+  exit 1
+fi
+echo "كل الاختبارات خضراء."
