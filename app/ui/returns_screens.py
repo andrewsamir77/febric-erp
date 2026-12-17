@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit,
 
 from app import erp, returns
 from app.services import sales as sales_svc
+from app.ui import print_flow
 from app.ui.doc_common import (HistoryPanel, code_field, date_edit, dec, fill_combo,
                                money, put_row, qty, table)
 from app.ui.purchase_screen import count_spin, kilos_spin, price_spin
@@ -297,6 +298,7 @@ class SupplierReturnScreen(QWidget):
         QMessageBox.information(
             self, "تم الحفظ",
             f"اتحفظ المرتجع برقم آلي {res['sys_no']} بقيمة {money(res['total'])} ج.م.")
+        offer_print(self, res, "supplier")
         self.lines = []
         self.fill_lines()
         self.serial.clear()
@@ -549,6 +551,7 @@ class CustomerReturnScreen(QWidget):
         QMessageBox.information(
             self, "تم الحفظ",
             f"اتحفظ مرتجع العميل برقم آلي {res['sys_no']} بقيمة {money(res['total'])} ج.م.")
+        offer_print(self, res, "customer")
         self.lines = []
         self.fill_lines()
         self.serial.clear()
@@ -558,3 +561,26 @@ class CustomerReturnScreen(QWidget):
     def refresh(self):
         self.history.refresh()
         self.load_lots()
+
+
+def offer_print(screen, res, kind):
+    """سؤال «عايز تطبع؟» بعد حفظ المرتجع (A4)."""
+    if kind == "supplier":
+        title = "مرتجع مورد"
+        party = ("المورد", screen.supplier.currentText())
+        if getattr(screen, "dyehouse", None) is not None:
+            party = (party[0] + " / المصبغة",
+                     party[1] + " / " + screen.dyehouse.currentText())
+    else:
+        title = "مرتجع عميل"
+        party = ("العميل", screen.customer.currentText())
+    header = [("الرقم الآلي", res["sys_no"]),
+              ("التاريخ", str(screen.date.date().toPython())),
+              party,
+              ("المخزن", (screen.warehouse.currentText()
+                          if getattr(screen, "warehouse", None) is not None else "—"))]
+    rows = [[ln["product"], ln["lot_no"], ln["color"], qty(ln["kilos"]),
+             ln["count_tops"], money(ln["price"])] for ln in screen.lines]
+    print_flow.after_save(screen, title, header,
+                          ["الصنف", "اللوط", "اللون", "كيلو", "عدد", "السعر"], rows,
+                          ["الإجمالي", "", "", "", "", money(res["total"])])

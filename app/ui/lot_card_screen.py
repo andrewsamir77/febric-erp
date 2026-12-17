@@ -130,15 +130,20 @@ class LotCardScreen(QWidget):
         stock = lotcard.lot_balances(lid)
         self.wh.setRowCount(len(stock))
         value = Decimal("0")
+        has_value = True
         for i, r in enumerate(stock):
-            value += Decimal(str(r["value"] or 0))
+            # القيمة بتتشال للي ما لوش صلاحية أسعار — شرطة بدل ما الشاشة تقع
+            has_value = r.get("value") is not None
+            if has_value:
+                value += Decimal(str(r["value"] or 0))
             put_row(self.wh, i, [r["warehouse"], qty(r["kilos"]), r["count_tops"],
-                                 money(r["value"])])
+                                 money(r["value"]) if has_value else "—"])
         if not stock:
             put_row(self.wh, 0, ["مفيش رصيد في أي مخزن", "—", "—", "—"])
 
+        value_txt = f" — قيمة الرصيد: {money(value)} ج.م" if has_value else ""
         self.summary.setText(
             f"عدد الحركات: {len(rows)} — داخل: {qty(in_k)} كيلو / {in_t} توب — "
             f"خارج: {qty(out_k)} كيلو / {out_t} توب — الرصيد الحالي: "
-            f"{qty(f['kilos_available'])} كيلو / {f['count_available']} توب — "
-            f"قيمة الرصيد: {money(value)} ج.م")
+            f"{qty(f['kilos_available'])} كيلو / {f['count_available']} توب"
+            + value_txt)

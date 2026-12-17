@@ -18,7 +18,15 @@ from app.screens import SCREENS
 from app.ui import theme
 from app.ui.main_window import MainWindow
 
-fails, msgs = [], []
+fails, msgs, crashes = [], [], []
+
+
+# أي استثناء جوّه سلوَت Qt بيتطبع ومابيفشّلش الاختبار — بنمسكه هنا ونفشّل بيه
+def _catch_exc(t, v, tb):
+    crashes.append(f"{t.__name__}: {v}")
+
+
+sys.excepthook = _catch_exc
 
 
 def check(name, cond, extra=""):
@@ -45,6 +53,9 @@ qt.setStyleSheet(theme.qss())
 QMessageBox.information = staticmethod(lambda *a, **k: msgs.append(("info", a[2] if len(a) > 2 else "")))
 QMessageBox.warning = staticmethod(lambda *a, **k: msgs.append(("warn", a[2] if len(a) > 2 else "")))
 QMessageBox.critical = staticmethod(lambda *a, **k: msgs.append(("err", a[2] if len(a) > 2 else "")))
+# سؤال «عايز تطبع؟» — الاختبار بيقول «لأ» علشان مايفتحش ملفات
+QMessageBox.question = staticmethod(
+    lambda *a, **k: QMessageBox.StandardButton.No)
 
 session = auth.login("admin", "admin")
 win = MainWindow(session)
@@ -113,6 +124,18 @@ qt.processEvents()
 check("قايمة البيع في الفرع فيها اللوط الفرعي بس",
       [ss.lots[i]["lot_no"] for i in range(len(ss.lots))] == ["P0001/1#1"],
       [l["lot_no"] for l in ss.lots])
+# مسح الباركود بيختار اللوط لوحده (§6.3)
+ss.lot.setCurrentIndex(0)
+ss.scan.setText("  p0001/1#1  ")
+ss.scan_lot()
+check("مسح الباركود اختار اللوط الصح",
+      ss.lot.currentData() == sub[0]["id"], ss.lot.currentData())
+ss.scan.setText("P9999/9")
+ss.scan_lot()
+check("باركود لوط مش موجود بيقول للمستخدم",
+      "مش موجود" in ss.lot_hint.text(), ss.lot_hint.text())
+check("خانة الباركود بتتفضى بعد المسح", ss.scan.text() == "", ss.scan.text())
+
 pick(ss.lot, sub[0]["id"])
 ss.kilos.setValue(5)
 ss.count.setValue(0)
@@ -228,6 +251,8 @@ check("التسعير من القايمة حدّث تكلفة اللوط", str(l
       lot_q["cost_per_kg"])
 check("المستند خرج من شاشة التسعير بعد التسعير",
       res_q["doc_id"] not in [r["doc_id"] for r in pq.rows])
+
+check("مفيش استثناء غير متوقع في أي شاشة", not crashes, crashes)
 
 print()
 print("FAILED: " + ", ".join(fails) if fails else "ALL PASSED")

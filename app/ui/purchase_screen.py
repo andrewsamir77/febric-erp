@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QDoubleSpinBox, QHBoxLayout,
 
 from app import erp
 from app.services import codes as codes_svc
+from app.ui import print_flow
 from app.ui.doc_common import (DecimalEdit, HistoryPanel, code_field, date_edit,
                                dec, fill_combo, money, put_row, qty, table)
 
@@ -274,6 +275,7 @@ class PurchaseScreen(QWidget):
             self, "تم الحفظ",
             f"اتحفظت الفاتورة برقم آلي {res['sys_no']}.\n"
             f"عدد اللوطات: {len(self.lines)}")
+        self.offer_print(res, self.serial.text().strip())
         self.lines = []
         self.fill_lines()
         self.serial.clear()
@@ -295,6 +297,23 @@ class PurchaseScreen(QWidget):
         dlg = PricingDialog(self.kind, docs, self)
         if dlg.exec() == QDialog.DialogCode.Accepted:
             self.history.refresh()
+
+    def offer_print(self, res, serial):
+        """سؤال «عايز تطبع؟»: المستند A4 + ملصق لكل توب (للجاهز)."""
+        header = [("الرقم الآلي", res["sys_no"]), ("رقم الفاتورة", serial or "—"),
+                  ("التاريخ", str(self.date.date().toPython())),
+                  ("المورد", self.supplier.currentText())]
+        rows = [[ln["product"], ln["color"] or "—", qty(ln["kilos"]), ln["count_tops"],
+                 money(ln["price"])] for ln in self.lines]
+        total = sum((dec(ln["kilos"]) * dec(ln["price"]) for ln in self.lines),
+                    Decimal("0"))
+        # ملصق لكل توب مع أي استلام بيعمل لوطات (جاهز أو خام) — §6.3
+        labels = [(r["lot_no"], r["product"], r["color"] or "", qty(r["kilos"]),
+                   r["count_tops"]) for r in erp.lots_of_doc(res["doc_id"])]
+        print_flow.after_save(
+            self, "أمر شراء منتج جاهز" if self.kind == "ready" else "أمر شراء خام",
+            header, ["الصنف", "اللون", "كيلو", "عدد", "سعر الكيلو"], rows,
+            ["الإجمالي", "", "", "", money(total)], labels=labels)
 
     def refresh(self):
         self.history.refresh()

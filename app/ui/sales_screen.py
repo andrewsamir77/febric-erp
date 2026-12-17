@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit,
                                QWidget)
 
 from app import erp
+from app.ui import print_flow
 from app.ui.doc_common import (HistoryPanel, code_field, date_edit, dec, fill_combo,
                                money, put_row, qty, table)
 from app.ui.purchase_screen import count_spin, kilos_spin, price_spin
@@ -107,6 +108,13 @@ class SalesScreen(QWidget):
 
         line = QHBoxLayout()
         line.setSpacing(8)
+        line.addWidget(QLabel("باركود اللوط"))
+        self.scan = QLineEdit()
+        self.scan.setFixedWidth(150)
+        self.scan.setPlaceholderText("امسح هنا")
+        self.scan.setToolTip("امسح باركود التوب أو اكتب رقم اللوط واضغط Enter")
+        self.scan.returnPressed.connect(self.scan_lot)
+        line.addWidget(self.scan)
         line.addWidget(QLabel("اللوط"))
         self.lot = QComboBox()
         self.lot.setMinimumWidth(360)
@@ -186,6 +194,19 @@ class SalesScreen(QWidget):
             self.lot_hint.setText("مفيش لوطات متاحة في المخزن ده.")
         else:
             self.show_lot()
+
+    def scan_lot(self):
+        """قراءة باركود اللوط في فاتورة البيع: بيختار اللوط من القايمة لوحده."""
+        code = self.scan.text().strip().replace(" ", "")
+        self.scan.clear()
+        if not code:
+            return
+        for i, l in enumerate(self.lots):
+            if str(l["lot_no"]).replace(" ", "").upper() == code.upper():
+                self.lot.setCurrentIndex(i)
+                self.show_lot()
+                return
+        self.lot_hint.setText(f"اللوط {code} مش موجود في المخزن المختار.")
 
     def current_lot(self):
         lid = self.lot.currentData()
@@ -276,12 +297,27 @@ class SalesScreen(QWidget):
         QMessageBox.information(
             self, "تم الحفظ",
             f"اتحفظت الفاتورة برقم آلي {res['sys_no']} بإجمالي {money(res['total'])} ج.م.")
+        self.offer_print(res)
         self.lines = []
         self.fill_lines()
         self.serial.clear()
         self.notes.clear()
         self.load_lots()
         self.history.refresh()
+
+    def offer_print(self, res):
+        """سؤال «عايز تطبع؟» بعد حفظ الفاتورة (A4)."""
+        header = [("الرقم الآلي", res["sys_no"]),
+                  ("التاريخ", str(self.date.date().toPython())),
+                  ("العميل", self.customer.currentText()),
+                  ("الدفع", "نقدي" if self.payment.currentData() == "cash" else "آجل")]
+        rows = [[ln["product"], ln.get("lot_no", "—"), qty(ln["kilos"]),
+                 ln["count_tops"], money(ln["price"]),
+                 money(dec(ln["kilos"]) * dec(ln["price"]))] for ln in self.lines]
+        print_flow.after_save(
+            self, "فاتورة بيع", header,
+            ["الصنف", "اللوط", "كيلو", "عدد", "السعر", "الإجمالي"], rows,
+            ["الإجمالي", "", "", "", "", money(res["total"])])
 
     def refresh(self):
         self.history.refresh()

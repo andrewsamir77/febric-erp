@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit,
                                QWidget)
 
 from app import erp, returns
+from app.ui import print_flow
 from app.ui.doc_common import (HistoryPanel, date_edit, dec, fill_combo, money,
                                put_row, qty, table)
 from app.ui.purchase_screen import count_spin, kilos_spin
@@ -210,6 +211,7 @@ class WarehouseTransferScreen(QWidget):
             return
         QMessageBox.information(self, "تم الحفظ",
                                 f"اتحفظ التحويل برقم آلي {res['sys_no']}.")
+        offer_print(self, res, "warehouse")
         self.lines = []
         self.fill_lines()
         self.serial.clear()
@@ -385,6 +387,7 @@ class DyeTransferScreen(QWidget):
             return
         QMessageBox.information(self, "تم الحفظ",
                                 f"اتحفظ تحويل المصبغة برقم آلي {res['sys_no']}.")
+        offer_print(self, res, "dyehouse")
         self.lines = []
         self.fill_lines()
         self.serial.clear()
@@ -394,3 +397,24 @@ class DyeTransferScreen(QWidget):
     def refresh(self):
         self.history.refresh()
         self.load_lots()
+
+
+def offer_print(screen, res, kind):
+    """سؤال «عايز تطبع؟» بعد حفظ التحويل (A4)."""
+    if kind == "warehouse":
+        title = "تحويل بين المخازن"
+        move = [("من مخزن", screen.from_wh.currentText()),
+                ("إلى مخزن", screen.to_wh.currentText())]
+    else:
+        title = "تحويل بين المصابغ"
+        move = [("من مصبغة", screen.from_dh.currentText()),
+                ("إلى مصبغة", screen.to_dh.currentText())]
+    header = [("الرقم الآلي", res["sys_no"]),
+              ("التاريخ", str(screen.date.date().toPython()))] + move
+    rows = [[ln["product"], ln["lot_no"], ln["color"], qty(ln["kilos"]),
+             ln["count_tops"]] for ln in screen.lines]
+    kilos = sum((ln["kilos"] for ln in screen.lines), Decimal("0"))
+    tops = sum((ln["count_tops"] for ln in screen.lines), 0)
+    print_flow.after_save(screen, title, header,
+                          ["الصنف", "اللوط", "اللون", "كيلو", "عدد"], rows,
+                          ["الإجمالي", "", "", qty(kilos), tops])

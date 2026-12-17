@@ -9,6 +9,7 @@ from app.repos.docs import next_sys_no as _next_sys_no
 from app.services.dye import (create_dye_receipt, dye_docs, dye_lines,
                               raw_lots_for_dyehouse)
 from app.services.purchases import (CASH, CREDIT, OVERSELL_KG, create_purchase,
+                                    lots_of_doc,
                                     lines_with_ids as purchase_lines_with_ids,
                                     purchase_docs, purchase_lines,
                                     set_prices as set_purchase_prices,

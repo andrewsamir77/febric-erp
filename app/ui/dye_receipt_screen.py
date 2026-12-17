@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel,
 
 from app import erp
 from app.services import codes as codes_svc
+from app.ui import print_flow
 from app.ui.doc_common import (HistoryPanel, date_edit, dec, fill_combo, money,
                                put_row, qty, table)
 from app.ui.purchase_screen import count_spin, kilos_spin, price_spin
@@ -268,6 +269,7 @@ class DyeReceiptScreen(QWidget):
             return
         QMessageBox.information(self, "تم الحفظ",
                                 f"اتحفظ إذن الاستلام برقم آلي {res['sys_no']}.")
+        offer_print(self, res)
         self.lines = []
         self.fill_lines()
         self.new_color.setCurrentIndex(0)
@@ -278,3 +280,19 @@ class DyeReceiptScreen(QWidget):
     def refresh(self):
         self.history.refresh()
         self.load_lots()
+
+
+def offer_print(screen, res):
+    """سؤال «عايز تطبع؟» بعد حفظ إذن الاستلام (A4)."""
+    raw = sum((ln["raw_kilos"] for ln in screen.lines), Decimal("0"))
+    fin = sum((ln["finished_kilos"] for ln in screen.lines), Decimal("0"))
+    tops = sum((ln["count_tops"] for ln in screen.lines), 0)
+    header = [("الرقم الآلي", res["sys_no"]),
+              ("التاريخ", str(screen.date.date().toPython())),
+              ("المصبغة", screen.dyehouse.currentText()),
+              ("المخزن", screen.warehouse.currentText())]
+    rows = [[ln["product"], ln["color"], qty(ln["raw_kilos"]),
+             qty(ln["finished_kilos"]), ln["count_tops"]] for ln in screen.lines]
+    print_flow.after_save(screen, "إذن استلام من المصبغة", header,
+                          ["الصنف", "اللون", "كيلو خام", "كيلو جاهز", "عدد"], rows,
+                          ["الإجمالي", "", qty(raw), qty(fin), tops])

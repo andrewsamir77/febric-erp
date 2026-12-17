@@ -170,3 +170,14 @@ def purchase_docs(kind, limit=200):
 
 def purchase_lines(doc_id):
     return perm.hide_money(repo.lines(doc_id))
+
+
+def lots_of_doc(doc_id):
+    """لوطات أمر الشراء — للطباعة والملصقات (بدون أسعار)."""
+    from app import db
+    return db.query(
+        "SELECT l.lot_no, p.name AS product, c.name AS color, l.kilos, l.count_tops "
+        "FROM purchase_lines pl JOIN lots l ON l.id = pl.lot_id "
+        "JOIN products p ON p.id = l.product_id "
+        "LEFT JOIN colors c ON c.id = l.color_id "
+        "WHERE pl.doc_id = %s ORDER BY l.id", (doc_id,))

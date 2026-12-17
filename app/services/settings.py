@@ -11,6 +11,9 @@ KNOWN = {
     "default_warehouse_id": "المخزن الافتراضي",
     "weight_decimals": "خانات الوزن",
     "lock_date": "تاريخ القفل (ما ينفعش تعدل قبله)",
+    "label_width_cm": "عرض ملصق الباركود (سم)",
+    "label_height_cm": "طول ملصق الباركود (سم)",
+    "paper_size": "مقاس ورق المستندات",
 }
 
 
