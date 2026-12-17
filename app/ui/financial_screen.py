@@ -4,13 +4,21 @@ import os
 import tempfile
 from datetime import date
 
-from PySide6.QtWidgets import (QDateEdit, QFileDialog, QHBoxLayout, QLabel,
+from PySide6.QtCore import QDate
+from PySide6.QtWidgets import (QFileDialog, QHBoxLayout, QLabel,
                                QMessageBox, QPushButton, QTabWidget, QVBoxLayout,
                                QWidget)
 
 from app import export
 from app.services import financials
 from app.ui.doc_common import date_edit, money, put_row, table
+
+
+def _year_range(date_from, date_to):
+    """الافتراضي: من أول السنة لتاريخ اليوم — عشان الشاشة ما تفتحش فاضية."""
+    today = QDate.currentDate()
+    date_from.setDate(QDate(today.year(), 1, 1))
+    date_to.setDate(today)
 
 
 def _export(parent, title, headers, rows, totals=None):
@@ -34,6 +42,7 @@ class TrialBalanceTab(QWidget):
         top.addWidget(QLabel("إلى"))
         self.date_to = date_edit()
         top.addWidget(self.date_to)
+        _year_range(self.date_from, self.date_to)
         show = QPushButton("اعرض")
         show.setObjectName("Primary")
         show.clicked.connect(self.refresh)
@@ -77,6 +86,7 @@ class IncomeTab(QWidget):
         top.addWidget(QLabel("إلى"))
         self.date_to = date_edit()
         top.addWidget(self.date_to)
+        _year_range(self.date_from, self.date_to)
         show = QPushButton("اعرض")
         show.setObjectName("Primary")
         show.clicked.connect(self.refresh)
@@ -103,15 +113,19 @@ class IncomeTab(QWidget):
         self.rows = data["rows"]
         self.grid.setRowCount(len(self.rows))
         for i, r in enumerate(self.rows):
-            kind = "إيراد" if r["kind"] == "revenue" else "مصروف"
-            put_row(self.grid, i, [r["code"], r["name"], kind, money(r["balance"])])
+            is_revenue = r["kind"] == "revenue"
+            # الإيراد رصيده دائن (سالب في القيد) — بنعرضه موجب في قائمة الدخل
+            shown = -r["balance"] if is_revenue else r["balance"]
+            put_row(self.grid, i, [r["code"], r["name"],
+                                   "إيراد" if is_revenue else "مصروف", money(shown)])
         self.summary.setText(
             f"الإيرادات: {money(data['revenue'])} ج.م — المصروفات: "
             f"{money(data['expense'])} ج.م — صافي الربح: {money(data['profit'])} ج.م")
 
     def export(self):
         _export(self, "قائمة الدخل", ["الكود", "الحساب", "النوع", "الرصيد"],
-                [[r["code"], r["name"], r["kind"], str(r["balance"])]
+                [[r["code"], r["name"], r["kind"],
+                  str(-r["balance"] if r["kind"] == "revenue" else r["balance"])]
                  for r in self.rows])
 
 
@@ -124,6 +138,7 @@ class BalanceSheetTab(QWidget):
         top.addWidget(QLabel("الميزانية في تاريخ"))
         self.as_of = date_edit()
         top.addWidget(self.as_of)
+        self.as_of.setDate(QDate.currentDate())
         show = QPushButton("اعرض")
         show.setObjectName("Primary")
         show.clicked.connect(self.refresh)
