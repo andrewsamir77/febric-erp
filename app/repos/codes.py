@@ -7,18 +7,33 @@ from app.errors import NotFound
 
 # اسم الجدول المسموح لكل شاشة أكواد
 CODE_TABLES = {
-    "products": ("products", ["name"]),
+    "products": ("products", ["name", "min_kilos"]),
     "colors": ("colors", ["name"]),
     "suppliers": ("suppliers", ["name", "phone"]),
-    "customers": ("customers", ["name", "phone"]),
+    "customers": ("customers", ["name", "phone", "credit_limit"]),
     "warehouses": ("warehouses", ["name", "address"]),
-    "dyehouses": ("dyehouses", ["name", "address"]),
+    "dyehouses": ("dyehouses", ["name", "address", "dye_basis"]),
     "branches": ("branches", ["name"]),
     "sales_reps": ("sales_reps", ["name", "phone"]),
     "treasuries": ("treasuries", ["name", "kind"]),
     "expense_types": ("expense_types", ["name"]),
     "partners": ("partners", ["name"]),
 }
+
+
+# أعمدة رقمية: الفاضي بيتخزن NULL مش نص فاضي
+NUMERIC_COLS = {"min_kilos", "credit_limit"}
+
+
+def _clean(cols, values):
+    out = []
+    for c in cols:
+        v = values.get(c, "")
+        if c in NUMERIC_COLS and (v is None or str(v).strip() == ""):
+            out.append(None)
+        else:
+            out.append("" if v is None else v)
+    return tuple(out)
 
 
 def _table(key):
@@ -54,7 +69,7 @@ def insert(cur, key, values):
             sql.Identifier(table),
             sql.SQL(", ").join(sql.Identifier(c) for c in cols),
             sql.SQL(", ").join(sql.Placeholder() for _ in cols)),
-        tuple(values.get(c, "") for c in cols))
+        _clean(cols, values))
     return cur.fetchone()["id"]
 
 
@@ -65,7 +80,7 @@ def update(cur, key, row_id, values):
             sql.Identifier(table),
             sql.SQL(", ").join(sql.SQL("{} = {}").format(sql.Identifier(c),
                                                          sql.Placeholder()) for c in cols)),
-        tuple(values.get(c, "") for c in cols) + (row_id,))
+        _clean(cols, values) + (row_id,))
 
 
 def toggle(cur, key, row_id):

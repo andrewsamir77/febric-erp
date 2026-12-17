@@ -56,6 +56,57 @@ check("الإيقاف شغال", not [r for r in codes.rows("expense_types")
 check("الموقوف مش في الاختيار",
       eid not in [r["id"] for r in codes.active("expense_types")])
 
+# ---------- 1-ب) الحقول الجديدة على الأكواد القديمة (§4) ----------
+def _row(table, rid):
+    return [r for r in codes.rows(table) if r["id"] == rid][0]
+
+
+pr = codes.save("products", None, {"name": "قطن مخلوط", "min_kilos": "12.5"})
+check("الحد الأدنى للصنف اتسجل", _row("products", pr)["min_kilos"] == Decimal("12.500"),
+      _row("products", pr)["min_kilos"])
+pr2 = codes.save("products", None, {"name": "صنف بلا حد", "min_kilos": ""})
+check("حد أدنى فاضي = NULL مش صفر", _row("products", pr2)["min_kilos"] is None,
+      _row("products", pr2)["min_kilos"])
+pr3 = codes.save("products", None, {"name": "صنف هندي", "min_kilos": "١٢.٥"})
+check("أرقام هندية في الحد الأدنى", _row("products", pr3)["min_kilos"] == Decimal("12.500"),
+      _row("products", pr3)["min_kilos"])
+for bad, why in (("-5", "سالب"), ("كبير", "نص")):
+    try:
+        codes.save("products", None, {"name": f"صنف {why}", "min_kilos": bad})
+        check(f"الحد الأدنى {why} بيترفض", False)
+    except Exception as ex:
+        check(f"الحد الأدنى {why} بيترفض", True, str(ex)[:40])
+
+cu = codes.save("customers", None, {"name": "عميل حد خمسين", "phone": "0100",
+                                    "credit_limit": "50000"})
+check("حد الائتمان اتسجل", _row("customers", cu)["credit_limit"] == Decimal("50000.00"),
+      _row("customers", cu)["credit_limit"])
+cu2 = codes.save("customers", None, {"name": "عميل بلا حد ائتمان", "phone": "",
+                                     "credit_limit": ""})
+check("حد ائتمان فاضي = بلا حد", _row("customers", cu2)["credit_limit"] is None,
+      _row("customers", cu2)["credit_limit"])
+cu3 = codes.save("customers", None, {"name": "عميل حد صفر", "credit_limit": "0"})
+check("حد ائتمان صفر مسموح", _row("customers", cu3)["credit_limit"] == Decimal("0.00"),
+      _row("customers", cu3)["credit_limit"])
+try:
+    codes.save("customers", None, {"name": "عميل حد سالب", "credit_limit": "-1"})
+    check("حد ائتمان سالب بيترفض", False)
+except Exception as ex:
+    check("حد ائتمان سالب بيترفض", True, str(ex)[:40])
+
+dh = codes.save("dyehouses", None, {"name": "مصبغة أساس خام", "address": "",
+                                    "dye_basis": "raw"})
+check("أساس الصباغة (خام) اتسجل", _row("dyehouses", dh)["dye_basis"] == "raw",
+      _row("dyehouses", dh)["dye_basis"])
+dh2 = codes.save("dyehouses", None, {"name": "مصبغة بلا أساس", "dye_basis": ""})
+check("أساس الصباغة اختياري", _row("dyehouses", dh2)["dye_basis"] == "",
+      _row("dyehouses", dh2)["dye_basis"])
+try:
+    codes.save("dyehouses", None, {"name": "مصبغة غلط", "dye_basis": "xxx"})
+    check("أساس صباغة غير خام/مجهز بيترفض", False)
+except Exception as ex:
+    check("أساس صباغة غير خام/مجهز بيترفض", True, str(ex)[:40])
+
 # ---------- 2) بضاعة في مخزنين + لونين ----------
 p1 = purchases.create_purchase("ready", "2026-12-17", SUP, WH1, "P-INV", "", [
     {"product_id": 1, "color_id": 1, "kilos": 100, "count_tops": 10, "price": "80"},

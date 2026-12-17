@@ -179,7 +179,9 @@ class ProductColorScreen(QTabWidget):
 
     def __init__(self, can_edit=True):
         super().__init__()
-        self.products = CodeWidget("products", [("name", "اسم المنتج")], can_edit)
+        self.products = CodeWidget(
+            "products", [("name", "اسم المنتج"),
+                         ("min_kilos", "الحد الأدنى (كيلو)")], can_edit)
         self.colors = CodeWidget("colors", [("name", "اسم اللون")], can_edit)
         self.addTab(self.products, "المنتجات")
         self.addTab(self.colors, "الألوان")
