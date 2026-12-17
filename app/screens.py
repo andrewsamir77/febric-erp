@@ -36,6 +36,11 @@ SCREENS = [
     Screen("dyehouses", "المصابغ", SECTION_CODES, 5, True, "الاسم والعنوان"),
     Screen("branches", "الفروع", SECTION_CODES, 6, True, "اسم الفرع"),
     Screen("sales_reps", "مناديب البيع", SECTION_CODES, 7, True, "الاسم والتليفون"),
+    Screen("treasuries", "الخزائن", SECTION_CODES, None, True,
+           "اسم الخزينة ونوعها: نقدية / شيكات / بنك"),
+    Screen("expense_types", "أنواع المصروفات", SECTION_CODES, None, True,
+           "زكاة، إيجار، غاز، كهرباء… المستخدم بيضيفها"),
+    Screen("partners", "الشركاء", SECTION_CODES, None, True, "اسم الشريك"),
 
     Screen("po_ready", "أمر شراء منتج جاهز", SECTION_MOVE, 8, True,
            "شراء توبات جاهزة من المورد ودخولها مخزن، وكل سطر بياخد لوط"),
@@ -59,6 +64,8 @@ SCREENS = [
 
     Screen("reports", "كشوف الحساب والمخازن", SECTION_REPORTS, None, True,
            "كشوف الموردين والمصابغ والعملاء والمناديب وحركة المخازن"),
+    Screen("stock_inquiry", "استعلام المخزون", SECTION_REPORTS, None, True,
+           "الكيلو والعدد لكل صنف/لون/مخزن بدل الجرد، مع تصدير Excel"),
     Screen("lot_card", "كارت اللوط", SECTION_REPORTS, None, True,
            "تاريخ اللوط كامل بالترتيب: الشراء، المخزن، البيع، المرتجعات، التحويلات"),
 

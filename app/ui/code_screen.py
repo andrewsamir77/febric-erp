@@ -1,8 +1,9 @@
 from psycopg2 import errors
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QColor
-from PySide6.QtWidgets import (QAbstractItemView, QFormLayout, QHBoxLayout,
-                               QHeaderView, QLabel, QLineEdit, QMessageBox,
+from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFormLayout,
+                               QHBoxLayout, QHeaderView, QLabel, QLineEdit,
+                               QMessageBox,
                                QPushButton, QTableWidget, QTableWidgetItem,
                                QTabWidget, QVBoxLayout, QWidget)
 
@@ -24,8 +25,18 @@ class CodeWidget(QWidget):
         form = QFormLayout()
         self.code_lbl = QLabel("(جديد)")
         form.addRow("الكود", self.code_lbl)
-        for col, label in fields:
-            e = QLineEdit()
+        self.choices = {}
+        for spec in fields:
+            col, label = spec[0], spec[1]
+            options = spec[2] if len(spec) > 2 else None
+            if options:
+                e = QComboBox()
+                e.addItem("—", "")
+                for value, text in options:
+                    e.addItem(text, value)
+                self.choices[col] = dict(options)
+            else:
+                e = QLineEdit()
             self.edits[col] = e
             form.addRow(label, e)
         lay.addLayout(form)
@@ -44,15 +55,18 @@ class CodeWidget(QWidget):
         for b in (self.btn_save, self.btn_toggle):
             b.setEnabled(can_edit)
         for e in self.edits.values():
-            e.setReadOnly(not can_edit)
-            e.returnPressed.connect(self.save)
+            if isinstance(e, QLineEdit):
+                e.setReadOnly(not can_edit)
+                e.returnPressed.connect(self.save)
+            else:
+                e.setEnabled(can_edit)
 
         self.search = QLineEdit()
         self.search.setPlaceholderText("بحث...")
         self.search.textChanged.connect(self.fill)
         lay.addWidget(self.search)
 
-        headers = ["الكود"] + [l for _, l in fields] + ["الحالة"]
+        headers = ["الكود"] + [f[1] for f in fields] + ["الحالة"]
         self.grid = QTableWidget(0, len(headers))
         self.grid.setHorizontalHeaderLabels(headers)
         self.grid.verticalHeader().setVisible(False)
@@ -71,11 +85,12 @@ class CodeWidget(QWidget):
     def fill(self):
         q = self.search.text().strip().lower()
         shown = [r for r in self.rows
-                 if not q or q in str(r["id"]) or any(q in (r[c] or "").lower() for c, _ in self.fields)]
+                 if not q or q in str(r["id"])
+                 or any(q in str(r[f[0]] or "").lower() for f in self.fields)]
         self.grid.blockSignals(True)
         self.grid.setRowCount(len(shown))
         for i, r in enumerate(shown):
-            vals = [str(r["id"])] + [r[c] or "" for c, _ in self.fields] + \
+            vals = [str(r["id"])] + [self._display(f[0], r[f[0]]) for f in self.fields] + \
                    ["نشط" if r["active"] else "موقوف"]
             for j, v in enumerate(vals):
                 it = QTableWidgetItem(v)
@@ -95,26 +110,48 @@ class CodeWidget(QWidget):
             return
         self.current_id = rid
         self.code_lbl.setText(str(rid))
-        for col, _ in self.fields:
-            self.edits[col].setText(r[col] or "")
+        for spec in self.fields:
+            col = spec[0]
+            e = self.edits[col]
+            if isinstance(e, QLineEdit):
+                e.setText(r[col] or "")
+            else:
+                idx = e.findData(r[col] or "")
+                e.setCurrentIndex(idx if idx >= 0 else 0)
+
+    def _display(self, col, value):
+        """نص العرض لحقل: للخيارات بنعرض الاسم العربي بدل الكود."""
+        labels = self.choices.get(col)
+        if labels:
+            return labels.get(value, value or "")
+        return value or ""
+
+    def _value(self, col):
+        e = self.edits[col]
+        if isinstance(e, QLineEdit):
+            return e.text().strip()
+        return e.currentData() or ""
 
     def new(self):
         self.current_id = None
         self.code_lbl.setText("(جديد)")
         for e in self.edits.values():
-            e.clear()
+            if isinstance(e, QLineEdit):
+                e.clear()
+            else:
+                e.setCurrentIndex(0)
         self.grid.clearSelection()
         next(iter(self.edits.values())).setFocus()
 
     def save(self):
         if not self.can_edit:
             return
-        vals = [self.edits[c].text().strip() for c, _ in self.fields]
+        vals = [self._value(f[0]) for f in self.fields]
         if not vals[0]:
             QMessageBox.warning(self, "تنبيه", f"اكتب {self.fields[0][1]}")
             return
         try:
-            values = {c: v for (c, _), v in zip(self.fields, vals)}
+            values = {f[0]: v for f, v in zip(self.fields, vals)}
             codes_svc.save(self.table, self.current_id, values)
         except BusinessError as ex:
             QMessageBox.warning(self, "تنبيه", str(ex))
@@ -150,3 +187,14 @@ class ProductColorScreen(QTabWidget):
     def refresh(self):
         self.products.refresh()
         self.colors.refresh()
+
+
+class TreasuryWidget(CodeWidget):
+    """تكويد الخزائن: الاسم + النوع (نقدية / شيكات / بنك)."""
+
+    KINDS = [("cash", "نقدية"), ("cheques", "شيكات"), ("bank", "بنك")]
+
+    def __init__(self, can_edit=True):
+        super().__init__("treasuries",
+                         [("name", "اسم الخزينة"), ("kind", "النوع", self.KINDS)],
+                         can_edit)

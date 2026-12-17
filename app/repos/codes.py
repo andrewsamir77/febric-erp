@@ -15,6 +15,9 @@ CODE_TABLES = {
     "dyehouses": ("dyehouses", ["name", "address"]),
     "branches": ("branches", ["name"]),
     "sales_reps": ("sales_reps", ["name", "phone"]),
+    "treasuries": ("treasuries", ["name", "kind"]),
+    "expense_types": ("expense_types", ["name"]),
+    "partners": ("partners", ["name"]),
 }
 
 

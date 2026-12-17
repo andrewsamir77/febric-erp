@@ -1,0 +1,138 @@
+"""اختبار استعلام المخزون والأكواد الجديدة.
+
+• استعلام المخزون: فلتر بالصنف/اللون/المخزن، الكيلو والعدد صح، والقيمة
+  بتظهر للي معاه صلاحية الأسعار بس.
+• البضاعة غير المسعّرة مش موجودة في الاستعلام (لأنها مش داخلة المخزن).
+• تصدير Excel بيكتب ملف فيه السطور والإجمالي.
+• الخزائن وأنواع المصروفات والشركاء: إضافة وتعديل وإيقاف.
+"""
+import os
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from decimal import Decimal
+
+from app import auth, db, export
+from app.services import codes, context, purchases, sales, stock_inquiry, users
+
+fails = []
+
+
+def check(name, cond, extra=""):
+    print(("PASS " if cond else "FAIL ") + name + ((" | " + str(extra)) if extra else ""))
+    if not cond:
+        fails.append(name)
+
+
+db.init_schema()
+root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+if not db.query("SELECT 1 FROM suppliers LIMIT 1"):
+    with open(os.path.join(root, "sample_data.sql"), encoding="utf-8") as f:
+        db.query(f.read())
+
+WH1, WH2, SUP, CUS, REP = 1, 2, 1, 1, 1
+admin = auth.login("admin", "admin")
+context.set_user(admin)
+
+# ---------- 1) الأكواد الجديدة ----------
+tid = codes.save("treasuries", None, {"name": "خزينة الفرع", "kind": "cheques"})
+check("الخزينة اتضافت", tid is not None)
+row = [r for r in codes.rows("treasuries") if r["id"] == tid][0]
+check("نوع الخزينة اتسجل", row["kind"] == "cheques", row["kind"])
+eid = codes.save("expense_types", None, {"name": "إيجار"})
+check("نوع المصروف اتضاف", eid is not None)
+pid = codes.save("partners", None, {"name": "شريك أول"})
+check("الشريك اتضاف", pid is not None)
+try:
+    codes.save("partners", None, {"name": "شريك أول"})
+    check("الاسم المكرر بيترفض", False)
+except Exception as ex:
+    check("الاسم المكرر بيترفض", "موجود" in str(ex), str(ex)[:40])
+codes.toggle("expense_types", eid)
+check("الإيقاف شغال", not [r for r in codes.rows("expense_types")
+                          if r["id"] == eid][0]["active"])
+check("الموقوف مش في الاختيار",
+      eid not in [r["id"] for r in codes.active("expense_types")])
+
+# ---------- 2) بضاعة في مخزنين + لونين ----------
+p1 = purchases.create_purchase("ready", "2026-12-17", SUP, WH1, "P-INV", "", [
+    {"product_id": 1, "color_id": 1, "kilos": 100, "count_tops": 10, "price": "80"},
+    {"product_id": 2, "color_id": 2, "kilos": 50, "count_tops": 5, "price": "120"}])
+p2 = purchases.create_purchase("ready", "2026-12-17", SUP, WH2, "P-INV2", "", [
+    {"product_id": 1, "color_id": 1, "kilos": 30, "count_tops": 3, "price": "80"}])
+# بضاعة غير مسعّرة (لازم ما تظهرش)
+p3 = purchases.create_purchase("ready", "2026-12-17", SUP, WH1, "P-INV3", "", [
+    {"product_id": 1, "color_id": 1, "kilos": 999, "count_tops": 99}])
+
+rows, tot = stock_inquiry.inquiry()
+check("الاستعلام بيرجع سطور المخزون", len(rows) == 3, len(rows))
+check("إجمالي الكيلو صح", str(tot["kilos"]) == "180.000", tot["kilos"])
+check("إجمالي العدد صح", tot["count_tops"] == 18, tot["count_tops"])
+check("البضاعة غير المسعّرة مش في الاستعلام",
+      all(str(r["kilos"]) != "999.000" for r in rows), [str(r["kilos"]) for r in rows])
+check("القيمة محسوبة للمدير", tot["value"] is not None, tot["value"])
+# 100×80 + 50×120 + 30×80 = 8000 + 6000 + 2400 = 16400
+check("القيمة الإجمالية صح", Decimal(str(tot["value"])) == Decimal("16400"),
+      tot["value"])
+
+rows_p1, tot_p1 = stock_inquiry.inquiry(product_id=1)
+check("فلتر الصنف شغال", all(r["product"] == "قطن سادة" for r in rows_p1),
+      [r["product"] for r in rows_p1])
+check("فلتر الصنف بيجمع صح", str(tot_p1["kilos"]) == "130.000", tot_p1["kilos"])
+rows_c2, tot_c2 = stock_inquiry.inquiry(color_id=2)
+check("فلتر اللون شغال", len(rows_c2) == 1 and str(tot_c2["kilos"]) == "50.000",
+      (len(rows_c2), tot_c2["kilos"]))
+rows_w2, tot_w2 = stock_inquiry.inquiry(warehouse_id=WH2)
+check("فلتر المخزن شغال", len(rows_w2) == 1 and str(tot_w2["kilos"]) == "30.000",
+      (len(rows_w2), tot_w2["kilos"]))
+rows_all, _ = stock_inquiry.inquiry(product_id=1, color_id=1, warehouse_id=WH1)
+check("أكتر من فلتر مع بعض", len(rows_all) == 1 and str(rows_all[0]["kilos"]) == "100.000",
+      [str(r["kilos"]) for r in rows_all])
+
+# ---------- 3) القيمة مخفية للي ما يشوفش الأسعار ----------
+rid = users.create_role("مخزن بلا أسعار (استعلام)")
+users.save_role_full(rid, "مخزن بلا أسعار (استعلام)", False,
+                     [("stock_inquiry", True, False, False, False)])
+users.save_user(None, "inv_keeper", "أمين مخزن", rid, True, "123456")
+keeper = auth.login("inv_keeper", "123456")
+context.set_user(keeper)
+rows_k, tot_k = stock_inquiry.inquiry()
+check("الكميات ظاهرة لأمين المخزن", str(tot_k["kilos"]) == "180.000", tot_k["kilos"])
+check("القيمة مخفية", tot_k["value"] is None and all(
+    r.get("value") is None for r in rows_k))
+check("تكلفة الكيلو مخفية كمان", all(r.get("cost_per_kg") is None for r in rows_k))
+context.set_user(admin)
+
+# ---------- 4) تصدير Excel ----------
+tmp = os.path.join(tempfile.gettempdir(), "stock_inquiry_test.xlsx")
+export.write_sheet(tmp, ["الصنف", "اللون", "اللوط", "المخزن", "كيلو", "عدد", "القيمة"],
+                   [[r["product"], r["color"], r["lot_no"], r["warehouse"],
+                     r["kilos"], r["count_tops"], r.get("value")] for r in rows],
+                   title="استعلام المخزون",
+                   totals=["الإجمالي", "", "", "", tot["kilos"], tot["count_tops"],
+                           tot["value"]])
+check("ملف Excel اتكتب", os.path.exists(tmp) and os.path.getsize(tmp) > 0,
+      os.path.getsize(tmp) if os.path.exists(tmp) else 0)
+from openpyxl import load_workbook
+wb = load_workbook(tmp)
+ws = wb.active
+check("الملف فيه عنوان", ws["A1"].value == "استعلام المخزون", ws["A1"].value)
+check("الملف فيه الهيدر", ws["A2"].value == "الصنف", ws["A2"].value)
+check("الملف فيه السطور والإجمالي", ws.max_row == 2 + len(rows) + 1, ws.max_row)
+check("الإجمالي في آخر سطر", ws.cell(row=ws.max_row, column=1).value == "الإجمالي",
+      ws.cell(row=ws.max_row, column=1).value)
+
+# ---------- 5) المبيعات بتقلل المخزون في الاستعلام ----------
+sales.create_sale("2026-12-17", CUS, REP, "cash", "S-INV", "", [
+    {"lot_id": db.query("SELECT lot_id FROM purchase_lines WHERE doc_id = %s LIMIT 1",
+                        (p1["doc_id"],))[0]["lot_id"],
+     "kilos": 10, "count_tops": 1, "price": "150"}], warehouse_id=WH1)
+_, tot_after = stock_inquiry.inquiry()
+check("البيع قلّل إجمالي الكيلو", str(tot_after["kilos"]) == "170.000",
+      tot_after["kilos"])
+
+print()
+print("FAILED: " + ", ".join(fails) if fails else "ALL PASSED")
+sys.exit(1 if fails else 0)

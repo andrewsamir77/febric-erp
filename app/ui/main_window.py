@@ -10,7 +10,7 @@ from app.screens import (APP_NAME, APP_TAGLINE, BY_KEY, SCREENS,
                          section_order)
 from app.services import context
 from app.ui.admin_screens import UsersAdminScreen
-from app.ui.code_screen import CodeWidget, ProductColorScreen
+from app.ui.code_screen import CodeWidget, ProductColorScreen, TreasuryWidget
 from app.ui.dye_receipt_screen import DyeReceiptScreen
 from app.ui.home import HomePage
 from app.ui.lot_card_screen import LotCardScreen
@@ -21,6 +21,7 @@ from app.ui.reports import ReportsScreen
 from app.ui.returns_screens import CustomerReturnScreen, SupplierReturnScreen
 from app.ui.transfer_screens import DyeTransferScreen, WarehouseTransferScreen
 from app.ui.sales_screen import SalesScreen
+from app.ui.stock_inquiry_screen import StockInquiryScreen
 from app.ui.placeholder import PlannedScreen
 from app.ui.theme import arabic_date
 
@@ -35,6 +36,8 @@ CODE_DEFS = {
     "dyehouses": ("dyehouses", [NAME, ADDRESS]),
     "branches": ("branches", [NAME]),
     "sales_reps": ("sales_reps", [NAME, PHONE]),
+    "expense_types": ("expense_types", [NAME]),
+    "partners": ("partners", [NAME]),
 }
 
 HOME_KEY = "__home__"
@@ -231,6 +234,10 @@ class MainWindow(QMainWindow):
             return WarehouseTransferScreen(self.session)
         if key == "transfer_dye":
             return DyeTransferScreen(self.session)
+        if key == "stock_inquiry":
+            return StockInquiryScreen(self.session)
+        if key == "treasuries":
+            return TreasuryWidget(edit)
         if key == "reports":
             return ReportsScreen()
         if key == "lot_card":

@@ -14,6 +14,9 @@ LABELS = {
     "dyehouses": "المصبغة",
     "branches": "الفرع",
     "sales_reps": "المندوب",
+    "treasuries": "الخزينة",
+    "expense_types": "نوع المصروف",
+    "partners": "الشريك",
 }
 
 
