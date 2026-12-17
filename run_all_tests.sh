@@ -21,6 +21,7 @@ SUITES=(
   "test_printing.py:fabric_prt"
   "test_labels.py:fabric_lab"
   "test_yarn.py:fabric_yarn"
+  "test_manufacturing.py:fabric_mfg"
   "test_samples.py:fabric_sm"
   "test_cash.py:fabric_cash"
   "test_opening.py:fabric_op"

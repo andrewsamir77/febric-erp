@@ -73,6 +73,13 @@ SCREENS = [
     Screen("yarn_return", "مرتجع خيوط من التصنيع", SECTION_MOVE, 22, True,
            "رجوع عهدة الخيط من جهة التصنيع للمخزن بنفس الكلفة"),
 
+    Screen("mfg_order", "أمر تصنيع", SECTION_MOVE, 23, True,
+           "خروج الخام/الخيوط من المخزن لعهدة مصنع النسيج — قيد تحويل على 1330"),
+    Screen("mfg_receipt", "استلام قماش من المصنع", SECTION_MOVE, 24, True,
+           "لوط جديد لكل لون، الهالك على تكلفة الناتج، والقيد عند التسعير"),
+    Screen("mfg_return", "مرتجع لمصنع النسيج", SECTION_MOVE, 26, True,
+           "رجوع قماش للمصنع بعيوبه — مدين 2130 / دائن 1300"),
+
     Screen("samples", "العينات", SECTION_MOVE, None, True,
            "عينة للعميل بالكيلو من لوط — بتتخصم من المخزن وتتقيّد تكلفة عينات"),
 
@@ -112,6 +119,8 @@ SCREENS = [
            "الجاهز اللي دخل المخزن ولسه ما اتسعرش — شغل المحاسبة"),
     Screen("pricing_dye", "تسعير المسابك", SECTION_PRICING, None, True,
            "الشغل اللي رجع من المصبغة ولسه ما اتسعرش — شغل المحاسبة"),
+    Screen("mfg_pricing", "تسعير التصنيع", SECTION_PRICING, 25, True,
+           "أذون استلام القماش اللي لسه بدون أجرة — شغل المحاسبة"),
     Screen("yarn_pricing", "تسعير الخيوط", SECTION_PRICING, None, True,
            "وارد الخيوط اللي اتسجل بدون سعر — شغل المحاسبة"),
     Screen("settings", "إعدادات البرنامج", SECTION_ADMIN, None, True,

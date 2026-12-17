@@ -280,6 +280,18 @@ class MainWindow(QMainWindow):
         if key == "yarn_balance":
             from app.ui.yarn_screens import YarnBalanceScreen
             return YarnBalanceScreen(self.session)
+        if key == "mfg_order":
+            from app.ui.mfg_screens import MfgOrderScreen
+            return MfgOrderScreen(self.session)
+        if key == "mfg_receipt":
+            from app.ui.mfg_screens import MfgReceiptScreen
+            return MfgReceiptScreen(self.session)
+        if key == "mfg_return":
+            from app.ui.mfg_screens import MfgReturnScreen
+            return MfgReturnScreen(self.session)
+        if key == "mfg_pricing":
+            from app.ui.mfg_screens import MfgPricingScreen
+            return MfgPricingScreen(self.session)
         if key == "yarn_pricing":
             from app.ui.yarn_screens import YarnPricingScreen
             return YarnPricingScreen(self.session)

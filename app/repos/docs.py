@@ -26,6 +26,9 @@ DOC_TABLES = {
     "opening": "seq_opening",
     "yarn_purchases": "seq_yarn_purchases",
     "yarn_moves": "seq_yarn_moves",
+    "mfg_orders": "seq_mfg_orders",
+    "mfg_receipts": "seq_mfg_receipts",
+    "mfg_returns": "seq_mfg_returns",
 }
 
 LINE_TABLES = {
@@ -37,6 +40,9 @@ LINE_TABLES = {
     "transfers": "transfer_lines",
     "dye_transfers": "dye_transfer_lines",
     "samples": "sample_lines",
+    "mfg_orders": "manufacturing_order_lines",
+    "mfg_receipts": "mfg_receipt_lines",
+    "mfg_returns": "mfg_return_lines",
 }
 
 DOC_LABELS = {

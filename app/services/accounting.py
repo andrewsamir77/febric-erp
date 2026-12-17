@@ -37,6 +37,7 @@ PARTY_PARENT = {
     "supplier": SUPPLIERS,
     "customer": CUSTOMERS,
     "dyehouse": DYERS,
+    "factory": "2130",
     "treasury": TREASURY,
     "partner": "3300",
 }
@@ -46,6 +47,7 @@ PARTY_NAME_SQL = {
     "supplier": "SELECT name FROM suppliers WHERE id = %s",
     "customer": "SELECT name FROM customers WHERE id = %s",
     "dyehouse": "SELECT name FROM dyehouses WHERE id = %s",
+    "factory": "SELECT name FROM factories WHERE id = %s",
 }
 
 
