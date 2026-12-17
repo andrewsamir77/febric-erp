@@ -5,6 +5,7 @@ import os
 import shutil
 import tempfile
 import webbrowser
+from decimal import Decimal
 from html import escape
 
 from app.ui import printing
@@ -14,6 +15,8 @@ LABEL_H_MM = 70
 
 WARNING = "يرجى عدم قص القماش قبل فحصه أو فرزته"
 MADE_IN = "Made In Egypt - صنع في مصر"
+BRAND = "الجهيني تكس"
+LEGAL = "الجهيني لصناعة وتجارة الأقمشة"
 
 LOGO_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                          "ui", "assets", "logo_geheny.jpg")
@@ -40,24 +43,60 @@ CSS = f"""
 html, body {{ margin: 0; padding: 0; background: #fff; }}
 body {{ font-family: Tahoma, "Segoe UI", Arial, sans-serif; color: #000; }}
 .label {{
-  width: {LABEL_W_MM}mm; height: {LABEL_H_MM}mm; padding: 2.5mm 4mm 2mm 4mm;
+  width: {LABEL_W_MM}mm; height: {LABEL_H_MM}mm; padding: 1.6mm 3.5mm 1.2mm 3.5mm;
   display: flex; flex-direction: column; align-items: stretch;
   page-break-after: always; break-after: page; overflow: hidden;
 }}
 .label:last-child {{ page-break-after: auto; break-after: auto; }}
-.logo {{ height: 19mm; display: block; margin: 0 auto 1mm auto; }}
-.fields {{ font-size: 3.5mm; line-height: 1.3; }}
+.logo {{ height: 10mm; display: block; margin: 0.6mm auto 0.4mm auto; }}
+.brand {{
+  display: flex; align-items: baseline; justify-content: space-between;
+  gap: 2mm; margin-bottom: 0;
+}}
+.brand b {{ font-size: 4mm; font-weight: 700; }}
+.brand span {{ font-size: 2.5mm; }}
+.qtyline {{
+  display: flex; align-items: baseline; justify-content: space-between;
+  font-size: 3.6mm; font-weight: 700; margin: 0.8mm 0 0.6mm 0;
+}}
+.qtyline .cur {{ font-weight: 700; }}
+.fields {{ font-size: 3.2mm; line-height: 1.22; }}
 .fields div {{ display: flex; justify-content: flex-start; gap: 2mm; }}
 .fields b {{ font-weight: 700; }}
-.bc-wrap {{ margin: 1.2mm 0 1mm 0; }}
+.bc-wrap {{ margin: 0.8mm 0 0.6mm 0; }}
 .bc text {{ font-size: 0; }}
-.lotno {{ text-align: center; font-size: 3.4mm; letter-spacing: 0.6mm; margin-bottom: 1mm; }}
+.lotno {{ text-align: center; font-size: 3.1mm; letter-spacing: 0.5mm; margin-bottom: 0.6mm; }}
 .warn {{
   background: #000; color: #fff; text-align: center; font-weight: 700;
-  font-size: 3.4mm; padding: 1.1mm 0;
+  font-size: 3.1mm; padding: 0.9mm 0;
 }}
-.made {{ text-align: center; font-size: 3.2mm; margin-top: 1.2mm; }}
+.made {{ text-align: center; font-size: 3mm; margin-top: 0.8mm; }}
 """
+
+
+def _num(value, money_places=False):
+    """رقم مقروء: الكيلو من غير أصفار زيادة، والسعر بخانتين (95.50)."""
+    if value in (None, ""):
+        return ""
+    try:
+        d = Decimal(str(value))
+    except Exception:
+        return str(value)
+    if money_places:
+        return f"{d:.2f}"
+    d = d.normalize()
+    text = format(d, "f")
+    return text.rstrip("0").rstrip(".") if "." in text else text
+
+
+def _qty_price_html(item):
+    """سطر واحد: الكمية على اليمين وكلمة «جنيه» على الشمال (مش فوق بعض)."""
+    kilos = _num(item.get("kilos"))
+    price = _num(item.get("price"), money_places=True)
+    qty_text = f"الكمية : {kilos} كيلو" if kilos else "الكمية : —"
+    price_text = f"{price} جنيه" if price else "— جنيه"
+    return (f'<div class="qtyline"><span class="qty">{qty_text}</span>'
+            f'<span class="cur">{price_text}</span></div>')
 
 
 def _label_html(item, logo_src):
@@ -72,13 +111,15 @@ def _label_html(item, logo_src):
     else:
         top_line = f'<div class="lotno">{escape(lot_no)}</div>'
     return f"""<section class="label">
-  <img class="logo" src="{logo_src}" alt="الجهيني تكس">
+  <div class="brand"><b>{BRAND}</b><span>{LEGAL}</span></div>
+  <img class="logo" src="{logo_src}" alt="{BRAND}">
   <div class="fields">
     <div><span>نوع القماش :</span><b>{product}</b></div>
     <div><span>اللون :</span><b>{color}</b></div>
     <div><span>الباركود :</span><b>{escape(lot_no)}</b></div>
   </div>
-  <div class="bc-wrap">{barcode_svg(lot_no)}</div>
+  <div class="bc-wrap">{barcode_svg(lot_no, height_mm=11.0)}</div>
+  {_qty_price_html(item)}
   {top_line}
   <div class="warn">{WARNING}</div>
   <div class="made">{MADE_IN}</div>
@@ -106,7 +147,8 @@ def labels_for_lot(lot, tops):
     """ملصق لكل توب لنفس اللوط (نفس الباركود واللوط)."""
     tops = max(int(tops or 1), 1)
     return [{"lot_no": lot["lot_no"], "product": lot.get("product"),
-             "color": lot.get("color"), "index": i, "count": tops}
+             "color": lot.get("color"), "kilos": lot.get("kilos"),
+             "price": lot.get("price"), "index": i, "count": tops}
             for i in range(1, tops + 1)]
 
 
