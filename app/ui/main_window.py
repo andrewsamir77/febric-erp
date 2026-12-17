@@ -237,6 +237,16 @@ class MainWindow(QMainWindow):
             return WarehouseTransferScreen(self.session)
         if key == "transfer_dye":
             return DyeTransferScreen(self.session)
+        if key in ("receipts", "payments", "expenses", "partner_withdrawals",
+                   "cheques"):
+            from app.ui import cash_screens
+            return {
+                "receipts": cash_screens.ReceiptScreen,
+                "payments": cash_screens.PaymentScreen,
+                "expenses": cash_screens.ExpenseScreen,
+                "partner_withdrawals": cash_screens.PartnerWithdrawalScreen,
+                "cheques": cash_screens.ChequesScreen,
+            }[key](self.session)
         if key == "samples":
             from app.ui.sample_screen import SampleScreen
             return SampleScreen(self.session)

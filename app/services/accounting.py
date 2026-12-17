@@ -10,7 +10,7 @@
 from decimal import Decimal
 
 from app import db
-from app.errors import BusinessError, NotFound
+from app.errors import BusinessError, NotFound, ValidationError
 from app.money import D, money
 from app.services import context
 
@@ -31,6 +31,7 @@ DISCOUNT_EARNED = "4400"
 COGS = "5100"
 COST_DIFF = "5200"
 SAMPLES = "5300"
+EXPENSES = "5400"
 
 PARTY_PARENT = {
     "supplier": SUPPLIERS,
@@ -217,3 +218,41 @@ def children_total(parent_code):
         "FROM journal_lines l JOIN accounts a ON a.id = l.account_id "
         "WHERE a.parent_code = %s", (str(parent_code),))
     return D(rows[0]["bal"]) if rows else Decimal("0")
+
+
+def treasury_account(cur, treasury_id):
+    """حساب كل خزينة: نقدية تحت 1100، بنك تحت 1110، وشيكات على 1120."""
+    if not treasury_id:
+        raise ValidationError("اختار الخزينة.")
+    cur.execute("SELECT id, name, kind FROM treasuries WHERE id = %s", (treasury_id,))
+    t = cur.fetchone()
+    if t is None:
+        raise ValidationError("الخزينة مش موجودة.")
+    if t["kind"] == "cheques":
+        return account(CHEQUES)["id"]
+    parent = account(TREASURY if t["kind"] == "cash" else BANK)
+    code = f"{parent['code']}-{t['id']}"
+    cur.execute("SELECT id FROM accounts WHERE code = %s", (code,))
+    row = cur.fetchone()
+    if row:
+        return row["id"]
+    cur.execute(
+        "INSERT INTO accounts(code, name, kind, parent_code, party_type, party_id) "
+        "VALUES (%s,%s,'asset',%s,'treasury',%s) RETURNING id",
+        (code, f"{parent['name']} — {t['name']}", parent["code"], t["id"]))
+    return cur.fetchone()["id"]
+
+
+def expense_account(cur, type_id, type_name):
+    """حساب نوع المصروف تحت 5400 (بيتعمل أول مرة لوحده)."""
+    parent = account(EXPENSES)
+    code = f"{EXPENSES}-{type_id}"
+    cur.execute("SELECT id FROM accounts WHERE code = %s", (code,))
+    row = cur.fetchone()
+    if row:
+        return row["id"]
+    cur.execute(
+        "INSERT INTO accounts(code, name, kind, parent_code) "
+        "VALUES (%s,%s,'expense',%s) RETURNING id",
+        (code, type_name, parent["code"]))
+    return cur.fetchone()["id"]

@@ -136,3 +136,102 @@ def sample(cur, doc_id, doc_date, customer_id, cost, label, customer_name=""):
             (acc.account(acc.SAMPLES)["id"], cost, 0, "تكلفة عينات"),
             (acc.account(acc.INVENTORY)["id"], 0, cost, "خروج من المخزن"),
         ], source_type="samples", source_id=doc_id)
+
+
+# ================= السندات والخزينة (§8.3) =================
+def receipt_cash(cur, doc_id, doc_date, customer_id, amount, treasury_id, label, name=""):
+    """سند قبض نقدي: الخزينة ← العملاء."""
+    amount = money(amount)
+    return acc.post_entry(
+        cur, doc_date, f"تحصيل من العميل {name} {label}", [
+            (acc.treasury_account(cur, treasury_id), amount, 0, "دخول خزينة"),
+            (acc.party_account(cur, "customer", customer_id), 0, amount, "تخفيض مديونية"),
+        ], source_type="receipts", source_id=doc_id)
+
+
+def receipt_cheque(cur, doc_id, doc_date, customer_id, amount, label, name=""):
+    """سند قبض بشيك: الشيكات تحت التحصيل ← العملاء."""
+    amount = money(amount)
+    return acc.post_entry(
+        cur, doc_date, f"شيك من العميل {name} {label}", [
+            (acc.account(acc.CHEQUES)["id"], amount, 0, "شيك تحت التحصيل"),
+            (acc.party_account(cur, "customer", customer_id), 0, amount, "تخفيض مديونية"),
+        ], source_type="receipts", source_id=doc_id)
+
+
+def collect_cheque(cur, cheque_id, doc_date, treasury_id, amount, label):
+    """تحصيل شيك: الخزينة/البنك ← الشيكات تحت التحصيل."""
+    amount = money(amount)
+    return acc.post_entry(
+        cur, doc_date, f"تحصيل شيك {label}", [
+            (acc.treasury_account(cur, treasury_id), amount, 0, "دخول خزينة"),
+            (acc.account(acc.CHEQUES)["id"], 0, amount, "خروج من الشيكات"),
+        ], source_type="cheques", source_id=cheque_id)
+
+
+def endorse_cheque(cur, cheque_id, doc_date, supplier_id, amount, label, name=""):
+    """تظهير شيك لمورد: الموردين ← الشيكات تحت التحصيل."""
+    amount = money(amount)
+    return acc.post_entry(
+        cur, doc_date, f"تظهير شيك {label} للمورد {name}", [
+            (acc.party_account(cur, "supplier", supplier_id), amount, 0, "دفعة للمورد"),
+            (acc.account(acc.CHEQUES)["id"], 0, amount, "خروج من الشيكات"),
+        ], source_type="cheques", source_id=cheque_id)
+
+
+def reverse_endorsement(cur, cheque_id, doc_date, supplier_id, amount, label):
+    """إلغاء أثر التظهير لما الشيك يرتد: الشيكات ← الموردين."""
+    amount = money(amount)
+    return acc.post_entry(
+        cur, doc_date, f"إلغاء تظهير شيك مرتد {label}", [
+            (acc.account(acc.CHEQUES)["id"], amount, 0, "رجوع الشيك"),
+            (acc.party_account(cur, "supplier", supplier_id), 0, amount, "إلغاء الدفعة"),
+        ], source_type="cheques", source_id=cheque_id)
+
+
+def bounce_cheque(cur, cheque_id, doc_date, customer_id, amount, label, name=""):
+    """شيك مرتد: العملاء ← الشيكات تحت التحصيل."""
+    amount = money(amount)
+    return acc.post_entry(
+        cur, doc_date, f"شيك مرتد من العميل {name} {label}", [
+            (acc.party_account(cur, "customer", customer_id), amount, 0, "رجوع المديونية"),
+            (acc.account(acc.CHEQUES)["id"], 0, amount, "خروج الشيك"),
+        ], source_type="cheques", source_id=cheque_id)
+
+
+def payment(cur, doc_id, doc_date, party_type, party_id, amount, method, treasury_id, label):
+    """سند صرف: نقدي (المورد/المصبغة/الشريك ← الخزينة) أو خصم من المورد (← خصم مكتسب)."""
+    amount = money(amount)
+    party = acc.party_account(cur, party_type, party_id)
+    if method == "discount":
+        return acc.post_entry(
+            cur, doc_date, f"خصم من المورد {label}", [
+                (party, amount, 0, "تخفيض مستحق المورد"),
+                (acc.account(acc.DISCOUNT_EARNED)["id"], 0, amount, "خصم مكتسب"),
+            ], source_type="payments", source_id=doc_id)
+    return acc.post_entry(
+        cur, doc_date, f"سند صرف {label}", [
+            (party, amount, 0, "دفعة للطرف"),
+            (acc.treasury_account(cur, treasury_id), 0, amount, "خروج خزينة"),
+        ], source_type="payments", source_id=doc_id)
+
+
+def expense(cur, doc_id, doc_date, expense_type_id, treasury_id, amount, label, type_name=""):
+    """مصروف: حساب المصروف ← الخزينة."""
+    amount = money(amount)
+    return acc.post_entry(
+        cur, doc_date, f"مصروف {type_name} {label}", [
+            (acc.expense_account(cur, expense_type_id, type_name), amount, 0, "مصروف"),
+            (acc.treasury_account(cur, treasury_id), 0, amount, "خروج خزينة"),
+        ], source_type="expenses", source_id=doc_id)
+
+
+def partner_withdrawal(cur, doc_id, doc_date, partner_id, treasury_id, amount, label,
+                       name=""):
+    """سحب شريك: جاري الشركاء ← الخزينة."""
+    amount = money(amount)
+    return acc.post_entry(
+        cur, doc_date, f"سحب الشريك {name} {label}", [
+            (acc.party_account(cur, "partner", partner_id), amount, 0, "سحب شريك"),
+            (acc.treasury_account(cur, treasury_id), 0, amount, "خروج خزينة"),
+        ], source_type="partner_withdrawals", source_id=doc_id)

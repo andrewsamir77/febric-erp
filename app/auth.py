@@ -185,6 +185,8 @@ def migrate_permissions():
         _migrate_lot_card()
     if not db.query("SELECT 1 FROM app_meta WHERE key = 'perm_samples' LIMIT 1"):
         _migrate_samples()
+    if not db.query("SELECT 1 FROM app_meta WHERE key = 'perm_cash' LIMIT 1"):
+        _migrate_cash()
 
 
 PRICING_SCREENS = ("pricing_raw", "pricing_ready", "pricing_dye")
@@ -223,6 +225,25 @@ def _migrate_phase3():
                 "VALUES (%s,%s,%s,%s) ON CONFLICT (role_id, screen_key) DO NOTHING",
                 (rid, key, view, edit))
     db.query("INSERT INTO app_meta(key, value) VALUES ('perm_phase3', '1') "
+             "ON CONFLICT DO NOTHING")
+
+
+def _migrate_cash():
+    """السندات والمصروفات وسحب الشركاء والشيكات: المحاسب كله، وأمين المخزن الشيكات."""
+    keys = ["receipts", "payments", "expenses", "partner_withdrawals", "cheques"]
+    grants = {"محاسب": {k: True for k in keys},
+              "أمين مخزن": {"cheques": True},
+              "مبيعات": {"receipts": True}}
+    for role_name, perms in grants.items():
+        rows = db.query("SELECT id, is_admin FROM roles WHERE name = %s", (role_name,))
+        if not rows or rows[0]["is_admin"]:
+            continue
+        for key in perms:
+            db.query(
+                "INSERT INTO role_permissions(role_id, screen_key, can_view, can_inquire,"
+                " can_add, can_edit, can_cancel) VALUES (%s,%s,TRUE,TRUE,TRUE,TRUE,FALSE)"
+                " ON CONFLICT (role_id, screen_key) DO NOTHING", (rows[0]["id"], key))
+    db.query("INSERT INTO app_meta(key, value) VALUES ('perm_cash', '1') "
              "ON CONFLICT DO NOTHING")
 
 

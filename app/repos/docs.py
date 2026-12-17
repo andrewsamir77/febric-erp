@@ -18,6 +18,11 @@ DOC_TABLES = {
     "transfers": "seq_transfers",
     "dye_transfers": "seq_dye_transfers",
     "samples": "seq_samples",
+    "receipts": "seq_receipts",
+    "payments": "seq_payments",
+    "cheques": "seq_cheques",
+    "expenses": "seq_expenses",
+    "partner_withdrawals": "seq_partner_withdrawals",
 }
 
 LINE_TABLES = {
@@ -40,6 +45,11 @@ DOC_LABELS = {
     "transfers": "التحويل بين المخازن",
     "dye_transfers": "التحويل بين المصابغ",
     "samples": "إذن عينة",
+    "receipts": "سند قبض",
+    "payments": "سند صرف",
+    "cheques": "شيك",
+    "expenses": "مصروف",
+    "partner_withdrawals": "سحب شريك",
 }
 
 

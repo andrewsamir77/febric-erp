@@ -153,6 +153,30 @@ ss.save()
 qt.processEvents()
 check("الفاتورة اتحفظت", msgs[-1][0] == "info", msgs[-1])
 
+# سند قبض من الشاشة (§5): نقدي يدخل الخزينة
+from app.services import cash as cash_svc
+from app.services import codes as codes_svc
+
+t_id = codes_svc.save("treasuries", None, {"name": "خزينة الواجهة", "kind": "cash"})
+win.open_screen("receipts")
+qt.processEvents()
+rc = win.pages["receipts"]
+from app.ui.doc_common import fill_combo
+
+rc.customer.setCurrentIndex(rc.customer.findData(CUS))
+rc.treasury.clear()
+fill_combo(rc.treasury, codes_svc.active("treasuries"), lambda r: r["name"],
+           keep_empty=True)
+rc.treasury.setCurrentIndex(rc.treasury.findData(t_id))
+rc.amount.setValue(1500)
+msgs.clear()
+rc.save()
+qt.processEvents()
+check("سند القبض اتحفظ من الشاشة", msgs and msgs[-1][0] == "info", msgs)
+check("سند القبض دخل الخزينة 1500",
+      str(cash_svc.receipts_list()[0]["amount"]) == "1500.00",
+      cash_svc.receipts_list()[0]["amount"])
+
 # إعادة الطباعة من وضع الاستفسار (§6.2)
 from app.ui import print_flow
 

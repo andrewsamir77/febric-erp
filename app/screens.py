@@ -65,6 +65,17 @@ SCREENS = [
     Screen("samples", "العينات", SECTION_MOVE, None, True,
            "عينة للعميل بالكيلو من لوط — بتتخصم من المخزن وتتقيّد تكلفة عينات"),
 
+    Screen("receipts", "سند قبض", SECTION_MOVE, None, True,
+           "تحصيل من عميل — نقدي أو بشيك يدخل الشيكات تحت التحصيل"),
+    Screen("payments", "سند صرف", SECTION_MOVE, None, True,
+           "دفع لمورد/مصبغة/شريك نقدي، أو خصم من المورد بدون حركة نقدية"),
+    Screen("expenses", "المصروفات", SECTION_MOVE, None, True,
+           "مصروف بنوعه وخزينته (إيجار، غاز، كهرباء…)"),
+    Screen("partner_withdrawals", "سحب الشركاء", SECTION_MOVE, None, True,
+           "سحب شريك من خزينة ويظهر في كشف حسابه"),
+    Screen("cheques", "الشيكات", SECTION_MOVE, None, True,
+           "متابعة الشيكات: تحصيل / تظهير لمورد / ارتداد، وتنبيه الاستحقاق"),
+
     Screen("reports", "كشوف الحساب والمخازن", SECTION_REPORTS, None, True,
            "كشوف الموردين والمصابغ والعملاء والمناديب وحركة المخازن"),
     Screen("stock_inquiry", "استعلام المخزون", SECTION_REPORTS, None, True,
