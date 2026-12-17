@@ -41,6 +41,15 @@ CODE_DEFS = {
     "sales_reps": ("sales_reps", [NAME, PHONE]),
     "expense_types": ("expense_types", [NAME]),
     "partners": ("partners", [NAME]),
+    "yarns": ("yarns", [NAME, ("kind", "النوع",
+                               [("قطن", "قطن"), ("بوليستر", "بوليستر"),
+                                ("مخلوط", "مخلوط"), ("فيسكوز", "فيسكوز")]),
+                        ("unit", "الوحدة", [("كيلو", "كيلو"), ("كونة", "كونة")]),
+                        ("notes", "ملاحظات")]),
+    "factories": ("factories", [NAME, ("kind", "نوع التصنيع",
+                                       [("weaving", "نسيج"), ("shaping", "تشكيل"),
+                                        ("finishing", "تجهيز")]),
+                                ADDRESS]),
 }
 
 HOME_KEY = "__home__"
@@ -259,6 +268,21 @@ class MainWindow(QMainWindow):
         if key == "samples":
             from app.ui.sample_screen import SampleScreen
             return SampleScreen(self.session)
+        if key == "yarn_purchase":
+            from app.ui.yarn_screens import YarnPurchaseScreen
+            return YarnPurchaseScreen(self.session)
+        if key == "yarn_issue":
+            from app.ui.yarn_screens import YarnMoveScreen
+            return YarnMoveScreen("issue", self.session)
+        if key == "yarn_return":
+            from app.ui.yarn_screens import YarnMoveScreen
+            return YarnMoveScreen("return", self.session)
+        if key == "yarn_balance":
+            from app.ui.yarn_screens import YarnBalanceScreen
+            return YarnBalanceScreen(self.session)
+        if key == "yarn_pricing":
+            from app.ui.yarn_screens import YarnPricingScreen
+            return YarnPricingScreen(self.session)
         if key == "stock_inquiry":
             return StockInquiryScreen(self.session)
         if key == "treasuries":

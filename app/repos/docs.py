@@ -24,6 +24,8 @@ DOC_TABLES = {
     "expenses": "seq_expenses",
     "partner_withdrawals": "seq_partner_withdrawals",
     "opening": "seq_opening",
+    "yarn_purchases": "seq_yarn_purchases",
+    "yarn_moves": "seq_yarn_moves",
 }
 
 LINE_TABLES = {

@@ -19,6 +19,8 @@ LABELS = {
     "treasuries": "الخزينة",
     "expense_types": "نوع المصروف",
     "partners": "الشريك",
+    "yarns": "الخيط",
+    "factories": "جهة التصنيع",
 }
 
 

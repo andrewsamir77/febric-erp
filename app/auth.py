@@ -191,6 +191,8 @@ def migrate_permissions():
         _migrate_opening()
     if not db.query("SELECT 1 FROM app_meta WHERE key = 'perm_financials' LIMIT 1"):
         _migrate_financials()
+    if not db.query("SELECT 1 FROM app_meta WHERE key = 'perm_yarn' LIMIT 1"):
+        _migrate_yarn()
 
 
 PRICING_SCREENS = ("pricing_raw", "pricing_ready", "pricing_dye")
@@ -229,6 +231,32 @@ def _migrate_phase3():
                 "VALUES (%s,%s,%s,%s) ON CONFLICT (role_id, screen_key) DO NOTHING",
                 (rid, key, view, edit))
     db.query("INSERT INTO app_meta(key, value) VALUES ('perm_phase3', '1') "
+             "ON CONFLICT DO NOTHING")
+
+
+def _migrate_yarn():
+    """مخزن الخيوط: أمين المخزن بيسجل الوارد والصرف، والمحاسبة بتسعّر وتشوف القيمة."""
+    grants = {
+        "أمين مخزن": {"yarns": "view", "factories": "view",
+                      "yarn_purchase": "add", "yarn_issue": "add",
+                      "yarn_return": "add", "yarn_balance": "view"},
+        "محاسب": {"yarns": "add", "factories": "add", "yarn_purchase": "add",
+                  "yarn_issue": "add", "yarn_return": "add", "yarn_balance": "view",
+                  "yarn_pricing": "add"},
+    }
+    for role_name, perms in grants.items():
+        rows = db.query("SELECT id, is_admin FROM roles WHERE name = %s", (role_name,))
+        if not rows or rows[0]["is_admin"]:
+            continue
+        rid = rows[0]["id"]
+        for key, level in perms.items():
+            add = level == "add"
+            db.query(
+                "INSERT INTO role_permissions(role_id, screen_key, can_view, can_inquire,"
+                " can_add, can_edit, can_cancel) VALUES (%s,%s,TRUE,TRUE,%s,FALSE,FALSE)"
+                " ON CONFLICT (role_id, screen_key) DO NOTHING",
+                (rid, key, add))
+    db.query("INSERT INTO app_meta(key, value) VALUES ('perm_yarn', '1') "
              "ON CONFLICT DO NOTHING")
 
 

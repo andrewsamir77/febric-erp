@@ -18,6 +18,8 @@ CODE_TABLES = {
     "treasuries": ("treasuries", ["name", "kind"]),
     "expense_types": ("expense_types", ["name"]),
     "partners": ("partners", ["name"]),
+    "yarns": ("yarns", ["name", "kind", "unit", "notes"]),
+    "factories": ("factories", ["name", "kind", "address"]),
 }
 
 
