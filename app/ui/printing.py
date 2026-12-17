@@ -161,14 +161,14 @@ def document_pdf(path, title, shop, header_pairs, columns, rows, totals=None):
 
 
 def label_size_cm():
-    """مقاس الملصق من الإعدادات (افتراضي 7×10 سم)."""
+    """مقاس الملصق من الإعدادات (افتراضي 10×7 سم — Zebra ZD220)."""
     def num(key, default):
         try:
             value = float(settings.get(key, "") or default)
         except (TypeError, ValueError):
             return default
         return value if value > 0 else default
-    return num("label_width_cm", 7.0), num("label_height_cm", 10.0)
+    return num("label_width_cm", 10.0), num("label_height_cm", 7.0)
 
 
 def labels_pdf(path, lot_no, product, color, kilos, count, copies=None,

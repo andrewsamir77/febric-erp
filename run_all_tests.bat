@@ -11,6 +11,7 @@ python tests\test_pricing.py
 python tests\test_accounting.py
 python tests\test_stock.py
 python tests\test_printing.py
+python tests\test_labels.py
 python tests\test_samples.py
 python tests\test_cash.py
 python tests\test_opening.py

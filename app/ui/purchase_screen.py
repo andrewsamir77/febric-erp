@@ -10,6 +10,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QDoubleSpinBox, QHBoxLayout,
 
 from app import erp
 from app.services import codes as codes_svc
+from app.services import label_page
 from app.ui import print_flow
 from app.ui.doc_common import (DecimalEdit, HistoryPanel, code_field, date_edit,
                                dec, fill_combo, money, put_row, qty, table)
@@ -309,13 +310,35 @@ class PurchaseScreen(QWidget):
                  money(ln["price"])] for ln in self.lines]
         total = sum((dec(ln["kilos"]) * dec(ln["price"]) for ln in self.lines),
                     Decimal("0"))
-        # ملصق لكل توب مع أي استلام بيعمل لوطات (جاهز أو خام) — §6.3
-        labels = [(r["lot_no"], r["product"], r["color"] or "", qty(r["kilos"]),
-                   r["count_tops"]) for r in erp.lots_of_doc(res["doc_id"])]
         print_flow.after_save(
             self, "أمر شراء منتج جاهز" if self.kind == "ready" else "أمر شراء خام",
             header, ["الصنف", "اللون", "كيلو", "عدد", "سعر الكيلو"], rows,
-            ["الإجمالي", "", "", "", money(total)], labels=labels)
+            ["الإجمالي", "", "", "", money(total)])
+        # ملصق لكل توب (Zebra 100×70 مم) — بيتفتح في المتصفح للطبع على درايفر Zebra
+        self.offer_labels(res)
+
+    def offer_labels(self, res):
+        """سؤال طباعة الملصقات: ملصق لكل توب على نفس اللوط."""
+        lots = [r for r in erp.lots_of_doc(res["doc_id"]) if int(r["count_tops"] or 0) > 0]
+        if not lots:
+            return
+        total = sum(int(r["count_tops"] or 0) for r in lots)
+        answer = QMessageBox.question(
+            self, "ملصقات",
+            f"عايز تطبع ملصقات؟ {total} توب = {total} ملصق بمقاس 10×7 سم.",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.Yes)
+        if answer != QMessageBox.StandardButton.Yes:
+            return
+        labels = []
+        for r in lots:
+            labels += label_page.labels_for_lot(
+                {"lot_no": r["lot_no"], "product": r["product"],
+                 "color": r["color"] or ""}, r["count_tops"])
+        try:
+            label_page.open_page(labels)
+        except Exception as ex:
+            QMessageBox.warning(self, "تنبيه", f"تعذر تجهيز الملصقات:\n{ex}")
 
     def refresh(self):
         self.history.refresh()

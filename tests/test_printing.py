@@ -2,7 +2,7 @@
 
 • الباركود Code128B صحيح: كود البداية، رقم التحقق، كود التوقف، وعدد الموديولات.
 • المستند A4، وفيه اسم المحل وبيانات المستند والإجمالي.
-• الملصق 7×10 سم (من الإعدادات)، عدد صفحاته = عدد الأتواب، وكل صفحة فيها اللوط
+• الملصق 10×7 سم (من الإعدادات)، عدد صفحاته = عدد الأتواب، وكل صفحة فيها اللوط
   والصنف واللون والباركود.
 """
 import os
@@ -106,7 +106,7 @@ check("ملف الملصقات اتكتب", os.path.exists(lab) and os.path.gets
 check("عدد الملصقات = عدد الأتواب", copies == 20 and pdf_pages(lab) == 20,
       (copies, pdf_pages(lab)))
 w, h = pdf_size(lab)
-check("مقاس الملصق 7×10 سم", abs(w - 198) < 3 and abs(h - 283) < 3, (w, h))
+check("مقاس الملصق 10×7 سم (Zebra)", abs(w - 283) < 3 and abs(h - 198) < 3, (w, h))
 ltext = pdf_text(lab)
 check("اللوط على الملصق", "P0001/1" in ltext)
 check("الصنف على الملصق", "قطن" in ltext)
@@ -117,9 +117,9 @@ settings.set("label_width_cm", "5")
 lab2 = os.path.join(tempfile.gettempdir(), "test_labels2.pdf")
 printing.labels_pdf(lab2, "P0002/1", "كتان", "أسود", "50.000", 3)
 w2, h2 = pdf_size(lab2)
-check("المقاس بيتغير من الإعدادات", abs(w2 - 142) < 3 and abs(h2 - 283) < 3, (w2, h2))
+check("المقاس بيتغير من الإعدادات", abs(w2 - 142) < 3 and abs(h2 - 198) < 3, (w2, h2))
 check("عدد الملصقات اتغير", pdf_pages(lab2) == 3, pdf_pages(lab2))
-settings.set("label_width_cm", "7")
+settings.set("label_width_cm", "10")
 
 # ---------- 5) توب واحد = ملصق واحد ----------
 lab3 = os.path.join(tempfile.gettempdir(), "test_labels3.pdf")
