@@ -54,8 +54,10 @@ body {{ font-family: Tahoma, "Segoe UI", Arial, sans-serif; color: #000; }}
   display: flex; align-items: center; justify-content: space-between;
   gap: 2mm; margin-bottom: 1mm;
 }}
-.head .name {{ font-size: 4mm; font-weight: 700; white-space: nowrap; }}
-.logo {{ height: 17mm; display: block; margin: 0; }}
+.head .name {{ text-align: right; line-height: 1.3; }}
+.head .name b {{ display: block; font-size: 4.2mm; font-weight: 700; }}
+.head .name span {{ display: block; font-size: 3.1mm; }}
+.logo {{ height: 14mm; display: block; margin: 0; }}
 .fields {{ font-size: 3.2mm; line-height: 1.22; }}
 .fields div {{ display: flex; justify-content: flex-start; gap: 2mm; }}
 .fields b {{ font-weight: 700; }}
@@ -83,7 +85,7 @@ def _label_html(item, logo_src):
         top_line = f'<div class="lotno">{escape(lot_no)}</div>'
     return f"""<section class="label">
   <div class="head">
-    <div class="name">{FULL_NAME}</div>
+    <div class="name"><b>{BRAND}</b><span>{LEGAL}</span></div>
     <img class="logo" src="{logo_src}" alt="{BRAND}">
   </div>
   <div class="fields">
