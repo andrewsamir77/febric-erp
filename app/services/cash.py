@@ -5,7 +5,8 @@ from app.errors import BusinessError
 from app.money import D, money
 from app.repos import docs
 from app.services import accounting as acc
-from app.services import audit, entries, perm
+from app.services import lock
+from app.services import audit, lock, entries, perm
 
 PARTY_SCREENS = {"supplier": "payments", "dyehouse": "payments", "partner": "payments"}
 
@@ -32,6 +33,7 @@ def _name(table, row_id):
 def create_receipt(doc_date, customer_id, amount, method, treasury_id, rep_id=None,
                    notes="", cheque=None):
     perm.require("receipts", "add")
+    lock.check(doc_date)
     amount = money(amount)
     if not customer_id:
         raise BusinessError("اختار العميل.")
@@ -105,6 +107,8 @@ def cheques_list(status=None, limit=300):
 def collect_cheque(cheque_id, treasury_id, doc_date):
     """تحصيل شيك: الخزينة/البنك ← الشيكات تحت التحصيل."""
     perm.require("cheques", "edit")
+    lock.check(doc_date)
+    lock.check(doc_date)
     with db.transaction() as cur:
         ch = _lock_cheque(cur, cheque_id)
         if ch["status"] != "in_treasury":
@@ -121,6 +125,7 @@ def collect_cheque(cheque_id, treasury_id, doc_date):
 def endorse_cheque(cheque_id, supplier_id, doc_date):
     """تظهير شيك لمورد: الموردين ← الشيكات تحت التحصيل."""
     perm.require("cheques", "edit")
+    lock.check(doc_date)
     with db.transaction() as cur:
         ch = _lock_cheque(cur, cheque_id)
         if ch["status"] != "in_treasury":
@@ -138,6 +143,7 @@ def endorse_cheque(cheque_id, supplier_id, doc_date):
 def bounce_cheque(cheque_id, doc_date):
     """شيك مرتد: المديونية ترجع على العميل، ولو كان مظهَّر يتلغي أثر الدفعة للمورد."""
     perm.require("cheques", "edit")
+    lock.check(doc_date)
     with db.transaction() as cur:
         ch = _lock_cheque(cur, cheque_id)
         if ch["status"] not in ("in_treasury", "endorsed"):
@@ -173,6 +179,7 @@ def cheques_due(days=3):
 def create_payment(doc_date, party_type, party_id, amount, method, treasury_id=None,
                    notes=""):
     perm.require("payments", "add")
+    lock.check(doc_date)
     amount = money(amount)
     if party_type not in ("supplier", "dyehouse", "partner"):
         raise BusinessError("اختار نوع الطرف.")
@@ -200,6 +207,7 @@ def create_payment(doc_date, party_type, party_id, amount, method, treasury_id=N
 # ================= مصروف =================
 def create_expense(doc_date, expense_type_id, treasury_id, amount, notes=""):
     perm.require("expenses", "add")
+    lock.check(doc_date)
     amount = money(amount)
     if not expense_type_id:
         raise BusinessError("اختار نوع المصروف.")
@@ -223,6 +231,7 @@ def create_expense(doc_date, expense_type_id, treasury_id, amount, notes=""):
 # ================= سحب شريك =================
 def create_partner_withdrawal(doc_date, partner_id, treasury_id, amount, notes=""):
     perm.require("partner_withdrawals", "add")
+    lock.check(doc_date)
     amount = money(amount)
     if not partner_id:
         raise BusinessError("اختار الشريك.")

@@ -6,7 +6,7 @@ from app import db
 from app.errors import BusinessError, NotAllowed, NotFound
 from app.money import D, money, price as price_of
 from app.repos import docs, purchases as repo
-from app.services import audit, context, entries, perm, stock
+from app.services import lock, audit, lock, context, entries, perm, stock
 
 OVERSELL_KG = Decimal("10")   # مسموح بالبيع لحد 10 كيلو زيادة عن المتاح
 CASH = "cash"
@@ -34,6 +34,7 @@ def create_purchase(kind, doc_date, supplier_id, dest_id, serial, notes, lines):
     if kind not in ("ready", "raw"):
         raise BusinessError("نوع أمر الشراء غير معروف")
     perm.require("po_ready" if kind == "ready" else "po_raw", "add")
+    lock.check(doc_date)
     if not supplier_id:
         raise BusinessError("اختار المورد")
     if not dest_id:

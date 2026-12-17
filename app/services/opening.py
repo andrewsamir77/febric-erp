@@ -8,8 +8,8 @@ from app import db
 from app.errors import BusinessError
 from app.money import D, money
 from app.repos import docs
-from app.services import accounting as acc
-from app.services import audit, context, entries, perm, stock
+from app.services import lock, accounting as acc
+from app.services import audit, lock, context, entries, perm, stock
 
 KINDS = {
     "ready_stock": "مخزون جاهز في المخازن",
@@ -43,6 +43,7 @@ def save_opening(kind, doc_date, lines, notes=""):
         raise BusinessError("نوع الرصيد الافتتاحي مش معروف.")
     old = _existing(kind)
     perm.require("opening", "edit" if old else "add")
+    lock.check(doc_date)
     user = context.current_user()
     if old and not getattr(user, "is_admin", False):
         raise BusinessError("الرصيد الافتتاحي للنوع ده اتسجل قبل كده — التعديل للأدمن بس.")

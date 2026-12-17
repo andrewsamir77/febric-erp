@@ -6,7 +6,7 @@ from app import db
 from app.errors import BusinessError, NotAllowed, NotFound
 from app.money import D, money
 from app.repos import docs, dye as repo
-from app.services import audit, context, entries, perm, stock
+from app.services import lock, audit, lock, context, entries, perm, stock
 
 
 def raw_lots_for_dyehouse(dyehouse_id):

@@ -4,7 +4,7 @@ from app import db
 from app.errors import BusinessError
 from app.money import D
 from app.repos import docs, samples as repo
-from app.services import audit, entries, perm, stock
+from app.services import audit, lock, entries, perm, stock
 
 
 def lots_for_sample(warehouse_id):
@@ -13,6 +13,7 @@ def lots_for_sample(warehouse_id):
 
 def create_sample(doc_date, customer_id, warehouse_id, serial, notes, lines):
     perm.require("samples", "add")
+    lock.check(doc_date)
     if not warehouse_id:
         raise BusinessError("اختار المخزن اللي العينة هتخرج منه")
     if not lines:
