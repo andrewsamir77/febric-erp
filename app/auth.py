@@ -183,6 +183,8 @@ def migrate_permissions():
         _migrate_phase3()
     if not db.query("SELECT 1 FROM app_meta WHERE key = 'perm_lot_card' LIMIT 1"):
         _migrate_lot_card()
+    if not db.query("SELECT 1 FROM app_meta WHERE key = 'perm_samples' LIMIT 1"):
+        _migrate_samples()
 
 
 PRICING_SCREENS = ("pricing_raw", "pricing_ready", "pricing_dye")
@@ -221,6 +223,20 @@ def _migrate_phase3():
                 "VALUES (%s,%s,%s,%s) ON CONFLICT (role_id, screen_key) DO NOTHING",
                 (rid, key, view, edit))
     db.query("INSERT INTO app_meta(key, value) VALUES ('perm_phase3', '1') "
+             "ON CONFLICT DO NOTHING")
+
+
+def _migrate_samples():
+    """العينات: المبيعات بتطلع عينات، وأمين المخزن بيشوفها، والمحاسب كمان."""
+    for role_name in ("مبيعات", "أمين مخزن", "محاسب"):
+        rows = db.query("SELECT id, is_admin FROM roles WHERE name = %s", (role_name,))
+        if not rows or rows[0]["is_admin"]:
+            continue
+        db.query(
+            "INSERT INTO role_permissions(role_id, screen_key, can_view, can_inquire,"
+            " can_add, can_edit, can_cancel) VALUES (%s,'samples',TRUE,TRUE,TRUE,FALSE,FALSE)"
+            " ON CONFLICT (role_id, screen_key) DO NOTHING", (rows[0]["id"],))
+    db.query("INSERT INTO app_meta(key, value) VALUES ('perm_samples', '1') "
              "ON CONFLICT DO NOTHING")
 
 

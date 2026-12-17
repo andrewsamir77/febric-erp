@@ -62,6 +62,9 @@ SCREENS = [
     Screen("transfer_dye", "تحويل بين المصابغ", SECTION_MOVE, 16, True,
            "نقل لوط خام من مصبغة لمصبغة قبل الاستلام"),
 
+    Screen("samples", "العينات", SECTION_MOVE, None, True,
+           "عينة للعميل بالكيلو من لوط — بتتخصم من المخزن وتتقيّد تكلفة عينات"),
+
     Screen("reports", "كشوف الحساب والمخازن", SECTION_REPORTS, None, True,
            "كشوف الموردين والمصابغ والعملاء والمناديب وحركة المخازن"),
     Screen("stock_inquiry", "استعلام المخزون", SECTION_REPORTS, None, True,

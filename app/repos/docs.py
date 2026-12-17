@@ -17,6 +17,7 @@ DOC_TABLES = {
     "returns_customer": "seq_returns_customer",
     "transfers": "seq_transfers",
     "dye_transfers": "seq_dye_transfers",
+    "samples": "seq_samples",
 }
 
 LINE_TABLES = {
@@ -27,6 +28,7 @@ LINE_TABLES = {
     "returns_customer": "return_customer_lines",
     "transfers": "transfer_lines",
     "dye_transfers": "dye_transfer_lines",
+    "samples": "sample_lines",
 }
 
 DOC_LABELS = {
@@ -37,6 +39,7 @@ DOC_LABELS = {
     "returns_customer": "مرتجع العميل",
     "transfers": "التحويل بين المخازن",
     "dye_transfers": "التحويل بين المصابغ",
+    "samples": "إذن عينة",
 }
 
 

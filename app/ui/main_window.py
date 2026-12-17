@@ -237,6 +237,9 @@ class MainWindow(QMainWindow):
             return WarehouseTransferScreen(self.session)
         if key == "transfer_dye":
             return DyeTransferScreen(self.session)
+        if key == "samples":
+            from app.ui.sample_screen import SampleScreen
+            return SampleScreen(self.session)
         if key == "stock_inquiry":
             return StockInquiryScreen(self.session)
         if key == "treasuries":

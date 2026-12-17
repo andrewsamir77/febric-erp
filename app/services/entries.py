@@ -123,3 +123,16 @@ def reverse_for(cur, source_type, source_id, doc_date, reason=""):
     for row in cur.fetchall():
         out.append(acc.reverse_entry(cur, row["id"], doc_date, reason))
     return out
+
+
+def sample(cur, doc_id, doc_date, customer_id, cost, label, customer_name=""):
+    """عينة: تكلفة العينات (5300) ← مخزون جاهز (1300)."""
+    cost = money(cost)
+    if not cost:
+        return None
+    desc = f"عينة للعميل {customer_name}" if customer_name else "عينة"
+    return acc.post_entry(
+        cur, doc_date, f"{desc} {label}", [
+            (acc.account(acc.SAMPLES)["id"], cost, 0, "تكلفة عينات"),
+            (acc.account(acc.INVENTORY)["id"], 0, cost, "خروج من المخزن"),
+        ], source_type="samples", source_id=doc_id)
