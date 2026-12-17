@@ -81,6 +81,9 @@ SCREENS = [
     Screen("import", "الاستيراد من Excel", SECTION_ADMIN, None, True,
            "قالب لكل نوع، معاينة وفحص، وبعدين تأكيد — كله في معاملة واحدة"),
 
+    Screen("financials", "القوائم المالية", SECTION_REPORTS, None, True,
+           "ميزان المراجعة وقائمة الدخل والميزانية مع تصدير Excel"),
+
     Screen("reports", "كشوف الحساب والمخازن", SECTION_REPORTS, None, True,
            "كشوف الموردين والمصابغ والعملاء والمناديب وحركة المخازن"),
     Screen("stock_inquiry", "استعلام المخزون", SECTION_REPORTS, None, True,

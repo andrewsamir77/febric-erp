@@ -124,6 +124,32 @@ class HomePage(QWidget):
         self.stats_lay.setSpacing(9)
         self.lay.addWidget(self.stats_row)
 
+        # التنبيهات (§7.6)
+        from app.services import alerts
+        try:
+            items = alerts.all_alerts()
+        except Exception:
+            items = []
+        head = QLabel("التنبيهات")
+        head.setObjectName("SectionTitle")
+        self.lay.addWidget(head)
+        box = QFrame()
+        box.setObjectName("Card")
+        box_lay = QVBoxLayout(box)
+        box_lay.setContentsMargins(12, 10, 12, 10)
+        box_lay.setSpacing(4)
+        if items:
+            for _kind, title, detail, _key in items[:8]:
+                line = QLabel(f"• {title} — {detail}")
+                line.setObjectName("CardDesc")
+                line.setWordWrap(True)
+                box_lay.addWidget(line)
+        else:
+            empty = QLabel("مفيش تنبيهات دلوقتي.")
+            empty.setObjectName("CardDesc")
+            box_lay.addWidget(empty)
+        self.lay.addWidget(box)
+
         for section in (SECTION_CODES, SECTION_MOVE):
             cards = [s for s in in_section(section) if session.can_view(s.key)]
             if not cards:
