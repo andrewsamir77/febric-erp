@@ -247,6 +247,12 @@ class MainWindow(QMainWindow):
                 "partner_withdrawals": cash_screens.PartnerWithdrawalScreen,
                 "cheques": cash_screens.ChequesScreen,
             }[key](self.session)
+        if key == "opening":
+            from app.ui.opening_screen import OpeningScreen
+            return OpeningScreen(self.session)
+        if key == "import":
+            from app.ui.opening_screen import ImportScreen
+            return ImportScreen(self.session)
         if key == "samples":
             from app.ui.sample_screen import SampleScreen
             return SampleScreen(self.session)

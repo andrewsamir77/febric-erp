@@ -76,6 +76,11 @@ SCREENS = [
     Screen("cheques", "الشيكات", SECTION_MOVE, None, True,
            "متابعة الشيكات: تحصيل / تظهير لمورد / ارتداد، وتنبيه الاستحقاق"),
 
+    Screen("opening", "الأرصدة الافتتاحية", SECTION_MOVE, None, True,
+           "مخزون جاهز وخام عند المصابغ وأرصدة العملاء والموردين والمصابغ والخزائن"),
+    Screen("import", "الاستيراد من Excel", SECTION_ADMIN, None, True,
+           "قالب لكل نوع، معاينة وفحص، وبعدين تأكيد — كله في معاملة واحدة"),
+
     Screen("reports", "كشوف الحساب والمخازن", SECTION_REPORTS, None, True,
            "كشوف الموردين والمصابغ والعملاء والمناديب وحركة المخازن"),
     Screen("stock_inquiry", "استعلام المخزون", SECTION_REPORTS, None, True,

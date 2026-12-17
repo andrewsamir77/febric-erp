@@ -23,6 +23,7 @@ DOC_TABLES = {
     "cheques": "seq_cheques",
     "expenses": "seq_expenses",
     "partner_withdrawals": "seq_partner_withdrawals",
+    "opening": "seq_opening",
 }
 
 LINE_TABLES = {
@@ -50,6 +51,7 @@ DOC_LABELS = {
     "cheques": "شيك",
     "expenses": "مصروف",
     "partner_withdrawals": "سحب شريك",
+    "opening": "رصيد افتتاحي",
 }
 
 

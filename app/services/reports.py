@@ -46,3 +46,13 @@ def warehouse_movements(warehouse_id):
 
 def warehouse_stock(warehouse_id):
     return stock.warehouse_stock(warehouse_id)
+
+
+def products_list():
+    from app.services import codes
+    return codes.active("products")
+
+
+def colors_list():
+    from app.services import codes
+    return codes.active("colors")

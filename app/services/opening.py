@@ -1,0 +1,192 @@
+"""الأرصدة الافتتاحية (§5.3): مخزون جاهز، خام عند المصابغ، أرصدة الأطراف والخزائن.
+
+كل نوع بيتسجل مرة واحدة، وكل نوع بيولّد قيد افتتاحي متوازن، والفرق بيروح على
+حساب رأس المال / أرصدة افتتاحية (3100).
+"""
+
+from app import db
+from app.errors import BusinessError
+from app.money import D, money
+from app.repos import docs
+from app.services import accounting as acc
+from app.services import audit, context, entries, perm, stock
+
+KINDS = {
+    "ready_stock": "مخزون جاهز في المخازن",
+    "raw_at_dyers": "خام داخل المصابغ",
+    "customers": "مديونية العملاء (فلوس لينا)",
+    "suppliers": "مستحقات الموردين (فلوس علينا)",
+    "dyehouses": "مستحقات المصابغ (فلوس علينا)",
+    "treasuries": "أرصدة الخزائن",
+    "partners": "أرصدة الشركاء",
+}
+
+# نوع الحساب اللي بيتخص بالمدين أو الدائن لكل نوع افتتاحي
+PARTY = {"customers": ("customer", "customers", "debit"),
+         "suppliers": ("supplier", "suppliers", "credit"),
+         "dyehouses": ("dyehouse", "dyehouses", "credit"),
+         "partners": ("partner", "partners", "credit")}
+
+
+def _existing(kind):
+    rows = db.query("SELECT id, sys_no, doc_date FROM opening_docs WHERE kind = %s", (kind,))
+    return rows[0] if rows else None
+
+
+def existing(kind):
+    return _existing(kind)
+
+
+def save_opening(kind, doc_date, lines, notes=""):
+    """تسجيل رصيد افتتاحي لنوع واحد. التعديل بعد كده للأدمن بس وبيتسجل في التدقيق."""
+    if kind not in KINDS:
+        raise BusinessError("نوع الرصيد الافتتاحي مش معروف.")
+    old = _existing(kind)
+    perm.require("opening", "edit" if old else "add")
+    user = context.current_user()
+    if old and not getattr(user, "is_admin", False):
+        raise BusinessError("الرصيد الافتتاحي للنوع ده اتسجل قبل كده — التعديل للأدمن بس.")
+    if old and kind in ("ready_stock", "raw_at_dyers"):
+        raise BusinessError(
+            "أرصدة المخزون الافتتاحية مالهاش تعديل بعد التسجيل — "
+            "سجّل تسوية مخزون بدل التعديل.")
+    if not lines:
+        raise BusinessError("مفيش سطور.")
+    with db.transaction() as cur:
+        if old:
+            # بنعكس القيد القديم الأول وبعدين بنسجل الجديد (القيود إلحاقية)
+            entries.reverse_for(cur, "opening", old["id"], doc_date, "تعديل رصيد افتتاحي")
+            cur.execute("DELETE FROM opening_lines WHERE doc_id = %s", (old["id"],))
+            doc_id = old["id"]
+            cur.execute("UPDATE opening_docs SET doc_date = %s, notes = %s WHERE id = %s",
+                        (doc_date, notes or "", doc_id))
+            action = "edit"
+        else:
+            sys_no = docs.next_sys_no(cur, "opening")
+            cur.execute(
+                "INSERT INTO opening_docs(sys_no, kind, doc_date, notes) "
+                "VALUES (%s,%s,%s,%s) RETURNING id",
+                (sys_no, kind, doc_date, notes or ""))
+            doc_id = cur.fetchone()["id"]
+            action = "create"
+        total = _save_lines(cur, kind, doc_id, doc_date, lines)
+        audit.record(cur, action, "opening", doc_id, KINDS[kind], money(total))
+    return {"doc_id": doc_id, "total": total}
+
+
+def _save_lines(cur, kind, doc_id, doc_date, lines):
+    """بيرجع إجمالي الطرف (مدين للعملاء، دائن للموردين/المصابغ/الشركاء)."""
+    total = D(0)
+    if kind in ("ready_stock", "raw_at_dyers"):
+        for i, ln in enumerate(lines, 1):
+            lot_no = str(ln.get("lot_no") or "").strip()
+            if not lot_no:
+                raise BusinessError(f"سطر {i}: اكتب رقم اللوط.")
+            kilos = D(ln.get("kilos") or 0)
+            count = int(ln.get("count_tops") or 0)
+            cost = D(ln.get("cost_per_kg") or 0)
+            if kilos <= 0:
+                raise BusinessError(f"سطر {i}: الكيلو لازم يكون أكبر من صفر.")
+            if cost < 0:
+                raise BusinessError(f"سطر {i}: التكلفة مش ممكن تكون سالبة.")
+            cur.execute("SELECT 1 FROM lots WHERE lot_no = %s", (lot_no,))
+            if cur.fetchone():
+                raise BusinessError(f"سطر {i}: رقم اللوط {lot_no} موجود قبل كده.")
+            stage = "ready" if kind == "ready_stock" else "raw"
+            warehouse = ln.get("warehouse_id") or None
+            dyehouse = ln.get("dyehouse_id") or None
+            if kind == "ready_stock" and not warehouse:
+                raise BusinessError(f"سطر {i}: اختار المخزن.")
+            if kind == "raw_at_dyers" and not dyehouse:
+                raise BusinessError(f"سطر {i}: اختار المصبغة.")
+            cur.execute(
+                "INSERT INTO lots(lot_no, product_id, color_id, stage, supplier_id, "
+                "dyehouse_id, warehouse_id, kilos, count_tops, kilos_available, "
+                "count_available, cost_per_kg, received) "
+                "VALUES (%s,%s,%s,%s,NULL,%s,%s,%s,%s,%s,%s,%s,TRUE) RETURNING id",
+                (lot_no, ln.get("product_id"), ln.get("color_id") or None, stage,
+                 dyehouse, warehouse, kilos, count, kilos, count, cost))
+            lot_id = cur.fetchone()["id"]
+            if kind == "ready_stock":
+                stock.post(cur, "opening", doc_id, lot_id, warehouse, kilos, count,
+                           doc_line_id=lot_id)
+            # الخام عند المصبغة بيتعرف من اللوط نفسه (stage = raw + dyehouse_id)
+            value = kilos * cost
+            total += value
+            cur.execute(
+                "INSERT INTO opening_lines(doc_id, ref_id, lot_id, kilos, count_tops, "
+                "cost_per_kg, amount) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+                (doc_id, lot_id, lot_id, kilos, count, cost, value))
+    else:
+        for i, ln in enumerate(lines, 1):
+            amount = money(ln.get("amount") or 0)
+            if amount <= 0:
+                raise BusinessError(f"سطر {i}: المبلغ لازم يكون أكبر من صفر.")
+            ref = ln.get("ref_id")
+            if not ref:
+                raise BusinessError(f"سطر {i}: اختار الطرف.")
+            total += amount
+            cur.execute(
+                "INSERT INTO opening_lines(doc_id, ref_id, amount) VALUES (%s,%s,%s)",
+                (doc_id, ref, amount))
+    _post_entry(cur, kind, doc_id, doc_date, lines, total)
+    return total
+
+
+def _post_entry(cur, kind, doc_id, doc_date, lines, total):
+    """قيد افتتاحي متوازن: الأصول مدين، الخصوم دائن، والفرق على رأس المال 3100."""
+    if total <= 0:
+        return None
+    capital = acc.account(acc.CAPITAL)["id"]
+    title = f"رصيد افتتاحي — {KINDS[kind]}"
+    if kind == "ready_stock":
+        return acc.post_entry(cur, doc_date, title, [
+            (acc.account(acc.INVENTORY)["id"], total, 0, "مخزون جاهز افتتاحي"),
+            (capital, 0, total, "رصيد افتتاحي"),
+        ], source_type="opening", source_id=doc_id)
+    if kind == "raw_at_dyers":
+        return acc.post_entry(cur, doc_date, title, [
+            (acc.account(acc.RAW_AT_DYERS)["id"], total, 0, "خام عند المصابغ"),
+            (capital, 0, total, "رصيد افتتاحي"),
+        ], source_type="opening", source_id=doc_id)
+    if kind == "treasuries":
+        debit_lines = []
+        for ln in lines:
+            debit_lines.append((acc.treasury_account(cur, ln["ref_id"]),
+                                money(ln["amount"]), 0, "رصيد افتتاحي خزينة"))
+        debit_lines.append((capital, 0, total, "رصيد افتتاحي"))
+        return acc.post_entry(cur, doc_date, title, debit_lines,
+                              source_type="opening", source_id=doc_id)
+    party_type = PARTY[kind][0]
+    side = PARTY[kind][2]
+    lines_out = []
+    for ln in lines:
+        amount = money(ln["amount"])
+        acc_id = acc.party_account(cur, party_type, ln["ref_id"])
+        if side == "debit":
+            lines_out.append((acc_id, amount, 0, "مديونية افتتاحية"))
+        else:
+            lines_out.append((acc_id, 0, amount, "مستحق افتتاحي"))
+    lines_out.append((capital, 0, total, "رصيد افتتاحي") if side == "debit"
+                     else (capital, total, 0, "رصيد افتتاحي"))
+    return acc.post_entry(cur, doc_date, title, lines_out,
+                          source_type="opening", source_id=doc_id)
+
+
+def opening_summary():
+    """الأنواع المسجلة وإجمالياتها (للعرض في الشاشة)."""
+    return db.query(
+        "SELECT d.kind, d.sys_no, d.doc_date, COALESCE(SUM(l.amount), 0) AS total, "
+        "count(l.id) AS rows FROM opening_docs d "
+        "LEFT JOIN opening_lines l ON l.doc_id = d.id "
+        "GROUP BY d.kind, d.sys_no, d.doc_date ORDER BY d.id")
+
+
+def opening_lines(kind):
+    rows = _existing(kind)
+    if not rows:
+        return []
+    return db.query(
+        "SELECT l.*, lt.lot_no FROM opening_lines l "
+        "LEFT JOIN lots lt ON lt.id = l.lot_id WHERE l.doc_id = %s ORDER BY l.id",
+        (rows["id"],))
