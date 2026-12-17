@@ -11,7 +11,6 @@ from app.services.dye import (create_dye_receipt, dye_docs, dye_lines,
 from app.services.purchases import (CASH, CREDIT, OVERSELL_KG, create_purchase,
                                     lots_of_doc,
                                     lines_with_ids as purchase_lines_with_ids,
-                                    lots_for_labels,
                                     purchase_docs, purchase_lines,
                                     set_prices as set_purchase_prices,
                                     unpriced_docs)
@@ -26,7 +25,7 @@ from app.services.sales import create_sale, lots_for_sale, sale_docs, sale_lines
 __all__ = [
     "BusinessError", "D", "money", "qty", "CASH", "CREDIT", "OVERSELL_KG",
     "create_purchase", "purchase_docs", "purchase_lines", "unpriced_docs",
-    "purchase_lines_with_ids", "set_purchase_prices", "lots_for_labels",
+    "purchase_lines_with_ids", "set_purchase_prices",
     "create_dye_receipt", "dye_docs", "dye_lines", "raw_lots_for_dyehouse",
     "create_sale", "lots_for_sale", "sale_docs", "sale_lines",
     "suppliers_list", "dyehouses_list", "customers_list", "reps_list",

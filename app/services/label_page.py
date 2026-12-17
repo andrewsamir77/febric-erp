@@ -18,8 +18,9 @@ MADE_IN = "Made In Egypt - صنع في مصر"
 BRAND = "الجهيني تكس"
 LEGAL = "الجهيني لصناعة وتجارة الأقمشة"
 
+# رمز اللوجو بس (من غير سطرين الكلام اللي تحت الرمز) — الكلام بيتكتب في سطر علوي
 LOGO_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
-                         "ui", "assets", "logo_geheny.jpg")
+                         "ui", "assets", "logo_geheny_mark.png")
 
 
 def barcode_svg(data, height_mm=13.0, quiet=10):
@@ -48,18 +49,13 @@ body {{ font-family: Tahoma, "Segoe UI", Arial, sans-serif; color: #000; }}
   page-break-after: always; break-after: page; overflow: hidden;
 }}
 .label:last-child {{ page-break-after: auto; break-after: auto; }}
-.logo {{ height: 10mm; display: block; margin: 0.6mm auto 0.4mm auto; }}
+.logo {{ height: 17mm; display: block; margin: 1mm auto 1mm auto; }}
 .brand {{
   display: flex; align-items: baseline; justify-content: space-between;
   gap: 2mm; margin-bottom: 0;
 }}
 .brand b {{ font-size: 4mm; font-weight: 700; }}
 .brand span {{ font-size: 2.5mm; }}
-.qtyline {{
-  display: flex; align-items: baseline; justify-content: space-between;
-  font-size: 3.6mm; font-weight: 700; margin: 0.8mm 0 0.6mm 0;
-}}
-.qtyline .cur {{ font-weight: 700; }}
 .fields {{ font-size: 3.2mm; line-height: 1.22; }}
 .fields div {{ display: flex; justify-content: flex-start; gap: 2mm; }}
 .fields b {{ font-weight: 700; }}
@@ -72,31 +68,6 @@ body {{ font-family: Tahoma, "Segoe UI", Arial, sans-serif; color: #000; }}
 }}
 .made {{ text-align: center; font-size: 3mm; margin-top: 0.8mm; }}
 """
-
-
-def _num(value, money_places=False):
-    """رقم مقروء: الكيلو من غير أصفار زيادة، والسعر بخانتين (95.50)."""
-    if value in (None, ""):
-        return ""
-    try:
-        d = Decimal(str(value))
-    except Exception:
-        return str(value)
-    if money_places:
-        return f"{d:.2f}"
-    d = d.normalize()
-    text = format(d, "f")
-    return text.rstrip("0").rstrip(".") if "." in text else text
-
-
-def _qty_price_html(item):
-    """سطر واحد: الكمية على اليمين وكلمة «جنيه» على الشمال (مش فوق بعض)."""
-    kilos = _num(item.get("kilos"))
-    price = _num(item.get("price"), money_places=True)
-    qty_text = f"الكمية : {kilos} كيلو" if kilos else "الكمية : —"
-    price_text = f"{price} جنيه" if price else "— جنيه"
-    return (f'<div class="qtyline"><span class="qty">{qty_text}</span>'
-            f'<span class="cur">{price_text}</span></div>')
 
 
 def _label_html(item, logo_src):
@@ -119,14 +90,13 @@ def _label_html(item, logo_src):
     <div><span>الباركود :</span><b>{escape(lot_no)}</b></div>
   </div>
   <div class="bc-wrap">{barcode_svg(lot_no, height_mm=11.0)}</div>
-  {_qty_price_html(item)}
   {top_line}
   <div class="warn">{WARNING}</div>
   <div class="made">{MADE_IN}</div>
 </section>"""
 
 
-def build_html(labels, logo_path=LOGO_PATH, logo_name="logo_geheny.jpg"):
+def build_html(labels, logo_path=LOGO_PATH, logo_name="logo_geheny_mark.png"):
     """HTML كامل: ملصق لكل عنصر في labels."""
     body = "\n".join(_label_html(item, logo_name) for item in labels)
     return f"""<!doctype html>
@@ -147,8 +117,7 @@ def labels_for_lot(lot, tops):
     """ملصق لكل توب لنفس اللوط (نفس الباركود واللوط)."""
     tops = max(int(tops or 1), 1)
     return [{"lot_no": lot["lot_no"], "product": lot.get("product"),
-             "color": lot.get("color"), "kilos": lot.get("kilos"),
-             "price": lot.get("price"), "index": i, "count": tops}
+             "color": lot.get("color"), "index": i, "count": tops}
             for i in range(1, tops + 1)]
 
 
@@ -156,7 +125,7 @@ def write_page(labels, folder=None, logo_path=LOGO_PATH):
     """بيكتب ملف HTML واللوجو جنبه ويرجع مسار الملف."""
     folder = folder or tempfile.mkdtemp(prefix="fabric_labels_")
     os.makedirs(folder, exist_ok=True)
-    logo_name = "logo_geheny.jpg"
+    logo_name = "logo_geheny_mark.png"
     if logo_path and os.path.exists(logo_path):
         shutil.copyfile(logo_path, os.path.join(folder, logo_name))
     else:

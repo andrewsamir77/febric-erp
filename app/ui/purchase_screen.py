@@ -319,8 +319,7 @@ class PurchaseScreen(QWidget):
 
     def offer_labels(self, res):
         """سؤال طباعة الملصقات: ملصق لكل توب على نفس اللوط."""
-        lots = [r for r in erp.lots_for_labels(res["doc_id"])
-                if int(r["count_tops"] or 0) > 0]
+        lots = [r for r in erp.lots_of_doc(res["doc_id"]) if int(r["count_tops"] or 0) > 0]
         if not lots:
             return
         total = sum(int(r["count_tops"] or 0) for r in lots)
@@ -335,8 +334,7 @@ class PurchaseScreen(QWidget):
         for r in lots:
             labels += label_page.labels_for_lot(
                 {"lot_no": r["lot_no"], "product": r["product"],
-                 "color": r["color"] or "", "kilos": r["kilos"],
-                 "price": r.get("price")}, r["count_tops"])
+                 "color": r["color"] or ""}, r["count_tops"])
         try:
             label_page.open_page(labels)
         except Exception as ex:

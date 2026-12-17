@@ -65,7 +65,7 @@ folder = tempfile.mkdtemp(prefix="labels_test_")
 path = label_page.write_page(labels, folder=folder)
 check("ملف HTML اتكتب", os.path.exists(path), path)
 check("اللوجو اتنسخ جنب الملف",
-      os.path.exists(os.path.join(folder, "logo_geheny.jpg")),
+      os.path.exists(os.path.join(folder, "logo_geheny_mark.png")),
       os.listdir(folder))
 
 # ---------- 5) معاينة PDF: عدد الصفحات والمقاس ----------
