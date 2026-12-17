@@ -40,7 +40,8 @@ class WarehouseTransferScreen(QWidget):
              ("count", "count_tops", lambda v, r: v),
              ("cpk", "cost_per_kg", lambda v, r: money(v))],
             load_docs=returns.transfer_docs,
-            load_lines=returns.transfer_lines)
+            load_lines=returns.transfer_lines,
+            print_title="تحويل بين المخازن")
         self.tabs.addTab(self.history, "التحويلات السابقة")
         self.history.refresh()
 
@@ -248,7 +249,8 @@ class DyeTransferScreen(QWidget):
              ("kilos", "kilos", lambda v, r: qty(v)),
              ("count", "count_tops", lambda v, r: v)],
             load_docs=returns.dye_transfer_docs,
-            load_lines=returns.dye_transfer_lines)
+            load_lines=returns.dye_transfer_lines,
+            print_title="تحويل بين المصابغ")
         self.tabs.addTab(self.history, "التحويلات السابقة")
         self.history.refresh()
 

@@ -46,7 +46,8 @@ class SalesScreen(QWidget):
              ("price", "price", lambda v, r: money(v)),
              ("total", "total", lambda v, r: money(v))],
             load_docs=erp.sale_docs,
-            load_lines=erp.sale_lines)
+            load_lines=erp.sale_lines,
+            print_title="فاتورة بيع")
         self.tabs.addTab(self.history, "الفواتير السابقة")
         self.history.refresh()
 

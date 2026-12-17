@@ -23,6 +23,8 @@ fails, msgs, crashes = [], [], []
 
 # أي استثناء جوّه سلوَت Qt بيتطبع ومابيفشّلش الاختبار — بنمسكه هنا ونفشّل بيه
 def _catch_exc(t, v, tb):
+    import traceback
+    traceback.print_exception(t, v, tb)   # عشان يبان سبب الوقوع في اللوج
     crashes.append(f"{t.__name__}: {v}")
 
 
@@ -150,6 +152,32 @@ check("البيع اتضاف للسطر", len(ss.lines) == 1)
 ss.save()
 qt.processEvents()
 check("الفاتورة اتحفظت", msgs[-1][0] == "info", msgs[-1])
+
+# إعادة الطباعة من وضع الاستفسار (§6.2)
+from app.ui import print_flow
+
+calls = []
+_real_reprint = print_flow.reprint
+print_flow.reprint = lambda parent, title, header, columns, rows, totals=None: calls.append(
+    (title, header, columns, rows, totals))
+ss.history.refresh()
+qt.processEvents()
+ss.history.docs.setCurrentCell(0, 0)
+qt.processEvents()
+ss.history.print_selected()
+check("إعادة الطباعة من القايمة بتطبع الفاتورة", calls and calls[-1][0] == "فاتورة بيع",
+      calls[-1][0] if calls else None)
+check("الطباعة التانية فيها هيدر وسطور المستند",
+      bool(calls) and len(calls[-1][1]) >= 3 and len(calls[-1][3]) >= 1,
+      (len(calls[-1][1]), len(calls[-1][3])) if calls else None)
+check("عنوان الأعمدة عربي في إعادة الطباعة",
+      bool(calls) and "الصنف" in calls[-1][2], calls[-1][2] if calls else None)
+ss.history.docs.clearSelection()
+ss.history.docs.setCurrentCell(-1, -1)
+msgs.clear()
+ss.history.print_selected()
+check("مفيش مستند مختار = رسالة تنبيه", msgs and msgs[-1][0] == "warn", msgs)
+print_flow.reprint = _real_reprint
 check("رصيد اللوط الفرعي نزل", stock(sub[0]["id"]) == {WH2: (Decimal("10.000"), 0)},
       stock(sub[0]["id"]))
 

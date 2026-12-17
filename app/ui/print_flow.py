@@ -49,6 +49,16 @@ def open_files(paths):
     return paths
 
 
+def reprint(parent, title, header_pairs, columns, rows, totals=None):
+    """إعادة طباعة مستند محفوظ من وضع الاستفسار (§6.2) — بدون سؤال، المستخدم طلبها."""
+    try:
+        paths = build_documents(title, header_pairs, columns, rows, totals)
+    except Exception as ex:
+        QMessageBox.warning(parent, "تنبيه", f"تعذر تجهيز الطباعة:\n{ex}")
+        return []
+    return open_files(paths)
+
+
 def after_save(parent, title, header_pairs, columns, rows, totals=None, labels=None):
     """السؤال ثم الطباعة. بيرجع المسارات اللي اتفتحت (أو [])."""
     if not ask(parent):

@@ -112,14 +112,18 @@ def document_pdf(path, title, shop, header_pairs, columns, rows, totals=None):
         painter.drawText(QRectF(0, y, w, 32), Qt.AlignmentFlag.AlignCenter, title)
         y += 40
 
+        # بيانات المستند: 4 خانات في السطر، والباقي بينزل سطر تحته
         painter.setFont(_font(10))
-        col_w = w / max(len(header_pairs), 1)
+        per_line = 4
+        cell = w / per_line
         for i, (label, value) in enumerate(header_pairs):
-            x = w - (i + 1) * col_w
-            painter.drawText(QRectF(x, y, col_w - 6, 26),
+            line, pos = divmod(i, per_line)
+            x = w - (pos + 1) * cell
+            painter.drawText(QRectF(x, y + line * 30, cell - 6, 26),
                              Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter,
                              f"{label}: {value}")
-        y += 34
+        lines = (len(header_pairs) + per_line - 1) // per_line
+        y += 34 + max(0, lines - 1) * 30
 
         # جدول
         painter.setPen(QPen(Qt.GlobalColor.black, 2))

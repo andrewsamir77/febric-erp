@@ -74,7 +74,9 @@ class PurchaseScreen(QWidget):
               ("price", "price", lambda v, r: money(v)),
               ("total", "total", lambda v, r: money(v))]),
             load_docs=lambda: erp.purchase_docs(kind),
-            load_lines=erp.purchase_lines)
+            load_lines=erp.purchase_lines,
+            print_title=("أمر شراء منتج جاهز" if kind == "ready"
+                         else "أمر شراء خام"))
         self.tabs.addTab(self.history, "الفواتير السابقة")
         self.history.refresh()
 

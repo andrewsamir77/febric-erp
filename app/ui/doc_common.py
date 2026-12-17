@@ -166,9 +166,13 @@ class HistoryPanel(QWidget):
     """قايمة المستندات السابقة + سطور المستند اللي بتختاره."""
 
     def __init__(self, doc_headers, doc_cols, line_headers, line_cols,
-                 load_docs, load_lines):
+                 load_docs, load_lines, print_title=None):
         super().__init__()
         self.load_docs, self.load_lines = load_docs, load_lines
+        self.print_title = print_title
+        self.line_headers = line_headers
+        self.doc_headers = doc_headers
+        self._doc_rows, self._line_rows = [], []
         self.doc_cols, self.line_cols = doc_cols, line_cols
         lay = QVBoxLayout(self)
         lay.setContentsMargins(0, 0, 0, 0)
@@ -179,6 +183,11 @@ class HistoryPanel(QWidget):
         cap.setObjectName("SectionTitle")
         top.addWidget(cap)
         top.addStretch(1)
+        if self.print_title:
+            pbtn = QPushButton("طباعة المستند")
+            pbtn.setToolTip("إعادة طباعة المستند اللي مختاره في القايمة")
+            pbtn.clicked.connect(self.print_selected)
+            top.addWidget(pbtn)
         btn = QPushButton("تحديث")
         btn.clicked.connect(self.refresh)
         top.addWidget(btn)
@@ -194,8 +203,42 @@ class HistoryPanel(QWidget):
         self.lines = table(line_headers)
         lay.addWidget(self.lines, 2)
 
+    def print_selected(self):
+        """إعادة طباعة مستند محفوظ: الهيدر والسطور زي ما هما في القايمة."""
+        row = self.docs.currentRow()
+        if row < 0 or row >= len(self._doc_rows):
+            QMessageBox.warning(self, "تنبيه", "اختار المستند الأول من القايمة.")
+            return
+        from app.ui import print_flow
+        doc = self._doc_rows[row]
+        header = []
+        for label, (_, key, fmt) in zip(self.doc_headers, self.doc_cols):
+            v = doc.get(key)
+            if v is None:
+                continue
+            header.append((label, fmt(v, doc) if fmt else str(v)))
+        columns = list(self.line_headers)
+        rows = []
+        for r in self._line_rows:
+            vals = []
+            for _, key, fmt in self.line_cols:
+                v = r.get(key)
+                vals.append("—" if v is None else (fmt(v, r) if fmt else str(v)))
+            rows.append(vals)
+        totals = None
+        for label, key, fmt in self.doc_cols:
+            if key in ("total", "value"):
+                v = doc.get(key)
+                if v is not None:
+                    totals = [label] + [""] * (len(columns) - 1)
+                    totals[-1] = fmt(v, doc) if fmt else str(v)
+                break
+        print_flow.reprint(self, self.print_title, header, columns, rows, totals)
+
     def refresh(self):
         rows = self.load_docs()
+        self._doc_rows = rows
+        self._line_rows = []
         self.docs.blockSignals(True)
         self.docs.setRowCount(len(rows))
         for i, r in enumerate(rows):
@@ -213,6 +256,7 @@ class HistoryPanel(QWidget):
             return
         doc_id = self.docs.item(row, 0).data(Qt.ItemDataRole.UserRole)
         rows = self.load_lines(doc_id)
+        self._line_rows = rows
         self.lines.setRowCount(len(rows))
         for i, r in enumerate(rows):
             vals = []
