@@ -16,7 +16,8 @@ LABEL_H_MM = 70
 WARNING = "يرجى عدم قص القماش قبل فحصه أو فرزته"
 MADE_IN = "Made In Egypt - صنع في مصر"
 BRAND = "الجهيني تكس"
-LEGAL = "الجهيني لصناعة وتجارة الأقمشة"
+LEGAL = "لصناعة وتجارة الأقمشة"
+FULL_NAME = f"{BRAND} {LEGAL}"
 
 # رمز اللوجو بس (من غير سطرين الكلام اللي تحت الرمز) — الكلام بيتكتب في سطر علوي
 LOGO_PATH = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
@@ -49,13 +50,12 @@ body {{ font-family: Tahoma, "Segoe UI", Arial, sans-serif; color: #000; }}
   page-break-after: always; break-after: page; overflow: hidden;
 }}
 .label:last-child {{ page-break-after: auto; break-after: auto; }}
-.logo {{ height: 17mm; display: block; margin: 1mm auto 1mm auto; }}
-.brand {{
-  display: flex; align-items: baseline; justify-content: space-between;
-  gap: 2mm; margin-bottom: 0;
+.head {{
+  display: flex; align-items: center; justify-content: space-between;
+  gap: 2mm; margin-bottom: 1mm;
 }}
-.brand b {{ font-size: 4mm; font-weight: 700; }}
-.brand span {{ font-size: 2.5mm; }}
+.head .name {{ font-size: 4mm; font-weight: 700; white-space: nowrap; }}
+.logo {{ height: 17mm; display: block; margin: 0; }}
 .fields {{ font-size: 3.2mm; line-height: 1.22; }}
 .fields div {{ display: flex; justify-content: flex-start; gap: 2mm; }}
 .fields b {{ font-weight: 700; }}
@@ -82,8 +82,10 @@ def _label_html(item, logo_src):
     else:
         top_line = f'<div class="lotno">{escape(lot_no)}</div>'
     return f"""<section class="label">
-  <div class="brand"><b>{BRAND}</b><span>{LEGAL}</span></div>
-  <img class="logo" src="{logo_src}" alt="{BRAND}">
+  <div class="head">
+    <div class="name">{FULL_NAME}</div>
+    <img class="logo" src="{logo_src}" alt="{BRAND}">
+  </div>
   <div class="fields">
     <div><span>نوع القماش :</span><b>{product}</b></div>
     <div><span>اللون :</span><b>{color}</b></div>
