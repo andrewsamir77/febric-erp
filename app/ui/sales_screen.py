@@ -173,6 +173,16 @@ class SalesScreen(QWidget):
         self.load_lots()
         return page
 
+    def prefill_from_order(self, payload):
+        """فتح الفاتورة ومعاها بيانات أمر التخطيط: العميل والسطور المطلوبة."""
+        order = payload["order"]
+        idx = self.customer.findData(order.get("customer_id"))
+        if idx >= 0:
+            self.customer.setCurrentIndex(idx)
+        self.serial.setText(f"طلب {order['sys_no']}")
+        self.pending_plan_id = order["id"]
+        QMessageBox.information(self, "طلب تخطيط", payload["hint"])
+
     def on_customer(self):
         cid = self.customer.currentData()
         self.customer_code.setText(str(cid) if cid else "")

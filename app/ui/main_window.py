@@ -192,6 +192,13 @@ class MainWindow(QMainWindow):
             self.pages[key].refresh()
         self.stack.setCurrentWidget(self.pages[key])
 
+    def open_screen_with(self, key, payload):
+        """فتح شاشة ومعاها بيانات (تحويل أمر تخطيط لفاتورة بيع)."""
+        self.open_screen(key)
+        page = self.pages.get(key)
+        if page is not None and hasattr(page, "prefill_from_order"):
+            page.prefill_from_order(payload)
+
     def open_screen(self, key, tab=None):
         for row, k in self.row_key.items():
             if k == key:
@@ -280,6 +287,9 @@ class MainWindow(QMainWindow):
         if key == "yarn_balance":
             from app.ui.yarn_screens import YarnBalanceScreen
             return YarnBalanceScreen(self.session)
+        if key == "plan_orders":
+            from app.ui.plan_screen import PlanScreen
+            return PlanScreen(self.session, navigate=self.open_screen_with)
         if key == "mfg_order":
             from app.ui.mfg_screens import MfgOrderScreen
             return MfgOrderScreen(self.session)
