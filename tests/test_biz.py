@@ -77,6 +77,12 @@ s1 = erp.create_sale("2026-12-12", CUS, 1, "cash", "S-1", "", [
 check("البيع بيخصم من رصيد المخزن", stock(lot_ready["id"]) == {WH1: (Decimal("70.000"), 7)},
       stock(lot_ready["id"]))
 
+# ---------- قرار صاحب الشغل: بيع بعدد 0 مرفوض ----------
+check("البيع بعدد 0 مرفوض (قرار صاحب الشغل)",
+      err(erp.create_sale, "2026-12-12", CUS, 1, "cash", "S-0", "",
+          [{"lot_id": lot_ready["id"], "kilos": 5, "count_tops": 0, "price": 70}],
+          warehouse_id=WH1) is not None)
+
 # ---------- اللوط مش في المخزن المختار: مرفوض ----------
 check("البيع من مخزن تاني مرفوض",
       err(erp.create_sale, "2026-12-12", CUS, 1, "cash", "S-2", "",
