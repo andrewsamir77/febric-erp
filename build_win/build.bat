@@ -18,7 +18,20 @@ pyinstaller --noconfirm --clean --windowed --name AlGehanyTexDemo ^
 
 if errorlevel 1 exit /b 1
 
-xcopy /E /I /Y "build_win\pgsql" "dist\AlGehanyTexDemo\pgsql" >nul
+rem نسخ PostgreSQL — robocopy وبعدها تأكيد إن الملفات المهمة موجودة
+robocopy "build_win\pgsql" "dist\AlGehanyTexDemo\pgsql" /MIR /NFL /NDL /NJH /NJS /NP
+if errorlevel 8 (
+  echo [خطأ] نسخ ملفات PostgreSQL فشل. شغّل CMD كـ Administrator وحاول تاني.
+  exit /b 1
+)
+if not exist "dist\AlGehanyTexDemo\pgsql\share\postgres.bki" (
+  echo [خطأ] postgres.bki مش موجود في dist — النسخ ناقص.
+  exit /b 1
+)
+if not exist "dist\AlGehanyTexDemo\pgsql\bin\initdb.exe" (
+  echo [خطأ] initdb.exe مش موجود في dist — النسخ ناقص.
+  exit /b 1
+)
 echo demo > "dist\AlGehanyTexDemo\trial.flag"
 echo.
 echo تم: dist\AlGehanyTexDemo

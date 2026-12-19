@@ -10,6 +10,7 @@
 
 import atexit
 import os
+import shutil
 import subprocess
 import sys
 import time
@@ -73,11 +74,19 @@ def ensure_started():
     os.makedirs(os.path.dirname(datadir), exist_ok=True)
 
     if not os.path.exists(os.path.join(datadir, "PG_VERSION")):
+        # مجلد ناقص من محاولة فاشلة قبل كده — بنمسحه علشان initdb يقبل
+        if os.path.isdir(datadir) and os.listdir(datadir):
+            shutil.rmtree(datadir, ignore_errors=True)
         os.makedirs(datadir, exist_ok=True)
-        res = _run([_exe(bindir, "initdb"), "-D", datadir, "-U", DBUSER,
-                    "-A", "trust", "-E", "UTF8", "--locale=C"])
+        sharedir = os.path.abspath(os.path.join(bindir, "..", "share"))
+        args = [_exe(bindir, "initdb"), "-D", datadir, "-U", DBUSER,
+                "-A", "trust", "-E", "UTF8", "--locale=C"]
+        if os.path.exists(os.path.join(sharedir, "postgres.bki")):
+            args += ["-L", sharedir]
+        res = _run(args)
         if res.returncode != 0:
-            raise RuntimeError(f"initdb فشل: {res.stderr[-500:]}")
+            raise RuntimeError(
+                f"initdb فشل ({_exe(bindir, 'initdb')}): {res.stderr[-700:]}")
 
     started = _run([_exe(bindir, "pg_ctl"), "-D", datadir, "status"])
     if started.returncode != 0:
