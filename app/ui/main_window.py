@@ -302,6 +302,9 @@ class MainWindow(QMainWindow):
         if key == "stock_revaluation":
             from app.ui.revaluation_screen import RevaluationScreen
             return RevaluationScreen(self.session)
+        if key == "raw_finishing":
+            from app.ui.transfer_screens import DyeTransferScreen as _RawTransfer
+            return _RawTransfer(self.session)
         if key == "dye_update":
             from app.ui.small_ops_screens import DyeUpdateScreen
             return DyeUpdateScreen(self.session)

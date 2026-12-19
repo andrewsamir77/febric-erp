@@ -80,6 +80,13 @@ class DyeReceiptScreen(QWidget):
         fill_combo(self.warehouse, erp.warehouses_list(), lambda r: r["name"], keep_empty=True)
         head.addWidget(self.warehouse)
 
+        head.addWidget(QLabel("الاستلام على"))
+        self.basis = QComboBox()
+        self.basis.addItem("الجاهز (بعد الصباغة)", "ready")
+        self.basis.addItem("الخام (قبل الصباغة)", "raw")
+        self.basis.currentIndexChanged.connect(self.on_basis)
+        head.addWidget(self.basis)
+
         head.addWidget(QLabel("رقم الإذن"))
         self.serial = QLineEdit()
         self.serial.setFixedWidth(140)
@@ -163,6 +170,15 @@ class DyeReceiptScreen(QWidget):
                 w.setEnabled(False)
         return page
 
+    def on_basis(self):
+        """على الخام: مفيش كيلو نهائي — التكلفة على الكيلو الخام نفسه."""
+        raw_mode = self.basis.currentData() == "raw"
+        self.fin.setEnabled(not raw_mode)
+        if raw_mode:
+            self.fin.setValue(self.raw.value())
+            self.lot_hint.setText("استلام على الخام: الكيلو النهائي = الكيلو الخام، "
+                                  "ومفيش هالك في الصباغة.")
+
     def load_lots(self):
         did = self.dyehouse.currentData()
         self.lots = erp.raw_lots_for_dyehouse(did) if did else []
@@ -198,7 +214,8 @@ class DyeReceiptScreen(QWidget):
         if not lot:
             QMessageBox.warning(self, "تنبيه", "اختار اللوط")
             return
-        raw, fin = self.raw.value(), self.fin.value()
+        raw = self.raw.value()
+        fin = self.raw.value() if self.basis.currentData() == "raw" else self.fin.value()
         count = self.count.value()
         if raw <= 0 or fin <= 0:
             QMessageBox.warning(self, "تنبيه", "اكتب الكيلو الخام والكيلو النهائي")
@@ -261,7 +278,7 @@ class DyeReceiptScreen(QWidget):
             res = erp.create_dye_receipt(
                 self.date.date().toPython(), self.dyehouse.currentData(),
                 self.warehouse.currentData(), self.serial.text().strip(),
-                "", self.lines)
+                "", self.lines, self.basis.currentData())
         except erp.BusinessError as ex:
             QMessageBox.warning(self, "تنبيه", str(ex))
             return

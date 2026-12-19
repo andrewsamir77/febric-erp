@@ -343,7 +343,8 @@ def _migrate_extra_reports():
 def _migrate_small_ops():
     """تحديث الإضافات للمحاسبة، وتحديث بيانات اللوط لأمين المخزن."""
     grants = {"محاسب": {"dye_update": "add"},
-              "أمين مخزن": {"lot_edit": "edit", "dye_update": "view"}}
+              "أمين مخزن": {"lot_edit": "edit", "dye_update": "view",
+                            "raw_finishing": "add"}}
     for role_name, perms in grants.items():
         rows = db.query("SELECT id, is_admin FROM roles WHERE name = %s", (role_name,))
         if not rows or rows[0]["is_admin"]:

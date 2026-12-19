@@ -42,8 +42,17 @@ def _entry_parts(rows):
     return parts
 
 
-def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines):
+BASIS_LABEL = {"ready": "على الجاهز (بعد الصباغة)", "raw": "على الخام (قبل الصباغة)"}
+
+
+def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines,
+                       basis="ready"):
+    """basis: «ready» الاستلام على الجاهز بعد الصباغة (الافتراضي)، أو «raw» على الخام
+    قبل الصباغة — في الحالة التانية مفيش كيلو نهائي منفصل، والتكلفة بتتوزع على
+    الكيلو الخام نفسه (مفيش هالك في الصباغة)."""
     perm.require("dye_receipt", "add")
+    if basis not in BASIS_LABEL:
+        raise BusinessError("أساس الاستلام لازم يكون «على الخام» أو «على الجاهز».")
     if not dyehouse_id:
         raise BusinessError("اختار المصبغة")
     if not warehouse_id:
@@ -58,6 +67,8 @@ def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines
         sys_no = docs.next_sys_no(cur, "dye_receipts")
         doc_id = repo.insert(cur, sys_no, serial, doc_date, dyehouse_id, warehouse_id,
                              notes, priced=priced)
+        cur.execute("UPDATE dye_receipts SET receipt_basis = %s WHERE id = %s",
+                    (basis, doc_id))
 
         for i, ln in enumerate(lines, 1):
             cur.execute("SELECT * FROM lots WHERE id = %s FOR UPDATE", (ln["lot_id"],))
@@ -71,7 +82,7 @@ def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines
             if lot["received"]:
                 raise BusinessError(f"سطر {i}: اللوط {lot['lot_no']} اتستلم قبل كده")
             raw_k = D(ln["raw_kilos"])
-            fin_k = D(ln["finished_kilos"])
+            fin_k = D(ln["finished_kilos"]) if basis == "ready" else raw_k
             count = int(ln["count_tops"])
             dye_p = _opt(ln.get("dye_price"))
             pack_p = _opt(ln.get("pack_price"))
