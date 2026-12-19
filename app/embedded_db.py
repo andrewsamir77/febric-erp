@@ -101,6 +101,26 @@ def ensure_started():
                 break
             time.sleep(0.5)
 
+    # تأكيد إن السيرفر شغال فعلًا — لو مش شغال بنطلع رسالة فيها آخر اللوج
+    ready = False
+    for _ in range(15):
+        probe = _run([_exe(bindir, "psql"), "-h", "127.0.0.1", "-p", PORT,
+                      "-U", DBUSER, "-d", "postgres", "-tAc", "SELECT 1"], timeout=20)
+        if probe.returncode == 0 and "1" in (probe.stdout or ""):
+            ready = True
+            break
+        time.sleep(1)
+    if not ready:
+        tail = ""
+        try:
+            with open(logpath, encoding="utf-8", errors="replace") as f:
+                tail = f.read()[-800:]
+        except Exception:
+            pass
+        raise RuntimeError(
+            f"قاعدة البيانات ما اشتغلتش على المنفذ {PORT}.\n"
+            f"ملف السجل: {logpath}\n\n{tail or 'مفيش سجل'}")
+
     res = _run([_exe(bindir, "psql"), "-h", "127.0.0.1", "-p", PORT, "-U", DBUSER,
                 "-d", "postgres", "-tAc",
                 f"SELECT 1 FROM pg_database WHERE datname = '{DBNAME}'"])
