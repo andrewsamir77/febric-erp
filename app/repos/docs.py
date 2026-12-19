@@ -34,6 +34,7 @@ DOC_TABLES = {
     "shaping_receipts": "seq_shaping_receipts",
     "adjustments": "seq_adjustments",
     "revaluations": "seq_revaluations",
+    "dye_updates": "seq_dye_updates",
 }
 
 LINE_TABLES = {
@@ -53,6 +54,7 @@ LINE_TABLES = {
     "shaping_receipts": "shaping_receipt_lines",
     "adjustments": "adjustment_lines",
     "revaluations": "revaluation_lines",
+    "dye_updates": "dye_update_items",
 }
 
 DOC_LABELS = {
@@ -72,6 +74,7 @@ DOC_LABELS = {
     "opening": "رصيد افتتاحي",
     "adjustments": "تسوية مخزون",
     "revaluations": "إعادة تقييم مخزون",
+    "dye_updates": "تحديث إضافات وتجهيز",
 }
 
 

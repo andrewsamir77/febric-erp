@@ -311,6 +311,12 @@ class MainWindow(QMainWindow):
         if key == "currency_return":
             from app.ui.currency_screens import CurrencyReturnScreen
             return CurrencyReturnScreen(self.session)
+        if key == "dye_update":
+            from app.ui.small_ops_screens import DyeUpdateScreen
+            return DyeUpdateScreen(self.session)
+        if key == "lot_edit":
+            from app.ui.small_ops_screens import LotEditScreen
+            return LotEditScreen(self.session)
         if key == "plan_orders":
             from app.ui.plan_screen import PlanScreen
             return PlanScreen(self.session, navigate=self.open_screen_with)

@@ -1,0 +1,200 @@
+"""العمليات الصغيرة: تحديث الإضافات والتجهيز (35) وتحديث بيانات لوط (36).
+
+• تحديث الإضافات: بيضيف بنود تكلفة (تعبئة/إضافات/تجهيز) على استلام مصبغة **اتسعّر
+  خلاص**، بيعكس القيد القديم ويكتب قيد جديد بالتكلفة المعدلة في نفس المعاملة،
+  والتكلفة الجديدة بتتوزع على كيلو اللوط.
+• تحديث بيانات لوط: اللون والملاحظات والوصف الداخلي بس — ممنوع الكميات أو التكلفة،
+  وكل تعديل بيتسجل في سجل التدقيق بالقديم والجديد.
+"""
+
+from decimal import Decimal
+
+from app import db
+from app.errors import BusinessError
+from app.money import D, money, qty
+from app.repos import docs
+from app.services import accounting as acc
+from app.services import audit, entries, lock, perm
+
+ITEM_KINDS = [
+    ("packing", "تعبئة"),
+    ("additions", "إضافات"),
+    ("finishing", "تجهيز"),
+]
+
+
+def kind_label(code):
+    return dict(ITEM_KINDS).get(code, code or "")
+
+
+# ================= 35: تحديث الإضافات والتجهيز =================
+def priced_receipts(limit=100):
+    return db.query(
+        "SELECT r.id, r.sys_no, r.serial, r.doc_date, d.name AS dyehouse, "
+        "COALESCE(sum(l.finished_kilos), 0) AS kilos, "
+        "COALESCE(sum(l.total_cost), 0) AS total "
+        "FROM dye_receipts r JOIN dyehouses d ON d.id = r.dyehouse_id "
+        "LEFT JOIN dye_receipt_lines l ON l.doc_id = r.id "
+        "WHERE r.priced GROUP BY r.id, d.name ORDER BY r.id DESC LIMIT %s", (limit,))
+
+
+def receipt_lines(receipt_id):
+    return db.query(
+        "SELECT l.id, l.lot_id, lt.lot_no, p.name AS product, l.raw_kilos, "
+        "l.finished_kilos, l.count_tops, l.dye_price, l.pack_price, l.total_cost, "
+        "l.cost_per_kg FROM dye_receipt_lines l JOIN lots lt ON lt.id = l.lot_id "
+        "JOIN products p ON p.id = lt.product_id WHERE l.doc_id = %s ORDER BY l.id",
+        (receipt_id,))
+
+
+def add_costs(doc_date, receipt_id, notes, items):
+    perm.require("dye_update", "add")
+    lock.check(doc_date)
+    if not receipt_id:
+        raise BusinessError("اختار إذن الاستلام اللي عايز تحدّثه.")
+    if not items:
+        raise BusinessError("ضيف بند تكلفة واحد على الأقل.")
+    added = Decimal("0")
+    for i, it in enumerate(items, 1):
+        if it.get("kind") not in dict(ITEM_KINDS):
+            raise BusinessError(f"بند {i}: اختار نوع التكلفة.")
+        amount = D(it.get("amount"))
+        if amount <= 0:
+            raise BusinessError(f"بند {i}: المبلغ لازم يكون أكبر من صفر.")
+        added += money(amount)
+    if added <= 0:
+        raise BusinessError("إجمالي البنود صفر.")
+
+    with db.transaction() as cur:
+        cur.execute("SELECT * FROM dye_receipts WHERE id = %s FOR UPDATE", (receipt_id,))
+        doc = cur.fetchone()
+        if doc is None:
+            raise BusinessError("إذن الاستلام مش موجود.")
+        if not doc["priced"]:
+            raise BusinessError("الإذن ده لسه ما اتسعّرش — سعّره الأول من شاشة تسعير المسابك.")
+        cur.execute(
+            "SELECT l.*, lt.lot_no, "
+            "COALESCE((SELECT pl.price FROM purchase_lines pl "
+            "          WHERE pl.lot_id = l.lot_id ORDER BY pl.id LIMIT 1), 0) AS raw_price "
+            "FROM dye_receipt_lines l JOIN lots lt ON lt.id = l.lot_id "
+            "WHERE l.doc_id = %s ORDER BY l.id", (receipt_id,))
+        rows = cur.fetchall()
+        if not rows:
+            raise BusinessError("الإذن ده مفيش فيه سطور.")
+        total_fin = sum((D(r["finished_kilos"]) for r in rows), Decimal("0"))
+        if total_fin <= 0:
+            raise BusinessError("الإذن ده مفيش فيه كيلو مستلم.")
+
+        sys_no = docs.next_sys_no(cur, "dye_updates")
+        cur.execute("INSERT INTO dye_updates(sys_no, doc_date, receipt_id, notes, "
+                    "added_total) VALUES (%s,%s,%s,%s,%s) RETURNING id",
+                    (sys_no, doc_date, receipt_id, notes or "", money(added)))
+        doc_id = cur.fetchone()["id"]
+        for it in items:
+            cur.execute("INSERT INTO dye_update_items(doc_id, kind, amount, kilos) "
+                        "VALUES (%s,%s,%s,%s)",
+                        (doc_id, it["kind"], money(D(it.get("amount"))),
+                         D(it.get("kilos") or 0)))
+
+        _reverse_current(cur, receipt_id, doc_date, f"تحديث إضافات {sys_no}")
+        parts = []
+        allocated = Decimal("0")
+        for idx, r in enumerate(rows):
+            fin = D(r["finished_kilos"])
+            if idx == len(rows) - 1:
+                share = money(added) - allocated
+            else:
+                share = money(money(added) * fin / total_fin)
+                allocated += share
+            old_total = D(r["total_cost"])
+            raw_cost = money(D(r["raw_kilos"]) * D(r["raw_price"] or 0))
+            new_total = money(old_total + share)
+            new_cost = (new_total / fin).quantize(Decimal("0.0001"))
+            cur.execute("UPDATE dye_receipt_lines SET total_cost = %s, cost_per_kg = %s "
+                        "WHERE id = %s", (new_total, new_cost, r["id"]))
+            cur.execute("UPDATE lots SET cost_per_kg = %s WHERE id = %s",
+                        (new_cost, r["lot_id"]))
+            parts.append((new_total, raw_cost, new_total - raw_cost))
+        entries.dye_receipt(cur, receipt_id, doc_date, doc["dyehouse_id"], parts,
+                            f"{doc['sys_no']} (تحديث {sys_no})")
+        audit.record(cur, "update", "dye_receipts", receipt_id, str(doc["sys_no"]),
+                     f"إضافات {money(added)} — {len(items)} بند")
+    return {"sys_no": sys_no, "doc_id": doc_id, "added": money(added)}
+
+
+def _reverse_current(cur, receipt_id, doc_date, reason):
+    """بيعكس القيد الساري بس (اللي لسه ما اتعكسش) — مش كل قيود المستند."""
+    cur.execute(
+        "SELECT e.id FROM journal_entries e WHERE e.source_type = 'dye_receipts' "
+        "AND e.source_id = %s AND e.status = 'posted' AND e.reverses_id IS NULL "
+        "AND NOT EXISTS (SELECT 1 FROM journal_entries r WHERE r.reverses_id = e.id) "
+        "ORDER BY e.id", (receipt_id,))
+    for row in cur.fetchall():
+        acc.reverse_entry(cur, row["id"], doc_date, reason)
+
+
+def updates(limit=100):
+    return db.query(
+        "SELECT u.id, u.sys_no, u.doc_date, r.sys_no AS receipt_no, d.name AS dyehouse, "
+        "u.added_total, u.notes, count(i.id) AS items "
+        "FROM dye_updates u JOIN dye_receipts r ON r.id = u.receipt_id "
+        "JOIN dyehouses d ON d.id = r.dyehouse_id "
+        "LEFT JOIN dye_update_items i ON i.doc_id = u.id "
+        "GROUP BY u.id, r.sys_no, d.name ORDER BY u.id DESC LIMIT %s", (limit,))
+
+
+def update_items(doc_id):
+    return db.query(
+        "SELECT id, kind, amount, kilos FROM dye_update_items WHERE doc_id = %s "
+        "ORDER BY id", (doc_id,))
+
+
+# ================= 36: تحديث بيانات لوط =================
+def lots_for_edit(search="", limit=300):
+    sql = ("SELECT l.id, l.lot_no, p.name AS product, c.name AS color, l.color_id, "
+           "l.notes, l.internal_desc, l.stage, l.status FROM lots l "
+           "JOIN products p ON p.id = l.product_id "
+           "LEFT JOIN colors c ON c.id = l.color_id WHERE l.status = 'active'")
+    args = []
+    if search:
+        sql += " AND l.lot_no ILIKE %s"
+        args.append(f"%{search.strip()}%")
+    sql += " ORDER BY l.lot_no LIMIT %s"
+    args.append(limit)
+    return db.query(sql, tuple(args))
+
+
+def update_lot(lot_id, color_id, notes, internal_desc):
+    perm.require("lot_edit", "edit")
+    if not lot_id:
+        raise BusinessError("اختار اللوط.")
+    with db.transaction() as cur:
+        cur.execute("SELECT * FROM lots WHERE id = %s FOR UPDATE", (lot_id,))
+        lot = cur.fetchone()
+        if lot is None:
+            raise BusinessError("اللوط مش موجود.")
+        color_name = _color_name(cur, lot["color_id"])
+        new_color = color_id or None
+        changes = []
+        if (lot["color_id"] or None) != new_color:
+            changes.append(f"اللون: {color_name} → {_color_name(cur, new_color)}")
+        if (lot["notes"] or "") != (notes or ""):
+            changes.append(f"الملاحظات: «{lot['notes'] or ''}» → «{notes or ''}»")
+        if (lot["internal_desc"] or "") != (internal_desc or ""):
+            changes.append(f"الوصف الداخلي: «{lot['internal_desc'] or ''}» → "
+                           f"«{internal_desc or ''}»")
+        if not changes:
+            raise BusinessError("مفيش أي تغيير في بيانات اللوط.")
+        cur.execute("UPDATE lots SET color_id = %s, notes = %s, internal_desc = %s "
+                    "WHERE id = %s",
+                    (new_color, notes or "", internal_desc or "", lot_id))
+        audit.record(cur, "update", "lots", lot_id, lot["lot_no"], " | ".join(changes))
+    return {"lot_no": lot["lot_no"], "changes": changes}
+
+
+def _color_name(cur, color_id):
+    if not color_id:
+        return "—"
+    cur.execute("SELECT name FROM colors WHERE id = %s", (color_id,))
+    row = cur.fetchone()
+    return row["name"] if row else "—"
