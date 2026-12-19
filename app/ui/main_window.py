@@ -296,6 +296,9 @@ class MainWindow(QMainWindow):
         if key == "shaping_pricing":
             from app.ui.shaping_screens import ShapingPricingScreen
             return ShapingPricingScreen(self.session)
+        if key == "stock_adjustment":
+            from app.ui.adjustment_screen import AdjustmentScreen
+            return AdjustmentScreen(self.session)
         if key == "plan_orders":
             from app.ui.plan_screen import PlanScreen
             return PlanScreen(self.session, navigate=self.open_screen_with)

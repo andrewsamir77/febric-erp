@@ -199,6 +199,8 @@ def migrate_permissions():
         _migrate_plan()
     if not db.query("SELECT 1 FROM app_meta WHERE key = 'perm_shaping' LIMIT 1"):
         _migrate_shaping()
+    if not db.query("SELECT 1 FROM app_meta WHERE key = 'perm_adjustment' LIMIT 1"):
+        _migrate_adjustment()
 
 
 PRICING_SCREENS = ("pricing_raw", "pricing_ready", "pricing_dye")
@@ -285,6 +287,23 @@ def _migrate_shaping():
                 " ON CONFLICT (role_id, screen_key) DO NOTHING",
                 (rid, key, True, level == "edit"))
     db.query("INSERT INTO app_meta(key, value) VALUES ('perm_shaping', '1') "
+             "ON CONFLICT DO NOTHING")
+
+
+def _migrate_adjustment():
+    """تسوية المخزون: أمين المخزن بيعملها، والمحاسبة بتشوفها وتعملها كمان."""
+    grants = {"أمين مخزن": "add", "محاسب": "add"}
+    for role_name, level in grants.items():
+        rows = db.query("SELECT id, is_admin FROM roles WHERE name = %s", (role_name,))
+        if not rows or rows[0]["is_admin"]:
+            continue
+        rid = rows[0]["id"]
+        db.query(
+            "INSERT INTO role_permissions(role_id, screen_key, can_view, can_inquire,"
+            " can_add, can_edit, can_cancel) VALUES (%s,%s,TRUE,TRUE,%s,%s,FALSE)"
+            " ON CONFLICT (role_id, screen_key) DO NOTHING",
+            (rid, "stock_adjustment", True, level == "edit"))
+    db.query("INSERT INTO app_meta(key, value) VALUES ('perm_adjustment', '1') "
              "ON CONFLICT DO NOTHING")
 
 

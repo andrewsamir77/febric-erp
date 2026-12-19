@@ -32,6 +32,7 @@ DOC_TABLES = {
     "plan_orders": "seq_plan_orders",
     "shaping_sends": "seq_shaping_sends",
     "shaping_receipts": "seq_shaping_receipts",
+    "adjustments": "seq_adjustments",
 }
 
 LINE_TABLES = {
@@ -49,6 +50,7 @@ LINE_TABLES = {
     "plan_orders": "plan_order_lines",
     "shaping_sends": "shaping_send_lines",
     "shaping_receipts": "shaping_receipt_lines",
+    "adjustments": "adjustment_lines",
 }
 
 DOC_LABELS = {
@@ -66,6 +68,7 @@ DOC_LABELS = {
     "expenses": "مصروف",
     "partner_withdrawals": "سحب شريك",
     "opening": "رصيد افتتاحي",
+    "adjustments": "تسوية مخزون",
 }
 
 
