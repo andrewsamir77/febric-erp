@@ -330,6 +330,9 @@ class MainWindow(QMainWindow):
             return StockInquiryScreen(self.session)
         if key == "treasuries":
             return TreasuryWidget(edit)
+        if key == "extra_reports":
+            from app.ui.extra_reports_screen import ExtraReportsScreen
+            return ExtraReportsScreen(self.session)
         if key == "reports":
             return ReportsScreen()
         if key == "lot_card":

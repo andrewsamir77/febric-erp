@@ -205,6 +205,8 @@ def migrate_permissions():
         _migrate_revaluation()
     if not db.query("SELECT 1 FROM app_meta WHERE key = 'perm_small_ops' LIMIT 1"):
         _migrate_small_ops()
+    if not db.query("SELECT 1 FROM app_meta WHERE key = 'perm_extra_reports' LIMIT 1"):
+        _migrate_extra_reports()
 
 
 PRICING_SCREENS = ("pricing_raw", "pricing_ready", "pricing_dye")
@@ -321,6 +323,20 @@ def _migrate_revaluation():
             " ON CONFLICT (role_id, screen_key) DO NOTHING",
             (rows[0]["id"], "stock_revaluation"))
     db.query("INSERT INTO app_meta(key, value) VALUES ('perm_revaluation', '1') "
+             "ON CONFLICT DO NOTHING")
+
+
+def _migrate_extra_reports():
+    """التقارير الناقصة: بتتضاف لكل دور عنده شاشة تقارير أو بيع."""
+    for role_name in ("محاسب", "مبيعات", "أمين مخزن"):
+        rows = db.query("SELECT id, is_admin FROM roles WHERE name = %s", (role_name,))
+        if not rows or rows[0]["is_admin"]:
+            continue
+        db.query(
+            "INSERT INTO role_permissions(role_id, screen_key, can_view, can_inquire)"
+            " VALUES (%s,%s,TRUE,TRUE) ON CONFLICT (role_id, screen_key) DO NOTHING",
+            (rows[0]["id"], "extra_reports"))
+    db.query("INSERT INTO app_meta(key, value) VALUES ('perm_extra_reports', '1') "
              "ON CONFLICT DO NOTHING")
 
 

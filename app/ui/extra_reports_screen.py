@@ -1,0 +1,173 @@
+"""شاشة التقارير الناقصة (§11): 8 تقارير بفلتر تاريخ إجباري وتصدير Excel."""
+
+from datetime import date
+
+from PySide6.QtCore import QDate
+from PySide6.QtWidgets import (QComboBox, QDateEdit, QFileDialog, QHBoxLayout,
+                               QLabel, QMessageBox, QPushButton, QVBoxLayout, QWidget)
+
+from app import erp, export
+from app.errors import BusinessError
+from app.services import extra_reports as rp
+from app.ui.doc_common import fill_combo, put_row, table
+
+
+class ExtraReportsScreen(QWidget):
+    def __init__(self, session):
+        super().__init__()
+        self.session = session
+        self.data = {"headers": [], "rows": [], "totals": None}
+
+        lay = QVBoxLayout(self)
+        lay.setContentsMargins(0, 12, 0, 0)
+        lay.setSpacing(10)
+
+        top = QHBoxLayout()
+        top.setSpacing(8)
+        top.addWidget(QLabel("التقرير"))
+        self.report = QComboBox()
+        self.report.setMinimumWidth(220)
+        for key, title, _fn in rp.REPORTS:
+            self.report.addItem(title, key)
+        self.report.currentIndexChanged.connect(self.on_report)
+        top.addWidget(self.report)
+
+        top.addWidget(QLabel("من"))
+        self.start = QDateEdit()
+        self.start.setCalendarPopup(True)
+        self.start.setDisplayFormat("yyyy-MM-dd")
+        today = date.today()
+        self.start.setDate(QDate(today.year, today.month, 1))
+        self.start.setFixedWidth(130)
+        top.addWidget(self.start)
+        top.addWidget(QLabel("إلى"))
+        self.end = QDateEdit()
+        self.end.setCalendarPopup(True)
+        self.end.setDisplayFormat("yyyy-MM-dd")
+        self.end.setDate(QDate(today.year, today.month, today.day))
+        self.end.setFixedWidth(130)
+        top.addWidget(self.end)
+
+        self.filter_label = QLabel("")
+        top.addWidget(self.filter_label)
+        self.filter = QComboBox()
+        self.filter.setMinimumWidth(200)
+        top.addWidget(self.filter)
+
+        btn = QPushButton("عرض التقرير")
+        btn.setObjectName("Primary")
+        btn.setMinimumHeight(34)
+        btn.clicked.connect(self.refresh)
+        top.addWidget(btn)
+        exp = QPushButton("تصدير Excel")
+        exp.setMinimumHeight(34)
+        exp.clicked.connect(self.export)
+        top.addWidget(exp)
+        top.addStretch(1)
+        lay.addLayout(top)
+
+        self.summary = QLabel("")
+        self.summary.setObjectName("Hint")
+        lay.addWidget(self.summary)
+
+        self.grid = table(["—"])
+        lay.addWidget(self.grid, 1)
+        self.on_report()
+
+    # ---------------- الفلاتر ----------------
+    def on_report(self):
+        key = self.report.currentData()
+        self.filter_label.setText("")
+        self.filter.clear()
+        if key == "customer_profits":
+            self.filter_label.setText("العميل")
+            fill_combo(self.filter, erp.customers_list(), lambda r: r["name"],
+                       keep_empty=True)
+            self.filter.setItemText(0, "كل العملاء")
+        elif key == "dyehouse_manufacturing":
+            self.filter_label.setText("المصبغة")
+            fill_combo(self.filter, erp.dyehouses_list(), lambda r: r["name"],
+                       keep_empty=True)
+            self.filter.setItemText(0, "كل المصابغ")
+        elif key == "stock_adjustments":
+            self.filter_label.setText("المخزن")
+            fill_combo(self.filter, erp.warehouses_list(), lambda r: r["name"],
+                       keep_empty=True)
+            self.filter.setItemText(0, "كل المخازن")
+        elif key == "material_card":
+            self.filter_label.setText("الصنف")
+            fill_combo(self.filter, erp.products_list(), lambda r: r["name"],
+                       keep_empty=True)
+        elif key == "sales_volume":
+            self.filter_label.setText("تجميع حسب")
+            self.filter.addItem("العميل", "customer")
+            self.filter.addItem("الصنف", "product")
+            self.filter.addItem("المندوب", "rep")
+        else:
+            self.filter_label.setText("")
+        self.refresh()
+
+    def _load(self):
+        key = self.report.currentData()
+        s, e = self.start.date().toPython(), self.end.date().toPython()
+        val = self.filter.currentData()
+        if key == "customer_profits":
+            return rp.customer_profits(s, e, val)
+        if key == "dyehouse_manufacturing":
+            return rp.dyehouse_manufacturing(s, e, val)
+        if key == "waste":
+            return rp.waste(s, e)
+        if key == "payment_methods":
+            return rp.payment_methods(s, e)
+        if key == "order_tracking":
+            return rp.order_tracking(s, e)
+        if key == "stock_adjustments":
+            return rp.stock_adjustments(s, e, val)
+        if key == "material_card":
+            return rp.material_card(val, s, e)
+        if key == "sales_volume":
+            return rp.sales_volume(s, e, val or "customer")
+        raise BusinessError("التقرير ده مش موجود.")
+
+    # ---------------- العرض ----------------
+    def refresh(self):
+        try:
+            data = self._load()
+        except BusinessError as ex:
+            self.summary.setText(str(ex))
+            return
+        except Exception as ex:
+            QMessageBox.critical(self, "خطأ", str(ex))
+            return
+        self.data = data
+        headers = data["headers"]
+        self.grid.clear()
+        self.grid.setColumnCount(len(headers))
+        self.grid.setHorizontalHeaderLabels(headers)
+        rows = data["rows"]
+        self.grid.setRowCount(len(rows))
+        for i, row in enumerate(rows):
+            vals = []
+            for v in row:
+                if hasattr(v, "quantize"):
+                    vals.append(f"{v:,.2f}")
+                else:
+                    vals.append(v)
+            put_row(self.grid, i, vals)
+        self.summary.setText(f"عدد السطور: {len(rows)}")
+
+    def export(self):
+        if not self.data["headers"]:
+            QMessageBox.warning(self, "تنبيه", "اعرض التقرير الأول.")
+            return
+        title = self.report.currentText()
+        path, _ = QFileDialog.getSaveFileName(self, "احفظ ملف Excel", f"{title}.xlsx",
+                                              "Excel (*.xlsx)")
+        if not path:
+            return
+        totals = self.data.get("totals")
+        if totals:
+            totals = [float(v) if hasattr(v, "quantize") else v for v in totals]
+        export.write_sheet(path, self.data["headers"], self.data["rows"],
+                           title=title, totals=totals)
+        QMessageBox.information(self, "تم", f"اتحفظ الملف: {path}")

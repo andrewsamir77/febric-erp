@@ -26,6 +26,7 @@ SUITES=(
   "test_adjustment.py:fabric_adj"
   "test_revaluation.py:fabric_rev"
   "test_small_ops.py:fabric_ops"
+  "test_extra_reports.py:fabric_rep"
   "test_planning.py:fabric_plan"
   "test_samples.py:fabric_sm"
   "test_cash.py:fabric_cash"

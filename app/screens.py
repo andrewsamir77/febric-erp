@@ -121,6 +121,9 @@ SCREENS = [
     Screen("financials", "القوائم المالية", SECTION_REPORTS, None, True,
            "ميزان المراجعة وقائمة الدخل والميزانية مع تصدير Excel"),
 
+    Screen("extra_reports", "التقارير الناقصة", SECTION_REPORTS, None, True,
+           "أرباح العملاء، التصنيع للمصابغ، الهالك، طرق الدفع، متابعة الطلبات، "
+           "تسويات المخازن، كارت الخامة، وحجم المبيعات"),
     Screen("reports", "كشوف الحساب والمخازن", SECTION_REPORTS, None, True,
            "كشوف الموردين والمصابغ والعملاء والمناديب وحركة المخازن"),
     Screen("stock_inquiry", "استعلام المخزون", SECTION_REPORTS, None, True,
