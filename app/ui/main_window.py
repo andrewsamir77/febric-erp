@@ -287,6 +287,15 @@ class MainWindow(QMainWindow):
         if key == "yarn_balance":
             from app.ui.yarn_screens import YarnBalanceScreen
             return YarnBalanceScreen(self.session)
+        if key == "shaping_send":
+            from app.ui.shaping_screens import ShapingSendScreen
+            return ShapingSendScreen(self.session)
+        if key == "shaping_receipt":
+            from app.ui.shaping_screens import ShapingReceiptScreen
+            return ShapingReceiptScreen(self.session)
+        if key == "shaping_pricing":
+            from app.ui.shaping_screens import ShapingPricingScreen
+            return ShapingPricingScreen(self.session)
         if key == "plan_orders":
             from app.ui.plan_screen import PlanScreen
             return PlanScreen(self.session, navigate=self.open_screen_with)

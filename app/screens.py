@@ -80,6 +80,11 @@ SCREENS = [
     Screen("mfg_return", "مرتجع لمصنع النسيج", SECTION_MOVE, 26, True,
            "رجوع قماش للمصنع بعيوبه — مدين 2130 / دائن 1300"),
 
+    Screen("shaping_send", "التشكيل — إرسال", SECTION_MOVE, 28, True,
+           "خروج قماش جاهز لعهدة جهة التشكيل — بدون قيد"),
+    Screen("shaping_receipt", "التشكيل — استلام", SECTION_MOVE, 29, True,
+           "رجوع القماش من التشكيل بالأجرة، والهالك على الرصيد الراجع"),
+
     Screen("plan_orders", "تخطيط الأوامر", SECTION_MOVE, 27, True,
            "أمر تخطيط بالعميل وتاريخ التسليم والحالة — تنظيمي بدون حجز مخزون"),
 
@@ -122,6 +127,8 @@ SCREENS = [
            "الجاهز اللي دخل المخزن ولسه ما اتسعرش — شغل المحاسبة"),
     Screen("pricing_dye", "تسعير المسابك", SECTION_PRICING, None, True,
            "الشغل اللي رجع من المصبغة ولسه ما اتسعرش — شغل المحاسبة"),
+    Screen("shaping_pricing", "تسعير التشكيل", SECTION_PRICING, None, True,
+           "أذون استلام التشكيل اللي لسه بدون أجرة — شغل المحاسبة"),
     Screen("mfg_pricing", "تسعير التصنيع", SECTION_PRICING, 25, True,
            "أذون استلام القماش اللي لسه بدون أجرة — شغل المحاسبة"),
     Screen("yarn_pricing", "تسعير الخيوط", SECTION_PRICING, None, True,

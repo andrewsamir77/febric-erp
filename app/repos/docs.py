@@ -30,6 +30,8 @@ DOC_TABLES = {
     "mfg_receipts": "seq_mfg_receipts",
     "mfg_returns": "seq_mfg_returns",
     "plan_orders": "seq_plan_orders",
+    "shaping_sends": "seq_shaping_sends",
+    "shaping_receipts": "seq_shaping_receipts",
 }
 
 LINE_TABLES = {
@@ -45,6 +47,8 @@ LINE_TABLES = {
     "mfg_receipts": "mfg_receipt_lines",
     "mfg_returns": "mfg_return_lines",
     "plan_orders": "plan_order_lines",
+    "shaping_sends": "shaping_send_lines",
+    "shaping_receipts": "shaping_receipt_lines",
 }
 
 DOC_LABELS = {
