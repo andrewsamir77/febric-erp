@@ -57,6 +57,9 @@ if not exist "dist\AlGehanyTexDemo\pgsql\bin\initdb.exe" (
   exit /b 1
 )
 echo demo > "dist\AlGehanyTexDemo\trial.flag"
+rem لو البرنامج اتشغّل من مجلد البناء، بصمة التجربة بتتكتب جواه — لازم تتمسح قبل التسليم
+del "dist\AlGehanyTexDemo\trial.dat" >nul 2>&1
+del "dist\AlGehanyTexDemo\trial2.dat" >nul 2>&1
 del "app\trial_build.py" >nul 2>&1
 echo.
 echo تم: dist\AlGehanyTexDemo  (مدة التجربة: %TRIAL_DAYS% يوم)

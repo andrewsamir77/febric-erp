@@ -72,7 +72,44 @@ os.environ.pop("FABRIC_TRIAL", None)
 path = export.write_sheet(os.path.join(tmp, "ok.xlsx"), ["a"], [])
 check("التصدير شغال في النسخة العادية", os.path.exists(path))
 
-# 8) مدة التجربة بتتحدد وقت البناء (app/trial_build.py) مش بتعديل الكود
+# 8) نقل المجلد لجهاز تاني: العداد بيمشي مع النسخة
+import shutil
+
+m1_user = os.path.join(tmp, "m1_user")
+m1_app = os.path.join(tmp, "m1_app")
+st = trial.state(now=now, store=trial.Store(m1_user), app_store=trial.Store(m1_app))
+check("أول تشغيل بيكتب بصمة جوه مجلد البرنامج",
+      os.path.exists(os.path.join(m1_app, trial.FILE_NAME)), m1_app)
+check("أول تشغيل بيكتب بصمة في مجلد المستخدم",
+      os.path.exists(os.path.join(m1_user, trial.FILE_NAME)), m1_user)
+
+m2_app = os.path.join(tmp, "m2_app")
+shutil.copytree(m1_app, m2_app)          # نسخة من المجلد على جهاز تاني
+m2_user = os.path.join(tmp, "m2_user")   # مجلد مستخدم جديد فاضي
+
+st2 = trial.state(now=now + timedelta(days=3), store=trial.Store(m2_user),
+                  app_store=trial.Store(m2_app))
+check("بعد النسخ لجهاز تاني: فاضل 4 أيام مش 7", st2["days_left"] == 4, st2)
+st3 = trial.state(now=now + timedelta(days=8), store=trial.Store(m2_user),
+                  app_store=trial.Store(m2_app))
+check("بعد النسخ لجهاز تاني: بتقفل في ميعادها", st3["expired"] is True, st3)
+
+# 9) لو فيه أكتر من بصمة، أقدم تاريخ هو البداية
+older = os.path.join(tmp, "older")
+trial.state(now=now - timedelta(days=2), store=trial.Store(older))
+mixed = trial.state(now=now, store=trial.Store(m1_user), app_store=trial.Store(older))
+check("أقدم بصمة هي البداية (فاضل 5 مش 7)", mixed["days_left"] == 5, mixed)
+check("الأقدم اتكتب في المكانين",
+      trial.Store(m1_user).read()[0] == trial.Store(older).read()[0])
+
+# 10) جهاز جديد خالص (مفيش أي بصمة) = 7 أيام زي الأول
+brand_new = trial.state(now=now, store=trial.Store(os.path.join(tmp, "new_user")),
+                        app_store=trial.Store(os.path.join(tmp, "new_app")))
+check("جهاز جديد خالص: 7 أيام", brand_new["days_left"] == 7, brand_new)
+check("جهاز جديد: مش منتهية ومفيش تلاعب",
+      brand_new["expired"] is False and brand_new["tampered"] is False, brand_new)
+
+# 11) مدة التجربة بتتحدد وقت البناء (app/trial_build.py) مش بتعديل الكود
 import subprocess
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

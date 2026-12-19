@@ -33,3 +33,5 @@ Thumbs.db
 
 # بيتولّد وقت البناء (مدة النسخة التجريبية)
 app/trial_build.py
+trial.dat
+trial2.dat

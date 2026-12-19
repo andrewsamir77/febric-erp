@@ -1,8 +1,11 @@
 """النسخة التجريبية: المدة والقفل وعلامة «نسخة تجريبية».
 
 • النسخة التجريبية بتتعرف من ملف `trial.flag` جنب البرنامج (أو FABRIC_TRIAL=1).
-• أول تشغيل بيكتب بصمة موقّعة فيها تاريخ أول تشغيل + رقم تركيب عشوائي، في مكانين
-  (مجلد بيانات المستخدم + الريجستري على ويندوز)، فمسح واحد مش بيرجّع المدة.
+• أول تشغيل بيكتب بصمة موقّعة فيها تاريخ أول تشغيل + رقم تركيب عشوائي، في تلات
+  أماكن: مجلد بيانات المستخدم + الريجستري على ويندوز + جوه مجلد البرنامج نفسه
+  (جنب trial.flag)، فمسح واحد مش بيرجّع المدة، وكمان نقل المجلد لجهاز تاني
+  بيمشي ومعاه تاريخ أول تشغيل (العداد مبيبدأش من جديد).
+• لو فيه أكتر من بصمة، البرنامج بياخد أقدم تاريخ منهم كلبداية.
 • بعد 7 أيام البرنامج بيرفض يفتح. ولو تاريخ الجهاز رجع لورا أكتر من يوم، بيتقفل كمان.
 • ده قفل إداري كافي لصاحب عمل، مش حماية ضد حد فاهم تقنيًا — ومكتوب كده في تقرير التسليم.
 """
@@ -134,25 +137,58 @@ def _now():
     return datetime.now().astimezone()
 
 
-def state(now=None, store=None):
-    """بيرجع أول تشغيل وكام يوم فاضل وهل انتهت أو فيه تلاعب في التاريخ."""
-    store = store or Store()
-    now = now or _now()
-    got = store.read()
-    if got is None:
-        install_id = secrets.token_hex(8)
-        first = now.isoformat(timespec="seconds")
-        store.write(first, install_id, first)
-        got = (first, install_id, first)
-    first_s, install_id, seen_s = got
+def _stores(store=None, app_store=None):
+    """أماكن البصمة: مجلد المستخدم + مجلد البرنامج (والتاني بيتنقل مع النسخة)."""
+    if store is not None:
+        out = [store]
+        if app_store is not None:
+            out.append(app_store)
+        return out
+    user = Store()
+    out = [user]
     try:
-        first = datetime.fromisoformat(first_s)
-        seen = datetime.fromisoformat(seen_s)
+        inside = Store(base_dir())
+        if os.path.abspath(inside.folder) != os.path.abspath(user.folder):
+            out.append(inside)
     except Exception:
+        pass
+    return out
+
+
+def state(now=None, store=None, app_store=None):
+    """بيرجع أول تشغيل وكام يوم فاضل وهل انتهت أو فيه تلاعب في التاريخ."""
+    now = now or _now()
+    stores = _stores(store, app_store)
+
+    marks = []
+    for st in stores:
+        got = st.read()
+        if got is None:
+            continue
+        try:
+            marks.append((datetime.fromisoformat(got[0]),
+                          datetime.fromisoformat(got[2]), got))
+        except Exception:
+            continue
+
+    if not marks:
+        install_id = secrets.token_hex(8)
+        first_s = now.isoformat(timespec="seconds")
+        for st in stores:
+            st.write(first_s, install_id, first_s)
         first = seen = now
+        seen_s = first_s
+    else:
+        first, _, got = min(marks, key=lambda m: m[0])
+        first_s, install_id, seen_s = got
+        seen = max([m[1] for m in marks] + [datetime.fromisoformat(seen_s)])
+        if now > seen:
+            seen = now
+            seen_s = now.isoformat(timespec="seconds")
+        for st in stores:
+            st.write(first_s, install_id, seen_s)
+
     tampered = now < seen - timedelta(days=1)
-    if now > seen:
-        store.write(first_s, install_id, now.isoformat(timespec="seconds"))
     end = first + timedelta(days=TRIAL_DAYS)
     left = (end - now).days if end > now else 0
     return {

@@ -43,3 +43,16 @@
 غيّر الرقم ده (أو شغّل `build.bat 14`) وأعد البناء، والمدة تتغير من غير أي تعديل في الكود.
 الرقم بيتكتب في `app\trial_build.py` وقت البناء وبيتحوّل لـ pyc جوه الـ exe، وبعد البناء الملف بيتحذف.
 مفيش ملف مدة جنب البرنامج يقدر العميل يعدّله.
+
+## قبل ما تعمل ZIP للعميل
+لو شغّلت البرنامج من مجلد `dist\AlGehanyTexDemo` وأنت بتجرّب، بيتكتب جواه ملف `trial.dat`
+فيه تاريخ أول تشغيل — لو بعته للعميل، مدة التجربة عنده هتبدأ من تاريخ تجربتك.
+امسحه قبل التسليم:
+
+    del "dist\AlGehanyTexDemo\trial.dat" "dist\AlGehanyTexDemo\trial2.dat"
+
+وبعدين اعمل الضغط (PowerShell):
+
+    Compress-Archive -Path "dist\AlGehanyTexDemo" -DestinationPath "AlGehanyTexDemo.zip"
+
+(سكربت `build.bat` بيمسح الملفين لوحده في آخر البناء — بس لو شغّلت البرنامج بعد كده، امسحهم تاني.)
