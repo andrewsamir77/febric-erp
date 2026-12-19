@@ -30,3 +30,6 @@ Thumbs.db
 .idea/
 .vscode/
 *.log
+
+# بيتولّد وقت البناء (مدة النسخة التجريبية)
+app/trial_build.py

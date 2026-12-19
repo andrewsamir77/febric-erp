@@ -1,12 +1,29 @@
 @echo off
 REM بناء نسخة الديمو على ويندوز
+REM
+REM مدة النسخة التجريبية = الرقم اللي تحت (TRIAL_DAYS).
+REM عايز مدة تانية؟ غيّر الرقم ده وبس، أو شغّل:  build.bat 14
 setlocal
 cd /d "%~dp0.."
+
+set TRIAL_DAYS=7
+if not "%~1"=="" set TRIAL_DAYS=%~1
 
 if not exist "build_win\pgsql\bin\initdb.exe" (
   echo [خطأ] حط ملفات PostgreSQL في build_win\pgsql أول (لازم يكون فيها bin\initdb.exe)
   exit /b 1
 )
+
+rem مدة التجربة بتتكتب في ملف بايثون بيتحوّل لـ pyc جوه الـ exe (مش ملف جنبه)
+> "app\trial_build.py" echo TRIAL_DAYS = %TRIAL_DAYS%
+python -c "import importlib.util,sys;spec=importlib.util.spec_from_file_location('t','app/trial_build.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);ok=isinstance(m.TRIAL_DAYS,int) and m.TRIAL_DAYS>0;print('مدة النسخة التجريبية:',m.TRIAL_DAYS,'يوم');sys.exit(0 if ok else 1)"
+if errorlevel 1 (
+  echo [خطأ] مدة النسخة التجريبية غلط: %TRIAL_DAYS% — لازم رقم صحيح أكبر من صفر.
+  del "app\trial_build.py" >nul 2>&1
+  exit /b 1
+)
+
+del "app\__pycache__\trial_build*" >nul 2>&1
 
 pyinstaller --noconfirm --clean --windowed --name AlGehanyTexDemo ^
   --add-data "app\migrations;app\migrations" ^
@@ -14,25 +31,33 @@ pyinstaller --noconfirm --clean --windowed --name AlGehanyTexDemo ^
   --add-data "sample_data.sql;." ^
   --hidden-import psycopg2 ^
   --hidden-import openpyxl ^
+  --hidden-import app.trial_build ^
   main.py
 
-if errorlevel 1 exit /b 1
+if errorlevel 1 (
+  del "app\trial_build.py" >nul 2>&1
+  exit /b 1
+)
 
 rem نسخ PostgreSQL — robocopy وبعدها تأكيد إن الملفات المهمة موجودة
 robocopy "build_win\pgsql" "dist\AlGehanyTexDemo\pgsql" /MIR /NFL /NDL /NJH /NJS /NP
 if errorlevel 8 (
   echo [خطأ] نسخ ملفات PostgreSQL فشل. شغّل CMD كـ Administrator وحاول تاني.
+  del "app\trial_build.py" >nul 2>&1
   exit /b 1
 )
 if not exist "dist\AlGehanyTexDemo\pgsql\share\postgres.bki" (
   echo [خطأ] postgres.bki مش موجود في dist — النسخ ناقص.
+  del "app\trial_build.py" >nul 2>&1
   exit /b 1
 )
 if not exist "dist\AlGehanyTexDemo\pgsql\bin\initdb.exe" (
   echo [خطأ] initdb.exe مش موجود في dist — النسخ ناقص.
+  del "app\trial_build.py" >nul 2>&1
   exit /b 1
 )
 echo demo > "dist\AlGehanyTexDemo\trial.flag"
+del "app\trial_build.py" >nul 2>&1
 echo.
-echo تم: dist\AlGehanyTexDemo
+echo تم: dist\AlGehanyTexDemo  (مدة التجربة: %TRIAL_DAYS% يوم)
 endlocal

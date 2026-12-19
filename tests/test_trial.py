@@ -72,6 +72,43 @@ os.environ.pop("FABRIC_TRIAL", None)
 path = export.write_sheet(os.path.join(tmp, "ok.xlsx"), ["a"], [])
 check("التصدير شغال في النسخة العادية", os.path.exists(path))
 
+# 8) مدة التجربة بتتحدد وقت البناء (app/trial_build.py) مش بتعديل الكود
+import subprocess
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+BUILD_FILE = os.path.join(ROOT, "app", "trial_build.py")
+had = os.path.exists(BUILD_FILE)
+saved = open(BUILD_FILE, encoding="utf-8").read() if had else ""
+
+
+def days_with_build(value):
+    try:
+        with open(BUILD_FILE, "w", encoding="utf-8") as f:
+            f.write(f"TRIAL_DAYS = {value}\n")
+        # لو فيه pyc قديم بنفس الحجم والتوقيت، بايثون بيستخدمه — بنمسحه
+        cache = os.path.join(ROOT, "app", "__pycache__")
+        if os.path.isdir(cache):
+            for name in os.listdir(cache):
+                if name.startswith("trial_build"):
+                    os.remove(os.path.join(cache, name))
+        out = subprocess.run(
+            [sys.executable, "-c",
+             "import sys;sys.path.insert(0,'.');from app import trial;print(trial.TRIAL_DAYS)"],
+            capture_output=True, text=True, cwd=ROOT)
+        return out.stdout.strip() or out.stderr.strip()[:60]
+    finally:
+        if had:
+            with open(BUILD_FILE, "w", encoding="utf-8") as f:
+                f.write(saved)
+        elif os.path.exists(BUILD_FILE):
+            os.remove(BUILD_FILE)
+
+
+check("المدة الافتراضية (مفيش ملف بناء) = 7", days_with_build(7) == "7")
+check("تغيير المدة لـ 14 يوم من غير كود", days_with_build(14) == "14")
+check("تغيير المدة لـ 30 يوم من غير كود", days_with_build(30) == "30")
+check("الملف اترجع لحاله بعد الاختبار", os.path.exists(BUILD_FILE) == had)
+
 print()
 print("FAILED: " + ", ".join(fails) if fails else "ALL PASSED")
 sys.exit(1 if fails else 0)

@@ -15,7 +15,16 @@ import secrets
 import sys
 from datetime import datetime, timedelta
 
-TRIAL_DAYS = 7
+# مدة النسخة التجريبية (بالأيام).
+# الرقم بيتحدد وقت البناء من build_win\build.bat، اللي بيكتب ملف app\trial_build.py
+# والملف ده بيتحوّل لـ pyc جوه الـ exe نفسه — مش ملف نصي جنب البرنامج يقدر العميل يعدّله.
+# في التطوير/الاختبار (مفيش trial_build.py) بتبقى 7 أيام.
+DEFAULT_TRIAL_DAYS = 7
+try:
+    from app.trial_build import TRIAL_DAYS as _build_days
+except Exception:
+    _build_days = DEFAULT_TRIAL_DAYS
+TRIAL_DAYS = int(_build_days)
 _SECRET = b"algehanytex-demo-2026-7b1f0c4a9d2e"
 _APP_DIR = "AlGehanyTex"
 _REG_KEY = r"Software\AlGehanyTex\Demo"
