@@ -24,6 +24,7 @@ SUITES=(
   "test_manufacturing.py:fabric_mfg"
   "test_shaping.py:fabric_shp"
   "test_adjustment.py:fabric_adj"
+  "test_revaluation.py:fabric_rev"
   "test_planning.py:fabric_plan"
   "test_samples.py:fabric_sm"
   "test_cash.py:fabric_cash"

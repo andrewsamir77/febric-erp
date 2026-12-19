@@ -299,6 +299,9 @@ class MainWindow(QMainWindow):
         if key == "stock_adjustment":
             from app.ui.adjustment_screen import AdjustmentScreen
             return AdjustmentScreen(self.session)
+        if key == "stock_revaluation":
+            from app.ui.revaluation_screen import RevaluationScreen
+            return RevaluationScreen(self.session)
         if key == "plan_orders":
             from app.ui.plan_screen import PlanScreen
             return PlanScreen(self.session, navigate=self.open_screen_with)

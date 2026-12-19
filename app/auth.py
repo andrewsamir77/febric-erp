@@ -201,6 +201,8 @@ def migrate_permissions():
         _migrate_shaping()
     if not db.query("SELECT 1 FROM app_meta WHERE key = 'perm_adjustment' LIMIT 1"):
         _migrate_adjustment()
+    if not db.query("SELECT 1 FROM app_meta WHERE key = 'perm_revaluation' LIMIT 1"):
+        _migrate_revaluation()
 
 
 PRICING_SCREENS = ("pricing_raw", "pricing_ready", "pricing_dye")
@@ -304,6 +306,19 @@ def _migrate_adjustment():
             " ON CONFLICT (role_id, screen_key) DO NOTHING",
             (rid, "stock_adjustment", True, level == "edit"))
     db.query("INSERT INTO app_meta(key, value) VALUES ('perm_adjustment', '1') "
+             "ON CONFLICT DO NOTHING")
+
+
+def _migrate_revaluation():
+    """إعادة التقييم للمحاسبة بس (بتحتاج صلاحية الأسعار كمان)."""
+    rows = db.query("SELECT id, is_admin FROM roles WHERE name = 'محاسب'")
+    if rows and not rows[0]["is_admin"]:
+        db.query(
+            "INSERT INTO role_permissions(role_id, screen_key, can_view, can_inquire,"
+            " can_add, can_edit, can_cancel) VALUES (%s,%s,TRUE,TRUE,TRUE,TRUE,FALSE)"
+            " ON CONFLICT (role_id, screen_key) DO NOTHING",
+            (rows[0]["id"], "stock_revaluation"))
+    db.query("INSERT INTO app_meta(key, value) VALUES ('perm_revaluation', '1') "
              "ON CONFLICT DO NOTHING")
 
 

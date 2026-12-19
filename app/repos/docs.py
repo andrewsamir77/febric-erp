@@ -33,6 +33,7 @@ DOC_TABLES = {
     "shaping_sends": "seq_shaping_sends",
     "shaping_receipts": "seq_shaping_receipts",
     "adjustments": "seq_adjustments",
+    "revaluations": "seq_revaluations",
 }
 
 LINE_TABLES = {
@@ -51,6 +52,7 @@ LINE_TABLES = {
     "shaping_sends": "shaping_send_lines",
     "shaping_receipts": "shaping_receipt_lines",
     "adjustments": "adjustment_lines",
+    "revaluations": "revaluation_lines",
 }
 
 DOC_LABELS = {
@@ -69,6 +71,7 @@ DOC_LABELS = {
     "partner_withdrawals": "سحب شريك",
     "opening": "رصيد افتتاحي",
     "adjustments": "تسوية مخزون",
+    "revaluations": "إعادة تقييم مخزون",
 }
 
 
