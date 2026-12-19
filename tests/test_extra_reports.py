@@ -125,7 +125,25 @@ check("حجم المبيعات بالصنف فيه صف", len(rep["rows"]) >= 1,
 rep = rp.sales_volume(S, E, group="rep")
 check("حجم المبيعات بالمندوب فيه صف", len(rep["rows"]) >= 1, rep["rows"])
 
-# ---------- 9) فلتر التاريخ إجباري وصلاحية الأسعار ----------
+# ---------- 9) قيمة النواقص ----------
+rep = rp.shortages(Decimal("300"))
+row = [r for r in rep["rows"] if r[0] == "قطن سادة"][0]
+check("النواقص: قطن سادة رصيده 298 كيلو تحت 300",
+      Decimal(str(row[2])) == Decimal("298.000"), row)
+check("النقص 2 كيلو", Decimal(str(row[4])) == Decimal("2.000"), row)
+check("قيمة النقص = 2 × تكلفة الكيلو", Decimal(str(row[5])) > 0, row[5])
+check("كل اللي بيظهر رصيده أقل من الرقم",
+      all(Decimal(str(r[2])) < Decimal("300") for r in rep["rows"]), rep["rows"])
+rep2 = rp.shortages(Decimal("100"))
+check("لما الرقم 100 مفيش نواقص لقطن سادة",
+      all(r[0] != "قطن سادة" for r in rep2["rows"]), rep2["rows"])
+try:
+    rp.shortages(Decimal("0"))
+    check("رقم صفر بيترفض", False)
+except Exception as ex:
+    check("رقم صفر بيترفض", "أكبر من صفر" in str(ex), str(ex)[:40])
+
+# ---------- 10) فلتر التاريخ إجباري وصلاحية الأسعار ----------
 try:
     rp.customer_profits(None, E)
     check("تقرير من غير تاريخ بيترفض", False)

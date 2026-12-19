@@ -2,9 +2,10 @@
 
 from datetime import date
 
-from PySide6.QtCore import QDate
+from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import (QComboBox, QDateEdit, QFileDialog, QHBoxLayout,
-                               QLabel, QMessageBox, QPushButton, QVBoxLayout, QWidget)
+                               QLabel, QLineEdit, QMessageBox, QPushButton,
+                               QVBoxLayout, QWidget)
 
 from app import erp, export
 from app.errors import BusinessError
@@ -47,6 +48,16 @@ class ExtraReportsScreen(QWidget):
         self.end.setDate(QDate(today.year, today.month, today.day))
         self.end.setFixedWidth(130)
         top.addWidget(self.end)
+
+        self.min_kilos = QLineEdit()
+        self.min_kilos.setFixedWidth(90)
+        self.min_kilos.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.min_kilos.setPlaceholderText("200")
+        self.min_kilos.setVisible(False)
+        top.addWidget(QLabel("أقل من (كيلو)"))
+        self.min_kilos_label = top.itemAt(top.count() - 1).widget()
+        self.min_kilos_label.setVisible(False)
+        top.addWidget(self.min_kilos)
 
         self.filter_label = QLabel("")
         top.addWidget(self.filter_label)
@@ -105,6 +116,11 @@ class ExtraReportsScreen(QWidget):
             self.filter.addItem("المندوب", "rep")
         else:
             self.filter_label.setText("")
+        shortage = key == "shortages"
+        self.min_kilos.setVisible(shortage)
+        self.min_kilos_label.setVisible(shortage)
+        self.start.setEnabled(not shortage)
+        self.end.setEnabled(not shortage)
         self.refresh()
 
     def _load(self):
@@ -127,6 +143,13 @@ class ExtraReportsScreen(QWidget):
             return rp.material_card(val, s, e)
         if key == "sales_volume":
             return rp.sales_volume(s, e, val or "customer")
+        if key == "shortages":
+            from app.money import parse_weight
+            try:
+                k = parse_weight(self.min_kilos.text() or "0", "أقل من")
+            except Exception:
+                raise BusinessError("اكتب رقم كيلو صحيح في خانة «أقل من».")
+            return rp.shortages(k)
         raise BusinessError("التقرير ده مش موجود.")
 
     # ---------------- العرض ----------------

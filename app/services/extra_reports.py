@@ -329,6 +329,38 @@ def sales_volume(start, end, group="customer", customer_id=None, rep_id=None,
                        sum(r[4] for r in out)]}
 
 
+# ============ 10) قيمة النواقص ============
+def shortages(min_kilos):
+    """الأصناف اللي رصيدها المتاح أقل من الرقم اللي المستخدم بيكتبه (مفيش حد أدنى محفوظ)."""
+    k = D(min_kilos)
+    if k <= 0:
+        raise BusinessError("اكتب رقم كيلو أكبر من صفر في خانة «أقل من».")
+    rows = db.query(
+        "SELECT p.name AS product, c.name AS color, "
+        "COALESCE(sum(sb.kilos), 0) AS kilos, "
+        "COALESCE(sum(sb.kilos * COALESCE(l.cost_per_kg, 0)), 0) AS value "
+        "FROM products p LEFT JOIN lots l ON l.product_id = p.id AND l.status = 'active' "
+        "LEFT JOIN colors c ON c.id = l.color_id "
+        "LEFT JOIN stock_balances sb ON sb.lot_id = l.id "
+        "GROUP BY p.name, c.name ORDER BY kilos")
+    see = perm.can_see_prices()
+    headers = ["الصنف", "اللون", "الرصيد المتاح", "أقل من", "النقص كيلو"]
+    if see:
+        headers.append("قيمة النقص")
+    out = []
+    for r in rows:
+        have = D(r["kilos"])
+        if have >= k:
+            continue
+        short = k - have
+        avg = (D(r["value"]) / have) if have else D(0)
+        line = [r["product"], r["color"] or "—", qty(have), qty(k), qty(short)]
+        if see:
+            line.append(money(short * avg))
+        out.append(line)
+    return {"headers": headers, "rows": out, "totals": None}
+
+
 REPORTS = [
     ("customer_profits", "أرباح كل عميل", customer_profits),
     ("dyehouse_manufacturing", "التصنيع لكل مصبغة", dyehouse_manufacturing),
@@ -338,4 +370,5 @@ REPORTS = [
     ("stock_adjustments", "تسويات المخازن", stock_adjustments),
     ("material_card", "كارت الخامة", material_card),
     ("sales_volume", "حجم المبيعات", sales_volume),
+    ("shortages", "قيمة النواقص", shortages),
 ]

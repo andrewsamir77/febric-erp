@@ -14,7 +14,7 @@
   يتعمل جزء منه… آخد الـ700 كيلو أودّيهم مصبغة تانية». مفيش قيد والتكلفة ما بتتغيرش.
 
 ### الاختبارات كلها خضراء
-أربعة وعشرين سويت: arch 32، biz 28، perms 15، prices 18، pricing 39، accounting 38، stock 39، printing 30، labels 23، yarn 30، manufacturing 36، shaping 21، adjustment 28، revaluation 24، small ops 24، extra reports 26، **dye basis 14**، planning 15، samples 14، cash 28، opening 19، financials 14، selfcheck 13، ui_smoke 89 = **660 تأكيد**.
+أربعة وعشرين سويت: arch 32، biz 28، perms 15، prices 18، pricing 39، accounting 38، stock 39، printing 30، labels 23، yarn 30، manufacturing 36، shaping 21، adjustment 28، revaluation 24، small ops 24، extra reports 26، **dye basis 14**، planning 15، samples 14، cash 28، opening 19، financials 14، selfcheck 13، ui_smoke 89 = **666 تأكيد**.
 
 ## 2026-12-19 — المرحلة 9 من المواصفات الناقصة: التقارير الناقصة (§11) — 8 من 10
 
@@ -33,11 +33,16 @@
 7. **كارت الخامة** — كل لوطات الصنف وحركاتها ورصيدها وتكلفتها.
 8. **حجم المبيعات** — مجمّع بالعميل أو الصنف أو المندوب.
 
+### اتضاف كمان: تقرير قيمة النواقص (بعد قراره)
+- التقرير مفيهوش حد أدنى محفوظ في كارت الصنف: المستخدم بيكتب رقم كيلو (مثلاً 200)،
+  والتقرير بيطلّع كل الأصناف اللي رصيدها المتاح أقل من الرقم، بالنقص كيلو وقيمته.
+- فلتر التاريخ بيتقفل في التقرير ده لأنه مش محتاجه.
+
 ### لسه ما اتبناش (محتاج قرار)
-- **فروق أسعار البيع** (سؤال 19) و**قيمة النواقص** (سؤال 18) — السبيك نفسه بيقول إنهم أسئلة مفتوحة.
+- **فروق أسعار البيع** (سؤال 19) — السبيك نفسه بيقول إنه سؤال مفتوح.
 
 ### الاختبارات كلها خضراء
-تلاتة وعشرين سويت: arch 32، biz 28، perms 15، prices 18، pricing 39، accounting 38، stock 39، printing 30، labels 23، yarn 30، manufacturing 36، shaping 21، adjustment 28، revaluation 24، small ops 24، **extra reports 26**، planning 15، samples 14، cash 28، opening 19، financials 14، selfcheck 13، ui_smoke 88 = **645 تأكيد**.
+تلاتة وعشرين سويت: arch 32، biz 28، perms 15، prices 18، pricing 39، accounting 38، stock 39، printing 30، labels 23، yarn 30، manufacturing 36، shaping 21، adjustment 28، revaluation 24، small ops 24، **extra reports 32**، planning 15، samples 14، cash 28، opening 19، financials 14، selfcheck 13، ui_smoke 88 = **645 تأكيد**.
 
 ## 2026-12-19 — إلغاء شاشات العملات (قرار صاحب الشغل)
 

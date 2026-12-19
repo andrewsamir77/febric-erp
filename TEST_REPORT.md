@@ -25,7 +25,7 @@
 | 8ز | `tests/test_adjustment.py` | fabric_adj | 28 | 0 |
 | 8ح | `tests/test_revaluation.py` | fabric_rev | 24 | 0 |
 | 8ي | `tests/test_small_ops.py` | fabric_ops | 24 | 0 |
-| 8ك | `tests/test_extra_reports.py` | fabric_rep | 26 | 0 |
+| 8ك | `tests/test_extra_reports.py` | fabric_rep | 32 | 0 |
 | 8ل | `tests/test_dye_basis.py` | fabric_basis | 14 | 0 |
 | 8و | `tests/test_planning.py` | fabric_plan | 15 | 0 |
 | 9 | `tests/test_samples.py` | fabric_sm | 14 | 0 |
@@ -34,7 +34,7 @@
 | 12 | `tests/test_financials.py` | fabric_fin | 14 | 0 |
 | 13 | `tests/test_selfcheck.py` | fabric_chk | 13 | 0 |
 | 14 | `tests/ui_smoke.py` | fabric_ui | 89 | 0 |
-| | **الإجمالي** | | **660** | **0** |
+| | **الإجمالي** | | **666** | **0** |
 
 ---
 
