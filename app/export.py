@@ -5,6 +5,10 @@ from decimal import Decimal
 
 def write_sheet(path, headers, rows, title="", totals=None):
     """بيكتب ملف xlsx ويرجع المسار. محتاج openpyxl."""
+    from app import trial
+    if trial.is_trial():
+        from app.errors import BusinessError
+        raise BusinessError("التصدير مش متاح في النسخة التجريبية.")
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font
 

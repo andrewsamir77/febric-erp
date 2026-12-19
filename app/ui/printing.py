@@ -9,6 +9,7 @@
 from PySide6.QtCore import QMarginsF, QRectF, QSizeF, Qt
 from PySide6.QtGui import QFont, QPageLayout, QPageSize, QPainter, QPdfWriter, QPen
 
+from app import trial
 from app.services import settings
 
 # جداول Code128 (القيم 0 إلى 106) — كل نمط 6 أرقام: عرض الشرطة/الفراغ بالموديول
@@ -107,6 +108,13 @@ def document_pdf(path, title, shop, header_pairs, columns, rows, totals=None):
 
         painter.setFont(_font(18, True))
         painter.drawText(QRectF(0, y, w, 40), Qt.AlignmentFlag.AlignCenter, shop or "—")
+        if trial.is_trial():
+            painter.setFont(_font(9, True))
+            painter.setPen(QPen(Qt.GlobalColor.darkRed))
+            painter.drawText(QRectF(0, y + 4, w - 8, 20),
+                             Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
+                             "نسخة تجريبية — للعرض فقط")
+            painter.setPen(QPen(Qt.GlobalColor.black, 1))
         y += 42
         painter.setFont(_font(13, True))
         painter.drawText(QRectF(0, y, w, 32), Qt.AlignmentFlag.AlignCenter, title)

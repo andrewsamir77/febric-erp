@@ -63,8 +63,11 @@ class MainWindow(QMainWindow):
         self.session = session
         # المستخدم الحالي للخدمات (سجل التدقيق بيسجل مين عمل إيه)
         context.set_user(session)
+        from app import trial as _trial
+        _suffix = f" — {_trial.banner()}" if _trial.is_trial() else ""
         self.setWindowTitle(
-            f"{APP_NAME} — {session.full_name or session.username} ({session.role_name})")
+            f"{APP_NAME} — {session.full_name or session.username} "
+            f"({session.role_name}){_suffix}")
         self.resize(1280, 800)
 
         body = QWidget()
@@ -216,6 +219,18 @@ class MainWindow(QMainWindow):
         return page
 
     def build_page(self, key):
+        from app import trial as _trial
+        if _trial.blocked(key):
+            from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
+            page = QWidget()
+            lay = QVBoxLayout(page)
+            lay.addStretch(1)
+            lab = QLabel("الشاشة دي مش متاحة في النسخة التجريبية.")
+            lab.setAlignment(Qt.AlignmentFlag.AlignCenter)
+            lab.setObjectName("SectionTitle")
+            lay.addWidget(lab)
+            lay.addStretch(1)
+            return page
         screen = BY_KEY.get(key)
         if screen is not None and not screen.built:
             return PlannedScreen(screen)

@@ -4,6 +4,8 @@
 from decimal import Decimal
 
 from app import db
+from decimal import Decimal
+
 from app.money import D, money
 from app.services import accounting as acc
 
@@ -80,8 +82,8 @@ def run():
         problems.append(f"الحساب الرئيسي {r['parent']} رصيده {r['own']} "
                         f"ومجموع التفصيلي {r['children']}")
     diff = _stock_value_diff()
-    # فروق أقل من قرش تقريب تكلفة الكيلو (4 خانات) — مش خطأ
-    if money(diff["diff"]) != 0:
+    # فروق التقريب (تكلفة الكيلو 4 خانات × آلاف الكيلو) — مش خطأ لحد 5 قروش
+    if abs(D(diff["diff"])) >= Decimal("0.05"):
         problems.append(f"قيمة المخزون في الحسابات {diff['accounts']} "
                         f"مختلفة عن دفتر المخزون {diff['ledger']}")
     for r in _negative_balances():

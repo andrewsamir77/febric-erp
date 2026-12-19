@@ -39,13 +39,23 @@ def _cfg():
             for key, value in local.items(section):
                 p.set(section, key, value)
     s = p["database"] if p.has_section("database") else {}
-    return dict(
+    cfg = dict(
         host=s.get("host", "localhost"),
         port=int(s.get("port", 5432)),
         dbname=s.get("name", "fabric"),
         user=s.get("user", "fabric_user"),
         password=s.get("password", ""),
     )
+    # قاعدة البيانات المدمجة (نسخة الديمو) بتغلب على الإعدادات
+    if os.environ.get("FABRIC_DB_HOST"):
+        cfg.update(
+            host=os.environ["FABRIC_DB_HOST"],
+            port=int(os.environ.get("FABRIC_DB_PORT", "55433")),
+            dbname=os.environ.get("FABRIC_DB_NAME", "fabric_demo"),
+            user=os.environ.get("FABRIC_DB_USER", "fabric"),
+            password="",
+        )
+    return cfg
 
 
 def conn():

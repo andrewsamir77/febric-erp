@@ -77,8 +77,11 @@ cost = Decimal(str(db.query("SELECT cost_per_kg FROM lots WHERE id = %s",
                             (lot["id"],))[0]["cost_per_kg"]))
 check("تكلفة الكيلو 110.5263", cost == Decimal("110.5263"), cost)
 check("الراجع دخل المخزن 290 كيلو", wh(lot["id"]) == Decimal("290.000"), wh(lot["id"]))
-check("القيد: 1300 زاد بأجرة التشكيل بس",
-      bal("1300") == before_1300 + Decimal("1000.00"), (before_1300, bal("1300")))
+# 100 كيلو من نفس اللوط فضلت في المخزن، وتكلفة اللوط بقت 110.5263 بعد التشكيل،
+# فقيمتها زادت 100 × 10.5263 = 1,052.63 واتقيدت كفرق تقييم علشان الدفاتر تفضل مطابقة
+check("القيد: 1300 زاد بأجرة التشكيل + فرق تقييم الباقي",
+      bal("1300") == before_1300 + Decimal("1000.00") + Decimal("1052.63"),
+      (before_1300, bal("1300")))
 check("مستحق المشكّل 1,000", bal(f"2130-{f1}") == Decimal("-1000.00"), bal(f"2130-{f1}"))
 check("إذن الإرسال اتقفل", shaping.sends()[0]["status"] == "closed",
       shaping.sends()[0]["status"])

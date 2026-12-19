@@ -241,12 +241,22 @@ def _post_receipt(cur, doc_id):
     total = money(sent_value + fee)
 
     posted = D(0)
+    reval = D(0)
     for idx, r in enumerate(rows):
         share = money(total * (D(r["kilos"]) / out_kilos))
         if idx == len(rows) - 1:
             share = money(total - posted)
         posted += share
         per_kg = (D(share) / D(r["kilos"])).quantize(Decimal("0.0001"))
+        # لو اللوط فيه كيلو تاني مش داخل الاستلام ده، تغيير التكلفة بيمسّه كمان،
+        # فلازم يتقيد فرق التقييم علشان قيمة المخزون تفضل مطابقة للدفاتر
+        cur.execute("SELECT cost_per_kg FROM lots WHERE id = %s", (r["lot_id"],))
+        old_cost = D(cur.fetchone()["cost_per_kg"])
+        cur.execute("SELECT COALESCE(sum(kilos), 0) AS k FROM stock_balances "
+                    "WHERE lot_id = %s", (r["lot_id"],))
+        remaining = D(cur.fetchone()["k"])
+        if remaining > 0 and per_kg != old_cost:
+            reval += money(remaining * (per_kg - old_cost))
         cur.execute("UPDATE shaping_receipt_lines SET total_cost = %s, cost_per_kg = %s, "
                     "posted = TRUE WHERE id = %s", (share, per_kg, r["id"]))
         cur.execute("UPDATE lots SET cost_per_kg = %s WHERE id = %s", (per_kg, r["lot_id"]))
@@ -260,6 +270,18 @@ def _post_receipt(cur, doc_id):
         entry = [(acc.account(acc.INVENTORY)["id"], fee, 0, "أجرة تشكيل على المخزون"),
                  (factory_acc, 0, fee, "مستحق جهة التشكيل")]
         acc.post_entry(cur, doc["doc_date"], f"استلام تشكيل {doc['sys_no']}", entry,
+                       source_type="shaping_receipts", source_id=doc_id)
+    if reval:
+        inv = acc.account(acc.INVENTORY)["id"]
+        rev = acc.account("5160")["id"]
+        value = reval if reval > 0 else -reval
+        lines = ([(inv, value, 0, "فرق تقييم الباقي من اللوط"),
+                  (rev, 0, value, "فرق إعادة تقييم")]
+                 if reval > 0 else
+                 [(rev, value, 0, "فرق إعادة تقييم"),
+                  (inv, 0, value, "فرق تقييم الباقي من اللوط")])
+        acc.post_entry(cur, doc["doc_date"],
+                       f"فرق تقييم باقي اللوط — استلام تشكيل {doc['sys_no']}", lines,
                        source_type="shaping_receipts", source_id=doc_id)
     cur.execute("UPDATE shaping_receipts SET priced = TRUE WHERE id = %s", (doc_id,))
     cur.execute("UPDATE shaping_sends SET status = 'closed' WHERE id = %s",

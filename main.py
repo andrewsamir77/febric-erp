@@ -4,7 +4,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtGui import QFont
 from PySide6.QtWidgets import QApplication, QDialog, QMessageBox
 
-from app import db
+from app import db, trial
 from app.ui import theme
 from app.ui.login import LoginDialog
 from app.ui.main_window import MainWindow
@@ -50,8 +50,23 @@ def main():
     font.setPointSize(11)
     qt.setFont(font)
     qt.setStyleSheet(theme.qss())
+    if trial.is_trial():
+        st = trial.state()
+        if st["expired"] or st["tampered"]:
+            QMessageBox.critical(None, "النسخة التجريبية", trial.message(st))
+            return 1
+    try:
+        from app import embedded_db
+        embedded_db.ensure_started()
+    except Exception as ex:
+        QMessageBox.critical(None, "تعذر تشغيل قاعدة البيانات",
+                             f"حصلت مشكلة في تشغيل قاعدة البيانات المدمجة.\n\n{ex}")
+        return 1
     try:
         db.init_schema()
+        if trial.is_trial():
+            from app import demo_seed
+            demo_seed.seed()
     except Exception as ex:
         QMessageBox.critical(None, "تعذر الاتصال بالسيرفر",
                              f"راجع ملف config.ini وتأكد إن الجهاز الرئيسي شغال.\n\n{ex}")
