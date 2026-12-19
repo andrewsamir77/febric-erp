@@ -24,7 +24,6 @@
 | 8هـ | `tests/test_shaping.py` | fabric_shp | 21 | 0 |
 | 8ز | `tests/test_adjustment.py` | fabric_adj | 28 | 0 |
 | 8ح | `tests/test_revaluation.py` | fabric_rev | 24 | 0 |
-| 8ط | `tests/test_currency.py` | fabric_cur | 26 | 0 |
 | 8ي | `tests/test_small_ops.py` | fabric_ops | 24 | 0 |
 | 8و | `tests/test_planning.py` | fabric_plan | 15 | 0 |
 | 9 | `tests/test_samples.py` | fabric_sm | 14 | 0 |
@@ -32,8 +31,8 @@
 | 11 | `tests/test_opening.py` | fabric_op | 19 | 0 |
 | 12 | `tests/test_financials.py` | fabric_fin | 14 | 0 |
 | 13 | `tests/test_selfcheck.py` | fabric_chk | 13 | 0 |
-| 14 | `tests/ui_smoke.py` | fabric_ui | 90 | 0 |
-| | **الإجمالي** | **644** | **0** |
+| 14 | `tests/ui_smoke.py` | fabric_ui | 87 | 0 |
+| | **الإجمالي** | | **618** | **0** |
 
 ---
 
@@ -110,7 +109,7 @@
 ## 5) ملاحظات تشغيل
 
 - كل الاختبارات على **PostgreSQL حقيقي**، مفيش SQLite في أي مكان.
-- كل سويت بيبني قاعدة جديدة من الصفر (migrations من 001 لـ 024) وبعدين يحمّل `sample_data.sql`.
+- كل سويت بيبني قاعدة جديدة من الصفر (migrations من 001 لـ 024، من غير 023) وبعدين يحمّل `sample_data.sql`.
 - الواجهة بتتختبر بـ `QT_QPA_PLATFORM=offscreen` فمحتاجة Qt متسطّب بس مش شاشة.
-- `ui_smoke` بيفتح **كل** شاشة في البرنامج (بقيت 90 تأكيد بعد شاشات الخيوط والتصنيع والتخطيط والتشكيل والتسوية وإعادة التقييم والعملات والعمليات الصغيرة).
+- `ui_smoke` بيفتح **كل** شاشة في البرنامج (بقيت 87 تأكيد بعد شاشات الخيوط والتصنيع والتخطيط والتشكيل والتسوية وإعادة التقييم والعمليات الصغيرة).
 - أمر واحد لكل حاجة: `./run_all_tests.sh` بيرجع كود خروج 1 لو أي سويت فيه فشل.

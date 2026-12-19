@@ -203,8 +203,6 @@ def migrate_permissions():
         _migrate_adjustment()
     if not db.query("SELECT 1 FROM app_meta WHERE key = 'perm_revaluation' LIMIT 1"):
         _migrate_revaluation()
-    if not db.query("SELECT 1 FROM app_meta WHERE key = 'perm_currency' LIMIT 1"):
-        _migrate_currency()
     if not db.query("SELECT 1 FROM app_meta WHERE key = 'perm_small_ops' LIMIT 1"):
         _migrate_small_ops()
 
@@ -323,28 +321,6 @@ def _migrate_revaluation():
             " ON CONFLICT (role_id, screen_key) DO NOTHING",
             (rows[0]["id"], "stock_revaluation"))
     db.query("INSERT INTO app_meta(key, value) VALUES ('perm_revaluation', '1') "
-             "ON CONFLICT DO NOTHING")
-
-
-def _migrate_currency():
-    """العملات وأسعار الصرف للمحاسبة، والبيع والمرتجع بالعملة للمبيعات."""
-    grants = {
-        "محاسب": {"currencies": "edit", "currency_sale": "view",
-                  "currency_return": "view"},
-        "مبيعات": {"currency_sale": "add", "currency_return": "add"},
-    }
-    for role_name, perms in grants.items():
-        rows = db.query("SELECT id, is_admin FROM roles WHERE name = %s", (role_name,))
-        if not rows or rows[0]["is_admin"]:
-            continue
-        rid = rows[0]["id"]
-        for key, level in perms.items():
-            db.query(
-                "INSERT INTO role_permissions(role_id, screen_key, can_view, can_inquire,"
-                " can_add, can_edit, can_cancel) VALUES (%s,%s,TRUE,TRUE,%s,%s,FALSE)"
-                " ON CONFLICT (role_id, screen_key) DO NOTHING",
-                (rid, key, True, level == "edit"))
-    db.query("INSERT INTO app_meta(key, value) VALUES ('perm_currency', '1') "
              "ON CONFLICT DO NOTHING")
 
 

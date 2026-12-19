@@ -302,15 +302,6 @@ class MainWindow(QMainWindow):
         if key == "stock_revaluation":
             from app.ui.revaluation_screen import RevaluationScreen
             return RevaluationScreen(self.session)
-        if key == "currencies":
-            from app.ui.currency_screens import CurrencyRatesScreen
-            return CurrencyRatesScreen(self.session)
-        if key == "currency_sale":
-            from app.ui.currency_screens import CurrencySaleScreen
-            return CurrencySaleScreen(self.session)
-        if key == "currency_return":
-            from app.ui.currency_screens import CurrencyReturnScreen
-            return CurrencyReturnScreen(self.session)
         if key == "dye_update":
             from app.ui.small_ops_screens import DyeUpdateScreen
             return DyeUpdateScreen(self.session)

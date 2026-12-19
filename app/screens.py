@@ -43,8 +43,6 @@ SCREENS = [
     Screen("partners", "الشركاء", SECTION_CODES, None, True, "اسم الشريك"),
     Screen("yarns", "الخيوط", SECTION_CODES, 19, True,
            "النمرة ونوعها والوحدة، وإيقاف/تفعيل"),
-    Screen("currencies", "العملات وأسعار الصرف", SECTION_CODES, None, True,
-           "كود العملة وسعر الصرف بتاريخه — الفاتورة بالعملة بتاخد سعر يومها"),
     Screen("factories", "جهات التصنيع", SECTION_CODES, None, True,
            "مصانع النسيج والتشكيل والتجهيز اللي بتاخد خيوط عهدة"),
 
@@ -92,11 +90,6 @@ SCREENS = [
 
     Screen("stock_revaluation", "إعادة تقييم المخزون", SECTION_MOVE, 31, True,
            "تغيير تكلفة الكيلو للوط والفرق على 5160 فروق إعادة تقييم"),
-
-    Screen("currency_sale", "البيع بالعملات", SECTION_MOVE, 32, True,
-           "فاتورة بيع بعملة أجنبية وسعر صرف، والقيد بالجنيه بسعر الفاتورة"),
-    Screen("currency_return", "مرتجع البيع بالعملات", SECTION_MOVE, 33, True,
-           "مرتجع بيع بالعملة بسعر صرف الفاتورة الأصلية"),
 
     Screen("dye_update", "تحديث الإضافات والتجهيز", SECTION_MOVE, 35, True,
            "إضافة بنود تكلفة على استلام مصبغة مسعّر — عكس القيد وإعادة تكلفة اللوط"),
