@@ -109,7 +109,26 @@ check("جهاز جديد خالص: 7 أيام", brand_new["days_left"] == 7, bra
 check("جهاز جديد: مش منتهية ومفيش تلاعب",
       brand_new["expired"] is False and brand_new["tampered"] is False, brand_new)
 
-# 11) مدة التجربة بتتحدد وقت البناء (app/trial_build.py) مش بتعديل الكود
+# 11) مكان التخزين: LOCALAPPDATA (مش جوه مجلد البرنامج)
+os.environ["LOCALAPPDATA"] = os.path.join(tmp, "localappdata")
+check("حالة التجربة بتتخزن تحت LOCALAPPDATA",
+      trial._user_dir().startswith(os.environ["LOCALAPPDATA"]), trial._user_dir())
+check("المسار فيه AlGehanyTex", "AlGehanyTex" in trial._user_dir(), trial._user_dir())
+
+# 12) مجلد مقفول للكتابة مينفعش يمنع فتح البرنامج
+ro = os.path.join(tmp, "readonly")
+os.makedirs(ro)
+os.chmod(ro, 0o555)
+try:
+    st_ro = trial.state(now=now, store=trial.Store(ro))
+    check("مجلد مقفول: البرنامج بيفتح (7 أيام)",
+          st_ro["days_left"] == 7 and st_ro["expired"] is False, st_ro)
+    check("مفيش ملف اتكتب في مجلد مقفول",
+          not os.path.exists(os.path.join(ro, trial.FILE_NAME)))
+finally:
+    os.chmod(ro, 0o755)
+
+# 13) مدة التجربة بتتحدد وقت البناء (app/trial_build.py) مش بتعديل الكود
 import subprocess
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))

@@ -92,7 +92,11 @@ class Store:
         return _unpack(reg) if reg else None
 
     def write(self, first_run, install_id, seen):
-        os.makedirs(self.folder, exist_ok=True)
+        # أي فشل في الكتابة (مجلد مقفول/قرص ممتلئ) مينفعش يوقف البرنامج
+        try:
+            os.makedirs(self.folder, exist_ok=True)
+        except Exception:
+            pass
         text = _pack(first_run, install_id, seen)
         for path in (self.file, self.backup):
             try:
@@ -155,9 +159,33 @@ def _stores(store=None, app_store=None):
     return out
 
 
+def _safe_state(now):
+    """حالة افتراضية لو أي حاجة في التخزين فشلت — البرنامج يفتح ولا يقف."""
+    return {
+        "first_run": now,
+        "ends_at": now + timedelta(days=TRIAL_DAYS),
+        "days_left": TRIAL_DAYS,
+        "expired": False,
+        "tampered": False,
+    }
+
+
 def state(now=None, store=None, app_store=None):
     """بيرجع أول تشغيل وكام يوم فاضل وهل انتهت أو فيه تلاعب في التاريخ."""
     now = now or _now()
+    try:
+        return _state(now, store, app_store)
+    except Exception as ex:
+        # مجلد مقفول أو قرص فيه مشكلة: منمنعش البرنامج يفتح بسبب كده
+        try:
+            from app import startup_log
+            startup_log.write("تعذر قراءة/كتابة حالة النسخة التجريبية: " + repr(ex))
+        except Exception:
+            pass
+        return _safe_state(now)
+
+
+def _state(now, store, app_store):
     stores = _stores(store, app_store)
 
     marks = []
