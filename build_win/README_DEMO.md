@@ -56,3 +56,13 @@
     Compress-Archive -Path "dist\AlGehanyTexDemo" -DestinationPath "AlGehanyTexDemo.zip"
 
 (سكربت `build.bat` بيمسح الملفين لوحده في آخر البناء — بس لو شغّلت البرنامج بعد كده، امسحهم تاني.)
+
+## قاعدة البيانات على جهاز العميل
+`build.bat` بيشغّل `initdb` مرة واحدة على جهاز البناء ويعمل مجلد `pgdata_template`
+جوه `dist\AlGehanyTexDemo`. البرنامج عند العميل بينسخ المجلد ده لأول تشغيل
+بدل ما يشغّل `initdb` على جهازه — فمشاكل اللغة/الترميز في ويندوز العميل
+(رسالة `invalid byte sequence for encoding "UTF8"`) مبتأثرش خالص.
+
+لو `initdb` فشل وقت البناء، البناء بيوقف — ده معناه إن ملفات `pgsql` نفسها تالفة
+(غالبًا اتفتحت أو اتنقلت على ماك أو من فولدر مشترك). الحل: أعد فك ضغط PostgreSQL
+جوه ويندوز نفسه.

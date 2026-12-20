@@ -56,6 +56,26 @@ if not exist "dist\AlGehanyTexDemo\pgsql\bin\initdb.exe" (
   del "app\trial_build.py" >nul 2>&1
   exit /b 1
 )
+rem قاعدة بيانات جاهزة: initdb بيتشغّل مرة واحدة هنا على جهاز البناء،
+rem والعميل بينسخ المجلد الجاهز بدل ما يشغّل initdb على جهازه.
+if exist "dist\AlGehanyTexDemo\pgdata_template" rmdir /s /q "dist\AlGehanyTexDemo\pgdata_template"
+set PGSHARE=dist\AlGehanyTexDemo\pgsql\share
+set INITDB_L=
+if exist "%PGSHARE%\postgres.bki" set INITDB_L=-L "%PGSHARE%"
+"dist\AlGehanyTexDemo\pgsql\bin\initdb.exe" -D "dist\AlGehanyTexDemo\pgdata_template" -U fabric -A trust -E UTF8 --locale=C %INITDB_L%
+if errorlevel 1 (
+  echo.
+  echo [خطأ] initdb فشل على جهاز البناء — يعني ملفات pgsql نفسها فيها مشكلة.
+  echo ابعت الرسالة اللي فوق، أو أعد فك ضغط PostgreSQL من جديد.
+  del "app\trial_build.py" >nul 2>&1
+  exit /b 1
+)
+if not exist "dist\AlGehanyTexDemo\pgdata_template\PG_VERSION" (
+  echo [خطأ] قاعدة البيانات الجاهزة ماتعملتش.
+  del "app\trial_build.py" >nul 2>&1
+  exit /b 1
+)
+
 echo demo > "dist\AlGehanyTexDemo\trial.flag"
 rem لو البرنامج اتشغّل من مجلد البناء، بصمة التجربة بتتكتب جواه — لازم تتمسح قبل التسليم
 del "dist\AlGehanyTexDemo\trial.dat" >nul 2>&1

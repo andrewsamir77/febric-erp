@@ -4,6 +4,11 @@
 في مجلد بيانات المستخدم، ويشغّلها على 127.0.0.1:55433 بس (مش مفتوحة على الشبكة)،
 وبيقفلها لما البرنامج يقفل.
 
+قاعدة البيانات بتتجهّز بطريقتين:
+  • نسخ مجلد جاهز (`pgdata_template` جنب البرنامج) — ده الطريق في نسخة العميل،
+    وinitdb مش بيتشغّل على جهاز العميل خالص.
+  • أو تشغيل initdb لو مفيش قالب (وضع التطوير/الاختبار).
+
 في التطوير أو على السيرفر: مفيش أي حاجة بتتنفذ (بيستخدم config.ini زي العادي).
 للاختبار على لينكس: FABRIC_EMBEDDED=1 و FABRIC_PG_BIN=<مجلد bin>.
 """
@@ -47,6 +52,19 @@ def _data_dir():
     return os.path.join(base, "AlGehanyTex", "pgdata")
 
 
+def _template_dir():
+    """مجلد قاعدة بيانات جاهزة بيتبني وقت البناء (pgdata_template جنب البرنامج).
+
+    لو موجود، البرنامج بينسخه بدل ما يشغّل initdb على جهاز العميل — initdb
+    بيتشغّل مرة واحدة على جهاز البناء بس، فمشاكل اللغة/الترميز عند العميل
+    مبتأثرش خالص.
+    """
+    env = os.environ.get("FABRIC_PG_TEMPLATE")
+    if env:
+        return env
+    return os.path.join(_app_dir(), "pgdata_template")
+
+
 def _exe(bindir, name):
     for suffix in (".exe", ""):
         path = os.path.join(bindir, name + suffix)
@@ -63,11 +81,7 @@ _BAD_ENV = ("PGDATA", "PGPORT", "PGHOST", "PGUSER", "PGDATABASE", "PGPASSWORD",
 
 
 def _child_env():
-    """بيئة نضيفة لأدوات PostgreSQL: ASCII/C بس، ومن غير أي متغيرات PG موروثة.
-
-    Windows العربي بيسرّب أسماء لغة/ترميز بترميز UTF-16 لأدوات PostgreSQL،
-    فـ initdb بيفشل بـ «invalid byte sequence for encoding UTF8».
-    """
+    """بيئة نضيفة لأدوات PostgreSQL: ASCII/C بس، ومن غير أي متغيرات PG موروثة."""
     env = {k: v for k, v in os.environ.items() if k.upper() not in _BAD_ENV}
     env["LC_ALL"] = "C"
     env["LANG"] = "C"
@@ -102,6 +116,50 @@ def _write_log(path, args, res):
         pass
 
 
+def _initdb(bindir, datadir):
+    """تهيئة قاعدة جديدة بـ initdb (وضع التطوير/الاختبار، أو لو مفيش قالب)."""
+    sharedir = os.path.abspath(os.path.join(bindir, "..", "share"))
+    bki = os.path.join(sharedir, "postgres.bki")
+    if os.path.exists(bki) and _has_nul(bki):
+        raise RuntimeError(
+            "ملفات PostgreSQL تالفة: الملف share\\postgres.bki فيه بايتات غريبة.\n"
+            "ده بيحصل لما الملفات تتنسخ أو تتفتح على ماك أو من فولدر مشترك.\n\n"
+            "الحل: أعد فك ضغط ملف PostgreSQL (الـ zip) جوه ويندوز نفسه، "
+            "وحط مجلد pgsql في مجلد البرنامج من جديد.")
+    args = [_exe(bindir, "initdb"), "-D", datadir, "-U", DBUSER,
+            "-A", "trust", "-E", "UTF8", "--locale=C"]
+    if os.path.exists(bki):
+        args += ["-L", sharedir]
+    res = _run(args)
+    if res.returncode != 0:
+        logpath = os.path.join(os.path.dirname(datadir), "initdb.log")
+        _write_log(logpath, args, res)
+        raise RuntimeError(
+            f"initdb فشل.\n\nالأمر:\n{' '.join(args)}\n\n"
+            f"آخر الرسائل:\n{(res.stderr or '')[-700:]}\n\n"
+            f"السجل الكامل: {logpath}")
+
+
+def _start(bindir, datadir, logpath):
+    global _started
+    running = _run([_exe(bindir, "pg_ctl"), "-D", datadir, "status"])
+    if running.returncode == 0:
+        return
+    res = _run([_exe(bindir, "pg_ctl"), "-D", datadir, "-l", logpath,
+                "-o", f"-p {PORT} -c listen_addresses=127.0.0.1", "-w", "start"])
+    if res.returncode != 0:
+        logpath_s = os.path.join(os.path.dirname(datadir), "pgctl.log")
+        _write_log(logpath_s, [os.path.join(bindir, "pg_ctl"), "-D", datadir], res)
+        raise RuntimeError(f"تشغيل قاعدة البيانات فشل: {(res.stderr or '')[-500:]}\n\n"
+                           f"السجل الكامل: {logpath_s}")
+    _started = True
+    atexit.register(_stop, bindir, datadir)
+    for _ in range(20):
+        if _run([_exe(bindir, "pg_ctl"), "-D", datadir, "status"]).returncode == 0:
+            break
+        time.sleep(0.5)
+
+
 def ensure_started():
     """بيشغّل قاعدة البيانات المدمجة لو إحنا في نسخة ويندوز. بيرجع True لو اشتغلت."""
     global _started
@@ -117,47 +175,23 @@ def ensure_started():
     os.makedirs(os.path.dirname(datadir), exist_ok=True)
 
     if not os.path.exists(os.path.join(datadir, "PG_VERSION")):
-        # مجلد ناقص من محاولة فاشلة قبل كده — بنمسحه علشان initdb يقبل
+        # مجلد ناقص من محاولة فاشلة قبل كده — بنمسحه
         if os.path.isdir(datadir) and os.listdir(datadir):
             shutil.rmtree(datadir, ignore_errors=True)
-        os.makedirs(datadir, exist_ok=True)
-        sharedir = os.path.abspath(os.path.join(bindir, "..", "share"))
-        bki = os.path.join(sharedir, "postgres.bki")
-        if os.path.exists(bki) and _has_nul(bki):
-            # ملف نصي فيه بايتات صفر = اتفسد وهو بيتنقل (فك ضغط على ماك/فولدر مشترك)
-            raise RuntimeError(
-                "ملفات PostgreSQL تالفة: الملف share\\postgres.bki فيه بايتات غريبة.\n"
-                "ده بيحصل لما الملفات تتنسخ أو تتفتح على ماك أو من فولدر مشترك.\n\n"
-                "الحل: أعد فك ضغط ملف PostgreSQL (الـ zip) جوه ويندوز نفسه، "
-                "وحط مجلد pgsql في مجلد البرنامج من جديد.")
-        args = [_exe(bindir, "initdb"), "-D", datadir, "-U", DBUSER,
-                "-A", "trust", "-E", "UTF8", "--locale=C"]
-        if os.path.exists(bki):
-            args += ["-L", sharedir]
-        res = _run(args)
-        if res.returncode != 0:
-            logpath_i = os.path.join(os.path.dirname(datadir), "initdb.log")
-            _write_log(logpath_i, args, res)
-            raise RuntimeError(
-                f"initdb فشل.\n\nالأمر:\n{' '.join(args)}\n\n"
-                f"آخر الرسائل:\n{(res.stderr or '')[-700:]}\n\n"
-                f"السجل الكامل: {logpath_i}")
+        template = _template_dir()
+        if template and os.path.exists(os.path.join(template, "PG_VERSION")):
+            try:
+                shutil.copytree(template, datadir)
+            except Exception as ex:
+                raise RuntimeError(
+                    f"نسخ قاعدة البيانات الجاهزة فشل ({template} ← {datadir}): {ex}")
+        else:
+            _initdb(bindir, datadir)
 
-    started = _run([_exe(bindir, "pg_ctl"), "-D", datadir, "status"])
-    if started.returncode != 0:
-        res = _run([_exe(bindir, "pg_ctl"), "-D", datadir, "-l", logpath,
-                    "-o", f"-p {PORT} -c listen_addresses=127.0.0.1", "-w", "start"])
-        if res.returncode != 0:
-            logpath_s = os.path.join(os.path.dirname(datadir), "pgctl.log")
-            _write_log(logpath_s, [os.path.join(bindir, "pg_ctl"), "-D", datadir], res)
-            raise RuntimeError(f"تشغيل قاعدة البيانات فشل: {(res.stderr or '')[-500:]}\n\n"
-                               f"السجل الكامل: {logpath_s}")
-        _started = True
-        atexit.register(_stop, bindir, datadir)
-        for _ in range(20):
-            if _run([_exe(bindir, "pg_ctl"), "-D", datadir, "status"]).returncode == 0:
-                break
-            time.sleep(0.5)
+    if not os.path.exists(os.path.join(datadir, "PG_VERSION")):
+        raise RuntimeError(f"مجلد البيانات مش جاهز: {datadir}")
+
+    _start(bindir, datadir, logpath)
 
     # تأكيد إن السيرفر شغال فعلًا — لو مش شغال بنطلع رسالة فيها آخر اللوج
     ready = False
