@@ -55,8 +55,51 @@ def _exe(bindir, name):
     return os.path.join(bindir, name)
 
 
+# متغيرات بيئة بتتوارث من ويندوز وبتبوّظ initdb (لغة/ترميز/إعدادات قاعدة قديمة).
+_BAD_ENV = ("PGDATA", "PGPORT", "PGHOST", "PGUSER", "PGDATABASE", "PGPASSWORD",
+            "PGCLIENTENCODING", "PGOPTIONS", "PGSERVICE", "PGSERVICEFILE",
+            "LC_ALL", "LC_CTYPE", "LC_COLLATE", "LC_MESSAGES", "LC_MONETARY",
+            "LC_NUMERIC", "LC_TIME", "LANG", "LANGUAGE")
+
+
+def _child_env():
+    """بيئة نضيفة لأدوات PostgreSQL: ASCII/C بس، ومن غير أي متغيرات PG موروثة.
+
+    Windows العربي بيسرّب أسماء لغة/ترميز بترميز UTF-16 لأدوات PostgreSQL،
+    فـ initdb بيفشل بـ «invalid byte sequence for encoding UTF8».
+    """
+    env = {k: v for k, v in os.environ.items() if k.upper() not in _BAD_ENV}
+    env["LC_ALL"] = "C"
+    env["LANG"] = "C"
+    env["LC_CTYPE"] = "C"
+    env["PGCLIENTENCODING"] = "UTF8"
+    return env
+
+
 def _run(args, timeout=120):
-    return subprocess.run(args, capture_output=True, text=True, timeout=timeout)
+    return subprocess.run(args, capture_output=True, text=True, timeout=timeout,
+                          env=_child_env())
+
+
+def _has_nul(path, size=400000):
+    """True لو الملف فيه بايت صفر (علامة إنه اتفسد وهو بيتنقل كنص)."""
+    try:
+        with open(path, "rb") as f:
+            chunk = f.read(size)
+        return b"\x00" in chunk
+    except Exception:
+        return False
+
+
+def _write_log(path, args, res):
+    try:
+        with open(path, "w", encoding="utf-8", errors="replace") as f:
+            f.write("الأمر: " + " ".join(args) + "\n\n")
+            f.write("كود الخروج: " + str(res.returncode) + "\n\n")
+            f.write("--- stdout ---\n" + (res.stdout or "") + "\n")
+            f.write("--- stderr ---\n" + (res.stderr or "") + "\n")
+    except Exception:
+        pass
 
 
 def ensure_started():
@@ -79,21 +122,36 @@ def ensure_started():
             shutil.rmtree(datadir, ignore_errors=True)
         os.makedirs(datadir, exist_ok=True)
         sharedir = os.path.abspath(os.path.join(bindir, "..", "share"))
+        bki = os.path.join(sharedir, "postgres.bki")
+        if os.path.exists(bki) and _has_nul(bki):
+            # ملف نصي فيه بايتات صفر = اتفسد وهو بيتنقل (فك ضغط على ماك/فولدر مشترك)
+            raise RuntimeError(
+                "ملفات PostgreSQL تالفة: الملف share\\postgres.bki فيه بايتات غريبة.\n"
+                "ده بيحصل لما الملفات تتنسخ أو تتفتح على ماك أو من فولدر مشترك.\n\n"
+                "الحل: أعد فك ضغط ملف PostgreSQL (الـ zip) جوه ويندوز نفسه، "
+                "وحط مجلد pgsql في مجلد البرنامج من جديد.")
         args = [_exe(bindir, "initdb"), "-D", datadir, "-U", DBUSER,
                 "-A", "trust", "-E", "UTF8", "--locale=C"]
-        if os.path.exists(os.path.join(sharedir, "postgres.bki")):
+        if os.path.exists(bki):
             args += ["-L", sharedir]
         res = _run(args)
         if res.returncode != 0:
+            logpath_i = os.path.join(os.path.dirname(datadir), "initdb.log")
+            _write_log(logpath_i, args, res)
             raise RuntimeError(
-                f"initdb فشل ({_exe(bindir, 'initdb')}): {res.stderr[-700:]}")
+                f"initdb فشل.\n\nالأمر:\n{' '.join(args)}\n\n"
+                f"آخر الرسائل:\n{(res.stderr or '')[-700:]}\n\n"
+                f"السجل الكامل: {logpath_i}")
 
     started = _run([_exe(bindir, "pg_ctl"), "-D", datadir, "status"])
     if started.returncode != 0:
         res = _run([_exe(bindir, "pg_ctl"), "-D", datadir, "-l", logpath,
                     "-o", f"-p {PORT} -c listen_addresses=127.0.0.1", "-w", "start"])
         if res.returncode != 0:
-            raise RuntimeError(f"تشغيل قاعدة البيانات فشل: {res.stderr[-500:]}")
+            logpath_s = os.path.join(os.path.dirname(datadir), "pgctl.log")
+            _write_log(logpath_s, [os.path.join(bindir, "pg_ctl"), "-D", datadir], res)
+            raise RuntimeError(f"تشغيل قاعدة البيانات فشل: {(res.stderr or '')[-500:]}\n\n"
+                               f"السجل الكامل: {logpath_s}")
         _started = True
         atexit.register(_stop, bindir, datadir)
         for _ in range(20):
