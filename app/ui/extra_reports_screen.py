@@ -7,6 +7,8 @@ from PySide6.QtWidgets import (QComboBox, QDateEdit, QFileDialog, QHBoxLayout,
                                QLabel, QLineEdit, QMessageBox, QPushButton,
                                QVBoxLayout, QWidget)
 
+
+from app.ui.errors import show_error
 from app import erp, export
 from app.errors import BusinessError
 from app.services import extra_reports as rp
@@ -160,7 +162,7 @@ class ExtraReportsScreen(QWidget):
             self.summary.setText(str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         self.data = data
         headers = data["headers"]

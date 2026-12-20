@@ -2,6 +2,8 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QDialog, QFormLayout, QLabel, QLineEdit,
                                QMessageBox, QPushButton, QVBoxLayout)
 
+
+from app.ui.errors import show_error
 from app import auth
 from app.errors import BusinessError
 from app.screens import APP_TAGLINE
@@ -52,7 +54,7 @@ class ChangePasswordDialog(QDialog):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         self.session.must_change_password = False
         QMessageBox.information(self, "تم", "كلمة المرور اتغيرت.")
@@ -114,7 +116,7 @@ class LoginDialog(QDialog):
         try:
             s = auth.login(self.user.text().strip(), self.pw.text())
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", f"تعذر الاتصال بقاعدة البيانات:\n{ex}")
+            show_error(self, "تعذر الاتصال بقاعدة البيانات", ex)
             return
         if s is None:
             QMessageBox.warning(self, "خطأ", "اسم المستخدم أو كلمة المرور غير صحيحة")

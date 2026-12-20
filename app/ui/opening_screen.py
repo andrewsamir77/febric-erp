@@ -7,6 +7,8 @@ from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel,
                                QLineEdit, QMessageBox, QPushButton, QTabWidget,
                                QVBoxLayout, QWidget)
 
+
+from app.ui.errors import show_error
 from app import erp
 from app.errors import BusinessError
 from app.services import codes as codes_svc
@@ -200,7 +202,7 @@ class OpeningTab(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         QMessageBox.information(
             self, "تم الحفظ",
@@ -311,7 +313,7 @@ class ImportScreen(QWidget):
             with open(path, "wb") as f:
                 f.write(importer.template_bytes(kind))
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         QMessageBox.information(self, "تم", f"القالب اتحفظ في:\n{path}")
 
@@ -352,7 +354,7 @@ class ImportScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         QMessageBox.information(self, "تم", f"اتستورد {res['rows']} سطر.")
         self.reset()

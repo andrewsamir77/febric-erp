@@ -6,6 +6,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox,
                                QPushButton, QTableWidget, QTableWidgetItem,
                                QTabWidget, QVBoxLayout, QWidget)
 
+
+from app.ui.errors import show_error
 from app import auth
 from app.errors import BusinessError
 from app.services import users as users_svc
@@ -110,7 +112,7 @@ class UsersWidget(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         self.refresh()
         self.new()
@@ -205,7 +207,7 @@ class RolesWidget(QWidget):
             n = len(self.role_ids) + 1
             rid = users_svc.create_role(f"دور جديد {n}")
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         self.refresh(select_id=rid)
 
@@ -231,7 +233,7 @@ class RolesWidget(QWidget):
             QMessageBox.warning(self, "تنبيه", "اسم الدور ده موجود قبل كده")
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         QMessageBox.information(self, "تم", "اتحفظت الصلاحيات (تظهر للمستخدم عند الدخول القادم)")
         self.refresh(select_id=rid)

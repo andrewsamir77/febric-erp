@@ -7,6 +7,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFormLayout,
                                QPushButton, QTableWidget, QTableWidgetItem,
                                QTabWidget, QVBoxLayout, QWidget)
 
+
+from app.ui.errors import show_error
 from app.errors import BusinessError
 from app.services import codes as codes_svc
 
@@ -157,7 +159,7 @@ class CodeWidget(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         self.refresh()
         self.new()
@@ -168,7 +170,7 @@ class CodeWidget(QWidget):
         try:
             codes_svc.toggle(self.table, self.current_id)
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         self.refresh()
         self.new()

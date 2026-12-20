@@ -6,6 +6,8 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit,
                                QMessageBox, QPushButton, QTabWidget, QVBoxLayout,
                                QWidget)
 
+
+from app.ui.errors import show_error
 from app import erp
 from app.errors import BusinessError
 from app.services import cash as cash_svc
@@ -135,7 +137,7 @@ class ReceiptScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         QMessageBox.information(
             self, "تم الحفظ",
@@ -246,7 +248,7 @@ class PaymentScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         QMessageBox.information(
             self, "تم الحفظ",
@@ -316,7 +318,7 @@ class ExpenseScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         QMessageBox.information(
             self, "تم الحفظ",
@@ -386,7 +388,7 @@ class PartnerWithdrawalScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         QMessageBox.information(
             self, "تم الحفظ",

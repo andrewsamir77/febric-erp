@@ -7,6 +7,8 @@ from PySide6.QtWidgets import (QComboBox, QDateEdit, QHBoxLayout, QLabel, QLineE
                                QMessageBox, QPushButton, QTabWidget, QVBoxLayout,
                                QWidget)
 
+
+from app.ui.errors import show_error
 from app import erp
 from app.errors import BusinessError
 from app.services import planning as plan_svc
@@ -184,7 +186,7 @@ class PlanScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         QMessageBox.information(self, "تم الحفظ",
                                f"اتحفظ أمر التخطيط برقم آلي {res['sys_no']}.")

@@ -7,6 +7,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QLabel
                                QLineEdit, QMessageBox, QPushButton, QTabWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
+
+from app.ui.errors import show_error
 from app import erp
 from app.errors import BusinessError
 from app.services import manufacturing as mfg
@@ -84,7 +86,7 @@ class MfgOrderScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         QMessageBox.information(self, "تم", f"الأمر بقى {res['status']} ورجّع "
                                f"{money(res['returned_value'])} ج.م للمخزن.")
@@ -258,7 +260,7 @@ class MfgOrderScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         QMessageBox.information(
             self, "تم الحفظ",
@@ -488,7 +490,7 @@ class MfgReceiptScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         msg = f"اتحفظ إذن الاستلام برقم آلي {res['sys_no']}."
         if not res["priced"]:
@@ -615,7 +617,7 @@ class MfgPricingScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         if res["unpriced"]:
             QMessageBox.information(
@@ -789,7 +791,7 @@ class MfgReturnScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         QMessageBox.information(self, "تم الحفظ",
                                f"اتحفظ المرتجع برقم آلي {res['sys_no']} بقيمة "

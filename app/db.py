@@ -58,11 +58,33 @@ def _cfg():
     return cfg
 
 
+def _recover_embedded():
+    """لو القاعدة مدمجة (نسخة العميل) وقطعت، نحاول نشغّلها تاني مرة واحدة."""
+    try:
+        from app import embedded_db
+        ok = bool(embedded_db.recover())
+        if ok:
+            try:
+                from app import startup_log
+                startup_log.write("قاعدة البيانات اشتغلت تاني بعد قطع الاتصال")
+            except Exception:
+                pass
+        return ok
+    except Exception:
+        return False
+
+
 def conn():
     c = getattr(_local, "conn", None)
-    if c is None or c.closed:
+    if c is not None and not c.closed:
+        return c
+    try:
         c = psycopg2.connect(connect_timeout=5, **_cfg())
-        _local.conn = c
+    except psycopg2.OperationalError:
+        if not _recover_embedded():
+            raise
+        c = psycopg2.connect(connect_timeout=5, **_cfg())
+    _local.conn = c
     return c
 
 
@@ -91,6 +113,7 @@ def query(sql, params=None):
             reset()
             if attempt == 2:
                 raise
+            _recover_embedded()
         except Exception:
             if c is not None:
                 c.rollback()

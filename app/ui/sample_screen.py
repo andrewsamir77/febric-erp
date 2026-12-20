@@ -5,6 +5,8 @@ from decimal import Decimal
 from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit,
                                QMessageBox, QPushButton, QVBoxLayout, QWidget)
 
+
+from app.ui.errors import show_error
 from app import erp
 from app.errors import BusinessError
 from app.services import samples as samples_svc
@@ -184,7 +186,7 @@ class SampleScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         QMessageBox.information(
             self, "تم الحفظ",

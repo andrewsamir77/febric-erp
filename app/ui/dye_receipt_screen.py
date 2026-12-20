@@ -7,6 +7,8 @@ from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel,
                                QLineEdit, QMessageBox, QPushButton, QSpinBox,
                                QTabWidget, QVBoxLayout, QWidget)
 
+
+from app.ui.errors import show_error
 from app import erp
 from app.services import codes as codes_svc
 from app.ui import print_flow
@@ -283,7 +285,7 @@ class DyeReceiptScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         QMessageBox.information(self, "تم الحفظ",
                                 f"اتحفظ إذن الاستلام برقم آلي {res['sys_no']}.")

@@ -12,6 +12,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFileDialog,
                                QPushButton, QTabWidget, QTableWidgetItem,
                                QVBoxLayout, QWidget)
 
+
+from app.ui.errors import show_error
 from app import export
 from app.errors import BusinessError
 from app.services import yarn as yarn_svc
@@ -206,7 +208,7 @@ class YarnPurchaseScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         msg = f"اتحفظ وارد الخيوط برقم آلي {res['sys_no']}."
         if not res["priced"]:
@@ -331,7 +333,7 @@ class YarnPricingScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         if res["unpriced"]:
             QMessageBox.information(
@@ -513,7 +515,7 @@ class YarnMoveScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         QMessageBox.information(self, "تم الحفظ",
                                f"اتحفظ الإذن برقم آلي {res['sys_no']}.")

@@ -130,6 +130,64 @@ check("main.py بيعرض StartupErrorDialog مش رسالة بس",
       "StartupErrorDialog" in main_src)
 check("فيه سجل تشغيل", os.path.exists(os.path.join(root, "app", "startup_log.py")))
 
+# 11) ممنوع مسح بيانات سليمة، ومسح الناقصة بس لما السيرفر مش شغال
+tmpl = os.path.join(tmp, "tmpl")
+os.makedirs(tmpl)
+open(os.path.join(tmpl, "PG_VERSION"), "w", encoding="utf-8").write("16\n")
+open(os.path.join(tmpl, "marker.txt"), "w", encoding="utf-8").write("template\n")
+os.environ["FABRIC_PG_TEMPLATE"] = tmpl
+
+good_dir = os.path.join(tmp, "good_data")
+os.makedirs(good_dir)
+open(os.path.join(good_dir, "PG_VERSION"), "w", encoding="utf-8").write("16\n")
+keep = os.path.join(good_dir, "keepme.txt")
+open(keep, "w", encoding="utf-8").write("data\n")
+e._prepare_datadir(fakebin, good_dir)
+check("مجلد فيه PG_VERSION مبيتمسحش", os.path.exists(keep))
+
+# مجلد pg_ctl بيرجع «مش شغال» (status = 1)
+stopped_bin = os.path.join(tmp, "bin_stopped")
+os.makedirs(stopped_bin)
+pg_stop = os.path.join(stopped_bin, "pg_ctl")
+with open(pg_stop, "w", encoding="utf-8") as f:
+    f.write("#!/bin/sh\nexit 1\n")
+os.chmod(pg_stop, os.stat(pg_stop).st_mode | stat.S_IEXEC)
+
+broken = os.path.join(tmp, "broken_data")
+os.makedirs(broken)
+open(os.path.join(broken, "junk.txt"), "w", encoding="utf-8").write("x\n")
+e._prepare_datadir(stopped_bin, broken)
+check("مجلد ناقص بيتعاد بناؤه من القالب",
+      os.path.exists(os.path.join(broken, "PG_VERSION"))
+      and not os.path.exists(os.path.join(broken, "junk.txt")))
+
+busy = os.path.join(tmp, "busy_data")
+os.makedirs(busy)
+busy_file = os.path.join(busy, "junk2.txt")
+open(busy_file, "w", encoding="utf-8").write("x\n")
+pg3 = os.path.join(fakebin, "pg_ctl")
+with open(pg3, "w", encoding="utf-8") as f:
+    f.write("#!/bin/sh\nexit 0\n")
+os.chmod(pg3, os.stat(pg3).st_mode | stat.S_IEXEC)
+e._prepare_datadir(fakebin, busy)
+check("سيرفر شغال من المجلد = ممنوع المسح", os.path.exists(busy_file))
+os.environ.pop("FABRIC_PG_TEMPLATE", None)
+
+# 12) استرجاع القاعدة في نص الشغل
+check("فيه recover()", hasattr(e, "recover"))
+check("recover بترجع False لو مش مدمجة", e.recover() is False)
+
+from app import db  # noqa: E402
+check("db فيه إعادة محاولة تشغيل القاعدة", hasattr(db, "_recover_embedded"))
+
+from app.ui import errors  # noqa: E402
+import psycopg2  # noqa: E402
+check("بيعرف خطأ الاتصال (OperationalError)",
+      errors.is_connection_error(psycopg2.OperationalError("connection refused")) is True)
+check("بيعرف نص Connection refused",
+      errors.is_connection_error(Exception("could not connect: Connection refused")) is True)
+check("خطأ عادي مش اتصال", errors.is_connection_error(ValueError("الكمية غلط")) is False)
+
 print()
 print("FAILED: " + ", ".join(fails) if fails else "ALL PASSED")
 sys.exit(1 if fails else 0)

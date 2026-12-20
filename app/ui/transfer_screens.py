@@ -7,6 +7,8 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit,
                                QMessageBox, QPushButton, QTabWidget, QVBoxLayout,
                                QWidget)
 
+
+from app.ui.errors import show_error
 from app import erp, returns
 from app.ui import print_flow
 from app.ui.doc_common import (HistoryPanel, date_edit, dec, fill_combo, money,
@@ -208,7 +210,7 @@ class WarehouseTransferScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         QMessageBox.information(self, "تم الحفظ",
                                 f"اتحفظ التحويل برقم آلي {res['sys_no']}.")
@@ -385,7 +387,7 @@ class DyeTransferScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         QMessageBox.information(self, "تم الحفظ",
                                 f"اتحفظ تحويل المصبغة برقم آلي {res['sys_no']}.")

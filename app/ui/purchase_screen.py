@@ -8,6 +8,8 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QDoubleSpinBox, QHBoxLayout,
                                QSpinBox, QTableWidgetItem, QTabWidget,
                                QVBoxLayout, QWidget)
 
+
+from app.ui.errors import show_error
 from app import erp
 from app.services import codes as codes_svc
 from app.services import label_page
@@ -272,7 +274,7 @@ class PurchaseScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         QMessageBox.information(
             self, "تم الحفظ",
@@ -292,7 +294,7 @@ class PurchaseScreen(QWidget):
         try:
             docs = erp.unpriced_docs(self.kind)
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         if not docs:
             QMessageBox.information(self, "تمام", "مفيش أوامر شراء ناقصة سعر.")
@@ -421,7 +423,7 @@ class PricingDialog(QDialog):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         left = res.get("unpriced_lines", 0)
         msg = "الأسعار اتحفظت."

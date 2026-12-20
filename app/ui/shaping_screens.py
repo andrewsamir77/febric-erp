@@ -7,6 +7,8 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QLabel
                                QLineEdit, QMessageBox, QPushButton, QTabWidget,
                                QVBoxLayout, QWidget)
 
+
+from app.ui.errors import show_error
 from app import erp
 from app.errors import BusinessError
 from app.services import shaping as shp
@@ -189,7 +191,7 @@ class ShapingSendScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         QMessageBox.information(self, "تم الحفظ",
                                f"اتحفظ إذن الإرسال برقم آلي {res['sys_no']}.")
@@ -219,7 +221,7 @@ class ShapingSendScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         QMessageBox.information(self, "تم", f"الإذن بقى {res['status']} ورجّع "
                                f"{qty(res['returned_kilos'])} كيلو للمخزن.")
@@ -426,7 +428,7 @@ class ShapingReceiptScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         msg = f"اتحفظ إذن الاستلام برقم آلي {res['sys_no']}."
         if not res["priced"]:
@@ -552,7 +554,7 @@ class ShapingPricingScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
-            QMessageBox.critical(self, "خطأ", str(ex))
+            show_error(self, "خطأ", ex)
             return
         if res["unpriced"]:
             QMessageBox.information(

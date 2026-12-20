@@ -314,6 +314,102 @@ def _start(bindir, datadir, logpath):
     atexit.register(_stop, bindir, datadir)
 
 
+def _server_running(bindir, datadir):
+    """السيرفر شغال من المجلد ده؟ (سؤال بس، مش بيمسح ولا بيغيّر حاجة)"""
+    if _probe(bindir):
+        return True
+    try:
+        return _run([_exe(bindir, "pg_ctl"), "-D", datadir, "status"]).returncode == 0
+    except Exception:
+        return False
+
+
+def _prepare_datadir(bindir, datadir):
+    """بتتأكد إن مجلد البيانات جاهز. **مبتمسحش أي بيانات سليمة أبدًا.**
+
+    - مجلد فيه PG_VERSION → بنسيبه زي ما هو (حتى لو السيرفر مش شغال؛ الإصلاح
+      بيبقى بالتشغيل مش بالمسح).
+    - مجلد فيه بيانات بس مفيش PG_VERSION (محاولة فاشلة) والسيرفر مش شغال منه
+      → بنعيد بناءه من القالب/initdb.
+    - السيرفر شغال من المجلد → مش بنلمسه خالص.
+    """
+    version = os.path.join(datadir, "PG_VERSION")
+    if os.path.exists(version):
+        return
+    if os.path.isdir(datadir) and os.listdir(datadir):
+        if _server_running(bindir, datadir):
+            # فيه سيرفر شغال من المجلد ده — ممنوع نلمسه
+            return
+        shutil.rmtree(datadir, ignore_errors=True)
+    template = _template_dir()
+    if template and os.path.exists(os.path.join(template, "PG_VERSION")):
+        if os.path.exists(datadir):
+            shutil.rmtree(datadir, ignore_errors=True)
+        try:
+            shutil.copytree(template, datadir)
+        except Exception as ex:
+            raise RuntimeError(
+                f"نسخ قاعدة البيانات الجاهزة فشل ({template} ← {datadir}): {ex}")
+    else:
+        os.makedirs(datadir, exist_ok=True)
+        _initdb(bindir, datadir)
+
+
+def _set_env():
+    os.environ["FABRIC_DB_HOST"] = "127.0.0.1"
+    os.environ["FABRIC_DB_PORT"] = PORT
+    os.environ["FABRIC_DB_NAME"] = DBNAME
+    os.environ["FABRIC_DB_USER"] = DBUSER
+
+
+def _ensure_database(bindir):
+    """بيعمل قاعدة fabric_demo لو مش موجودة."""
+    res = _run([_exe(bindir, "psql"), "-h", "127.0.0.1", "-p", PORT, "-U", DBUSER,
+                "-d", "postgres", "-tAc",
+                f"SELECT 1 FROM pg_database WHERE datname = '{DBNAME}'"])
+    if "1" not in (res.stdout or ""):
+        _run([_exe(bindir, "createdb"), "-h", "127.0.0.1", "-p", PORT, "-U", DBUSER,
+              DBNAME])
+
+
+def embedded_mode():
+    """إحنا شغالين على القاعدة المدمجة؟"""
+    if os.environ.get("FABRIC_DB_HOST"):
+        return os.environ.get("FABRIC_DB_PORT") == PORT
+    if os.name != "nt" and os.environ.get("FABRIC_EMBEDDED") != "1":
+        return False
+    return _bin_dir() is not None
+
+
+def recover():
+    """بيحاول يشغّل قاعدة البيانات تاني بعد ما قطعت في نص الشغل.
+
+    بيترجع True لو بقت شغالة وبترد. مفيش أي مسح لبيانات هنا.
+    """
+    if not embedded_mode():
+        return False
+    bindir = _bin_dir()
+    if not bindir:
+        return False
+    if _probe(bindir):
+        _set_env()
+        return True
+    datadir = _data_dir()
+    logpath = os.path.join(os.path.dirname(datadir), "postgres.log")
+    try:
+        os.makedirs(os.path.dirname(datadir), exist_ok=True)
+        if not os.path.exists(os.path.join(datadir, "PG_VERSION")):
+            return False  # البيانات نفسها مش موجودة — مش مكان إصلاح تلقائي
+        _start(bindir, datadir, logpath)
+        if not _probe(bindir):
+            return False
+        _ensure_database(bindir)
+        _set_env()
+        return True
+    except Exception:
+        return False
+
+
 def ensure_started():
     """بيشغّل قاعدة البيانات المدمجة لو إحنا في نسخة ويندوز. بيرجع True لو اشتغلت."""
     global _started
@@ -328,36 +424,15 @@ def ensure_started():
     logpath = os.path.join(os.path.dirname(datadir), "postgres.log")
     os.makedirs(os.path.dirname(datadir), exist_ok=True)
 
-    if not os.path.exists(os.path.join(datadir, "PG_VERSION")):
-        # مجلد ناقص من محاولة فاشلة قبل كده — بنمسحه
-        if os.path.isdir(datadir) and os.listdir(datadir):
-            shutil.rmtree(datadir, ignore_errors=True)
-        template = _template_dir()
-        if template and os.path.exists(os.path.join(template, "PG_VERSION")):
-            try:
-                shutil.copytree(template, datadir)
-            except Exception as ex:
-                raise RuntimeError(
-                    f"نسخ قاعدة البيانات الجاهزة فشل ({template} ← {datadir}): {ex}")
-        else:
-            _initdb(bindir, datadir)
+    _prepare_datadir(bindir, datadir)
 
     if not os.path.exists(os.path.join(datadir, "PG_VERSION")):
         raise RuntimeError(f"مجلد البيانات مش جاهز: {datadir}")
 
     _start(bindir, datadir, logpath)
 
-    res = _run([_exe(bindir, "psql"), "-h", "127.0.0.1", "-p", PORT, "-U", DBUSER,
-                "-d", "postgres", "-tAc",
-                f"SELECT 1 FROM pg_database WHERE datname = '{DBNAME}'"])
-    if "1" not in (res.stdout or ""):
-        _run([_exe(bindir, "createdb"), "-h", "127.0.0.1", "-p", PORT, "-U", DBUSER,
-              DBNAME])
-
-    os.environ["FABRIC_DB_HOST"] = "127.0.0.1"
-    os.environ["FABRIC_DB_PORT"] = PORT
-    os.environ["FABRIC_DB_NAME"] = DBNAME
-    os.environ["FABRIC_DB_USER"] = DBUSER
+    _ensure_database(bindir)
+    _set_env()
     return True
 
 
