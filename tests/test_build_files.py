@@ -49,7 +49,7 @@ build = open(os.path.join(ROOT, "build_win", "build.bat"), "rb").read().decode("
 for needle, label in (("TRIAL_DAYS", "مدة التجربة إعداد في build.bat"),
                       ("pgdata_template", "بناء قاعدة بيانات جاهزة"),
 
-                      ("app.trial_build", "الـ hidden-import لمدة التجربة")):
+                      ):
     check(label, needle in build)
 
 # مسارات مطلقة وأوامر بتوقف البناء فعلًا (initdb بيرفض -L نسبي)
@@ -72,6 +72,17 @@ check("سكربت القالب بيحوّل المسارات لمطلقة",
       "os.path.abspath(args.dist)" in mt and '["-L", os.path.abspath(share)]' in mt)
 check("سكربت القالب بيتأكد من النتيجة وبيرجع فشل",
       "PG_VERSION" in mt and "return 1" in mt)
+check("build.bat بينادي build_exe.py مش pyinstaller من PATH",
+      'tools\\build_exe.py' in build and "pyinstaller --noconfirm" not in build)
+be = os.path.join(ROOT, "tools", "build_exe.py")
+check("سكربت البناء موجود", os.path.exists(be))
+be_src = open(be, encoding="utf-8").read()
+check("بيستخدم -m PyInstaller", '"-m", "PyInstaller"' in be_src)
+check("الـ hidden-import لمدة التجربة في سكربت البناء", "app.trial_build" in be_src)
+check("بيتأكد من المكتبات الأربعة",
+      all(m in be_src for m in ("PySide6", "psycopg2", "openpyxl", "PyInstaller")))
+check("بيطبع سطر التركيب لو ناقص", "pip install pyinstaller" in be_src)
+check("بيدوّر على نسخ بايثون التانية", '"-0p"' in be_src)
 check("build.bat بيلاقي pgsql لوحده",
       "tools\\find_pgsql.py" in build and ":have_pgsql" in build)
 fp = os.path.join(ROOT, "tools", "find_pgsql.py")

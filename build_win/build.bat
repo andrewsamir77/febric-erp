@@ -29,14 +29,9 @@ if errorlevel 1 goto :bad_days
 
 if exist "%ROOT%\app\__pycache__" del /q "%ROOT%\app\__pycache__\trial_build*" >nul 2>&1
 
-pyinstaller --noconfirm --clean --windowed --name AlGehanyTexDemo ^
-  --add-data "app\migrations;app\migrations" ^
-  --add-data "config.ini;." ^
-  --add-data "sample_data.sql;." ^
-  --hidden-import psycopg2 ^
-  --hidden-import openpyxl ^
-  --hidden-import app.trial_build ^
-  main.py
+rem PyInstaller is called from a python helper: it finds an interpreter that has
+rem PySide6 + psycopg2 + openpyxl + PyInstaller, instead of relying on PATH.
+python "%ROOT%\tools\build_exe.py"
 if errorlevel 1 goto :fail
 
 robocopy "%PGSRC%" "%DIST%\pgsql" /MIR /NFL /NDL /NJH /NJS /NP
