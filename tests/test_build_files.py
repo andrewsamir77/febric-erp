@@ -48,9 +48,32 @@ for path in sorted(walk(".sh")):
 build = open(os.path.join(ROOT, "build_win", "build.bat"), "rb").read().decode("ascii")
 for needle, label in (("TRIAL_DAYS", "مدة التجربة إعداد في build.bat"),
                       ("pgdata_template", "بناء قاعدة بيانات جاهزة"),
-                      ("--locale=C", "initdb بـ locale=C"),
+
                       ("app.trial_build", "الـ hidden-import لمدة التجربة")):
     check(label, needle in build)
+
+# مسارات مطلقة وأوامر بتوقف البناء فعلًا (initdb بيرفض -L نسبي)
+check("build.bat بيستخدم مسار مطلق للـ dist",
+      'set "DIST=%ROOT%\\dist\\AlGehanyTexDemo"' in build)
+check("build.bat بيستدعي make_template.py بمسار مطلق",
+      'python "%ROOT%\\tools\\make_template.py" --dist "%DIST%"' in build)
+check("build.bat مفيهوش كتل أوامر (parenthesised blocks)",
+      "if errorlevel 1 (" not in build)
+check("كل فشل بيروح على label بيخرج بكود خطأ",
+      ":bad_template" in build and ":bad_copy" in build and ":fail" in build)
+check("build.bat مبيرجعش نجاح غير في الآخر", build.count("exit /b 0") == 1)
+check("build.bat بيتأكد من PG_VERSION بعد القالب",
+      'if not exist "%DIST%\\pgdata_template\\PG_VERSION" goto :bad_template' in build)
+
+mt_path = os.path.join(ROOT, "tools", "make_template.py")
+check("سكربت القالب موجود", os.path.exists(mt_path))
+mt = open(mt_path, encoding="utf-8").read()
+check("سكربت القالب بيحوّل المسارات لمطلقة",
+      "os.path.abspath(args.dist)" in mt and '["-L", os.path.abspath(share)]' in mt)
+check("سكربت القالب بيتأكد من النتيجة وبيرجع فشل",
+      "PG_VERSION" in mt and "return 1" in mt)
+check("initdb في سكربت القالب بـ locale=C", '"--locale=C"' in mt)
+check("سكربت القالب بيمسح متغيرات البيئة الموروثة", '"PGCLIENTENCODING"' in mt)
 
 print()
 print("FAILED: " + ", ".join(fails) if fails else "ALL PASSED")
