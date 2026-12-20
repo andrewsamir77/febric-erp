@@ -95,16 +95,30 @@ def _child_env():
 # قفل نافذة CMD بيقتله (كود 0xC000013A) والبرنامج مالوش قاعدة بيانات.
 _DETACHED_PROCESS = 0x00000008
 _CREATE_NEW_PROCESS_GROUP = 0x00000200
+_CREATE_NO_WINDOW = 0x08000000
+
+
+def _hidden_flags():
+    """تشغيل أي برنامج كونسول من غير ما تطلع نافذة سوداء تلمع.
+
+    البرنامج نفسه مبني بـ --windowed (مالوش كونسول)، فأي عملية كونسول بيشغّلها
+    ويندوز بيعملهالها كونسول جديد — اللي بيبان كـ«نافذة CMD بتفتح وتقفل».
+    CREATE_NO_WINDOW بيمنع ده.
+    """
+    if os.name != "nt":
+        return 0
+    return _CREATE_NO_WINDOW
 
 
 def _detach_flags():
+    """للسيرفر نفسه: منفصل عن الكونسول (يعيش لو النافذة اتقفلت) ومن غير نافذة."""
     if os.name != "nt":
         return 0
-    return _DETACHED_PROCESS | _CREATE_NEW_PROCESS_GROUP
+    return _DETACHED_PROCESS | _CREATE_NEW_PROCESS_GROUP | _CREATE_NO_WINDOW
 
 
 def _run(args, timeout=120, detach=False):
-    flags = _detach_flags() if detach else 0
+    flags = _detach_flags() if detach else _hidden_flags()
     kwargs = {"capture_output": True, "text": True, "timeout": timeout,
               "env": _child_env()}
     if flags:
@@ -266,7 +280,7 @@ def _wait_ready(bindir, datadir, logpath, seconds=None):
     seconds = READY_TIMEOUT if seconds is None else seconds
     deadline = time.time() + seconds
     while time.time() < deadline:
-        if _probe(bindir):
+        if _tcp_open() and _probe(bindir):
             return True
         if _proc is not None and _proc.poll() is not None:
             return _probe(bindir)  # العملية قفلت — مفيش فايدة من الانتظار
@@ -285,7 +299,7 @@ def _log_tail(logpath, size=2000):
 def _start(bindir, datadir, logpath):
     """بيشغّل السيرفر منفصل عن كونسول البرنامج، وبيتعامل مع بقايا postmaster قديم."""
     global _started
-    if _probe(bindir):
+    if _server_responding(bindir):
         # سيرفر من جلسة قديمة شغال وبيرد — نستخدمه زي ما هو
         _started = True
         atexit.register(_stop, bindir, datadir)
@@ -314,9 +328,16 @@ def _start(bindir, datadir, logpath):
     atexit.register(_stop, bindir, datadir)
 
 
+def _server_responding(bindir):
+    """بيرد فعلًا؟ بنسأل المنفذ الأول (من غير أي عملية) وبعدين psql."""
+    if not _tcp_open():
+        return False
+    return _probe(bindir)
+
+
 def _server_running(bindir, datadir):
     """السيرفر شغال من المجلد ده؟ (سؤال بس، مش بيمسح ولا بيغيّر حاجة)"""
-    if _probe(bindir):
+    if _server_responding(bindir):
         return True
     try:
         return _run([_exe(bindir, "pg_ctl"), "-D", datadir, "status"]).returncode == 0

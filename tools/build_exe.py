@@ -32,6 +32,8 @@ PYINSTALLER_ARGS = [
     "--add-data", os.path.join("app", "migrations") + os.pathsep + os.path.join("app", "migrations"),
     "--add-data", "config.ini" + os.pathsep + ".",
     "--add-data", "sample_data.sql" + os.pathsep + ".",
+    "--add-data", os.path.join("app", "ui", "assets") + os.pathsep
+    + os.path.join("app", "ui", "assets"),
     "--hidden-import", "psycopg2",
     "--hidden-import", "openpyxl",
     "--hidden-import", "app.trial_build",

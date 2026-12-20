@@ -6,7 +6,15 @@ ASSETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets")
 
 
 def _asset(name):
-    return os.path.join(ASSETS, name).replace("\\", "/")
+    """مسار الأصل (صورة). بيرجع نص فاضي لو الملف مش موجود.
+
+    مهم: لو الأصل مش موجود (نسخة مجمّعة ناسية الملفات مثلًا) لازم نشيل خاصية
+    الصورة من الاستايل، وإلا Qt بيرسم أيقونة سوداء مربعة مكانها.
+    """
+    path = os.path.join(ASSETS, name)
+    if not os.path.exists(path):
+        return ""
+    return path.replace("\\", "/")
 
 INK = "#14212b"
 MUTED = "#6b7a86"
@@ -126,7 +134,10 @@ QStatusBar {{ background: #ffffff; border-top: 1px solid {LINE}; color: {MUTED};
 
 def qss():
     """الاستايل مع مسارات أيقونات الأسهم (بتتظبط حسب مكان الملفات)."""
-    return (QSS
+    import re
+    text = (QSS
             .replace("@ARROW@", _asset("arrow_down.png"))
             .replace("@SPINUP@", _asset("spin_up.png"))
             .replace("@SPINDOWN@", _asset("spin_down.png")))
+    # أي صورة مش موجودة بنشيل سطرها بدل ما Qt يرسم مربع أسود
+    return re.sub(r'[ \t]*image:\s*url\(""\)\s*;', "", text)

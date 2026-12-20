@@ -188,6 +188,27 @@ check("بيعرف نص Connection refused",
       errors.is_connection_error(Exception("could not connect: Connection refused")) is True)
 check("خطأ عادي مش اتصال", errors.is_connection_error(ValueError("الكمية غلط")) is False)
 
+# 13) مفيش نوافذ CMD بتلمع: كل عملية كونسول بتتشغّل من غير نافذة
+check("CREATE_NO_WINDOW = 0x08000000", e._CREATE_NO_WINDOW == 0x08000000)
+if os.name != "nt":
+    check("على لينكس مفيش أعلام نوافذ", e._hidden_flags() == 0)
+check("_run بيستخدم أعلام إخفاء النافذة", "_hidden_flags()" in src)
+check("تشغيل السيرفر بيستخدم أعلام detach", "flags = _detach_flags()" in src)
+check("postgres بيشتغل من غير نافذة", "_CREATE_NO_WINDOW" in src and "Popen" in src)
+check("مفيش shell=True في تشغيل القاعدة", "shell=True" not in src)
+
+# 14) الأصول (الصور) لازم تتبني مع البرنامج — من غيرها أيقونات سوداء
+root_dir = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+be_src = open(os.path.join(root_dir, "tools", "build_exe.py"), encoding="utf-8").read()
+check("البناء بيضيف app/ui/assets", "ui" in be_src and "assets" in be_src)
+
+from app.ui import theme  # noqa: E402
+check("_asset بيرجع فاضي لو الملف مش موجود",
+      theme._asset("definitely_missing_xyz.png") == "")
+q = theme.qss()
+check("مفيش image: url فارغ في الاستايل", 'url("")' not in q)
+check("الأيقونات موجودة في الاستايل", "arrow_down.png" in q)
+
 print()
 print("FAILED: " + ", ".join(fails) if fails else "ALL PASSED")
 sys.exit(1 if fails else 0)
