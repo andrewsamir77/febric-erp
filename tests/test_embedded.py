@@ -1,0 +1,102 @@
+"""اختبار تشغيل قاعدة البيانات المدمجة: الفصل عن الكونسول وتنضيف بقايا postmaster.
+
+مش محتاج PostgreSQL — بيستخدم pg_ctl مزيف (سكربت بيرجع الأكواد اللي عايزينها).
+"""
+import os
+import stat
+import sys
+import tempfile
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+fails = []
+
+
+def check(name, cond, extra=""):
+    print(("PASS " if cond else "FAIL ") + name + ((" | " + str(extra)) if extra else ""))
+    if not cond:
+        fails.append(name)
+
+
+from app import embedded_db as e  # noqa: E402
+
+# 1) أعلام الفصل عن الكونسول (ويندوز)
+check("DETACHED_PROCESS = 0x8", e._DETACHED_PROCESS == 0x00000008)
+check("CREATE_NEW_PROCESS_GROUP = 0x200", e._CREATE_NEW_PROCESS_GROUP == 0x00000200)
+if os.name != "nt":
+    check("على لينكس مفيش أعلام ويندوز", e._detach_flags() == 0)
+else:
+    check("على ويندوز الاتنين مع بعض",
+          e._detach_flags() == (0x8 | 0x200), e._detach_flags())
+
+# 2) مسار ملف الـ pid
+check("مسار postmaster.pid صح",
+      e._pid_file("/x/pgdata").endswith(os.path.join("pgdata", "postmaster.pid")))
+
+# 3) كشف الملفات التالفة (بايتات صفر)
+tmp = tempfile.mkdtemp()
+bad = os.path.join(tmp, "bad.bki")
+open(bad, "wb").write(b"create x\x00\xe3\x00\xe1\n")
+good = os.path.join(tmp, "good.bki")
+open(good, "wb").write(b"create x 1 2 3\n")
+check("بيكشف ملف فيه بايتات صفر", e._has_nul(bad) is True)
+check("الملف السليم بيعدي", e._has_nul(good) is False)
+check("ملف مش موجود = مش تالف", e._has_nul(os.path.join(tmp, "nope")) is False)
+
+# 4) بيئة نضيفة لأدوات PostgreSQL
+os.environ["PGCLIENTENCODING"] = "ARABIC"
+os.environ["PGDATA"] = "/should/be/removed"
+os.environ["LANG"] = "ar_EG.UTF-8"
+env = e._child_env()
+check("LC_ALL = C", env.get("LC_ALL") == "C")
+check("LANG اتشال واستبدل بـ C", env.get("LANG") == "C")
+check("PGDATA الموروث اتشال", "PGDATA" not in env)
+check("PGCLIENTENCODING بقى UTF8", env.get("PGCLIENTENCODING") == "UTF8")
+os.environ.pop("PGDATA", None)
+os.environ.pop("LANG", None)
+os.environ.pop("PGCLIENTENCODING", None)
+
+# 5) تنضيف postmaster.pid قديم (pg_ctl مزيف: status بيرجع 1، stop بيرجع 0)
+fakebin = os.path.join(tmp, "bin")
+os.makedirs(fakebin)
+pgctl = os.path.join(fakebin, "pg_ctl")
+with open(pgctl, "w", encoding="utf-8") as f:
+    f.write("#!/bin/sh\n"
+            "for a in \"$@\"; do\n"
+            "  if [ \"$a\" = status ]; then echo 'no server running'; exit 1; fi\n"
+            "  if [ \"$a\" = start ]; then echo started; exit 0; fi\n"
+            "done\n"
+            "echo stopped\nexit 0\n")
+os.chmod(pgctl, os.stat(pgctl).st_mode | stat.S_IEXEC)
+
+datadir = os.path.join(tmp, "pgdata")
+os.makedirs(datadir)
+pid = e._pid_file(datadir)
+open(pid, "w", encoding="utf-8").write("999999\n")
+
+check("فيه postmaster.pid قبل التنضيف", os.path.exists(pid))
+cleaned = e._clear_orphan(fakebin, datadir)
+check("اتنضّف", cleaned is True and not os.path.exists(pid))
+
+# 6) لو السيرفر شغال فعلًا، مينضّفش وميلمسش حاجة
+with open(pgctl, "w", encoding="utf-8") as f:
+    f.write("#!/bin/sh\nfor a in \"$@\"; do\n"
+            "  if [ \"$a\" = status ]; then exit 0; fi\ndone\nexit 0\n")
+os.chmod(pgctl, os.stat(pgctl).st_mode | stat.S_IEXEC)
+open(pid, "w", encoding="utf-8").write("123\n")
+cleaned2 = e._clear_orphan(fakebin, datadir)
+check("سيرفر شغال = مفيش تنضيف", cleaned2 is False and os.path.exists(pid))
+
+# 7) مفيش pid = مفيش تنضيف
+os.remove(pid)
+check("مفيش pid = مفيش تنضيف", e._clear_orphan(fakebin, datadir) is False)
+
+# 8) التشغيل بيمرر أعلام الفصل (على لينكس = 0، بس بنتأكد إن الكود بيستخدم detach)
+src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                        "app", "embedded_db.py"), encoding="utf-8").read()
+check("التشغيل بيستخدم detach=True", "detach=True" in src)
+check("فيه إعادة محاولة عند shared memory", "shared memory" in src)
+
+print()
+print("FAILED: " + ", ".join(fails) if fails else "ALL PASSED")
+sys.exit(1 if fails else 0)

@@ -34,6 +34,7 @@ SUITES=(
   "test_cash.py:fabric_cash"
   "test_opening.py:fabric_op"
   "test_financials.py:fabric_fin"
+  "test_embedded.py:fabric_emb"
   "test_build_files.py:fabric_bf"
   "test_selfcheck.py:fabric_chk"
   "ui_smoke.py:fabric_ui"

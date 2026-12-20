@@ -90,9 +90,26 @@ def _child_env():
     return env
 
 
-def _run(args, timeout=120):
-    return subprocess.run(args, capture_output=True, text=True, timeout=timeout,
-                          env=_child_env())
+# أعلام ويندوز: نفصل العملية عن كونسول الأب خالص.
+# من غيرها، postgres بيبقى مربوط بكونسول اللي شغّل البرنامج، وأول Ctrl+C أو
+# قفل نافذة CMD بيقتله (كود 0xC000013A) والبرنامج مالوش قاعدة بيانات.
+_DETACHED_PROCESS = 0x00000008
+_CREATE_NEW_PROCESS_GROUP = 0x00000200
+
+
+def _detach_flags():
+    if os.name != "nt":
+        return 0
+    return _DETACHED_PROCESS | _CREATE_NEW_PROCESS_GROUP
+
+
+def _run(args, timeout=120, detach=False):
+    flags = _detach_flags() if detach else 0
+    kwargs = {"capture_output": True, "text": True, "timeout": timeout,
+              "env": _child_env()}
+    if flags:
+        kwargs["creationflags"] = flags
+    return subprocess.run(args, **kwargs)
 
 
 def _has_nul(path, size=400000):
@@ -140,18 +157,76 @@ def _initdb(bindir, datadir):
             f"السجل الكامل: {logpath}")
 
 
+def _pid_file(datadir):
+    return os.path.join(datadir, "postmaster.pid")
+
+
+def _clear_orphan(bindir, datadir):
+    """بينضّف postmaster قديم سايب وراه shared memory (Windows).
+
+    لو pg_ctl status بيقول مش شغال بس فيه postmaster.pid، ده postmaster مات
+    من غير ما ينضّف (أو اتقتل مع كونسول). بنحاول نوقفه فورًا، وبعدها بنمسح الملف.
+    """
+    pid_file = _pid_file(datadir)
+    if not os.path.exists(pid_file):
+        return False
+    try:
+        if _run([_exe(bindir, "pg_ctl"), "-D", datadir, "status"]).returncode == 0:
+            return False  # شغال فعلًا، مش هنلمسه
+        _run([_exe(bindir, "pg_ctl"), "-D", datadir, "-m", "immediate", "stop"],
+             timeout=60)
+    except Exception:
+        pass
+    time.sleep(0.5)
+    try:
+        if os.path.exists(pid_file):
+            os.remove(pid_file)
+    except Exception:
+        pass
+    return True
+
+
+def _start_once(bindir, datadir, logpath):
+    return _run([_exe(bindir, "pg_ctl"), "-D", datadir, "-l", logpath,
+                 "-o", f"-p {PORT} -c listen_addresses=127.0.0.1", "-w", "start"],
+                detach=True)
+
+
+def _log_tail(logpath, size=2000):
+    try:
+        with open(logpath, encoding="utf-8", errors="replace") as f:
+            return f.read()[-size:]
+    except Exception:
+        return ""
+
+
 def _start(bindir, datadir, logpath):
+    """بيشغّل السيرفر منفصل عن كونسول البرنامج، وبيتعامل مع بقايا postmaster قديم."""
     global _started
     running = _run([_exe(bindir, "pg_ctl"), "-D", datadir, "status"])
     if running.returncode == 0:
+        _started = True
+        atexit.register(_stop, bindir, datadir)
         return
-    res = _run([_exe(bindir, "pg_ctl"), "-D", datadir, "-l", logpath,
-                "-o", f"-p {PORT} -c listen_addresses=127.0.0.1", "-w", "start"])
+
+    _clear_orphan(bindir, datadir)
+    res = _start_once(bindir, datadir, logpath)
+
+    # «pre-existing shared memory block is still in use» = postmaster قديم لسه
+    # ماسك الذاكرة. بنستنى لحظة، ننضّف، ونجرب تاني مرة واحدة.
+    if res.returncode != 0 or "shared memory" in _log_tail(logpath):
+        time.sleep(1.5)
+        _clear_orphan(bindir, datadir)
+        res = _start_once(bindir, datadir, logpath)
+
     if res.returncode != 0:
         logpath_s = os.path.join(os.path.dirname(datadir), "pgctl.log")
         _write_log(logpath_s, [os.path.join(bindir, "pg_ctl"), "-D", datadir], res)
-        raise RuntimeError(f"تشغيل قاعدة البيانات فشل: {(res.stderr or '')[-500:]}\n\n"
-                           f"السجل الكامل: {logpath_s}")
+        raise RuntimeError(
+            f"تشغيل قاعدة البيانات فشل: {(res.stderr or '')[-500:]}\n\n"
+            f"آخر السجل ({logpath}):\n{_log_tail(logpath, 600) or 'مفيش سجل'}\n\n"
+            f"السجل الكامل: {logpath_s}")
+
     _started = True
     atexit.register(_stop, bindir, datadir)
     for _ in range(20):
