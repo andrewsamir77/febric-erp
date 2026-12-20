@@ -1,8 +1,8 @@
 @echo off
-REM بناء نسخة الديمو على ويندوز
+REM Build the demo (Windows). Line endings must stay CRLF - cmd.exe breaks on LF.
 REM
-REM مدة النسخة التجريبية = الرقم اللي تحت (TRIAL_DAYS).
-REM عايز مدة تانية؟ غيّر الرقم ده وبس، أو شغّل:  build.bat 14
+REM Trial length = TRIAL_DAYS below. To change it, edit that number,
+REM or run:  build.bat 14
 setlocal
 cd /d "%~dp0.."
 
@@ -10,15 +10,15 @@ set TRIAL_DAYS=7
 if not "%~1"=="" set TRIAL_DAYS=%~1
 
 if not exist "build_win\pgsql\bin\initdb.exe" (
-  echo [خطأ] حط ملفات PostgreSQL في build_win\pgsql أول (لازم يكون فيها bin\initdb.exe)
+  echo [ERROR] Put the PostgreSQL files in build_win\pgsql first ^(needs bin\initdb.exe^)
   exit /b 1
 )
 
-rem مدة التجربة بتتكتب في ملف بايثون بيتحوّل لـ pyc جوه الـ exe (مش ملف جنبه)
+rem Trial length is written into a python module that becomes pyc inside the exe.
 > "app\trial_build.py" echo TRIAL_DAYS = %TRIAL_DAYS%
-python -c "import importlib.util,sys;spec=importlib.util.spec_from_file_location('t','app/trial_build.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);ok=isinstance(m.TRIAL_DAYS,int) and m.TRIAL_DAYS>0;print('مدة النسخة التجريبية:',m.TRIAL_DAYS,'يوم');sys.exit(0 if ok else 1)"
+python -c "import importlib.util,sys;spec=importlib.util.spec_from_file_location('t','app/trial_build.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);ok=isinstance(m.TRIAL_DAYS,int) and m.TRIAL_DAYS>0;print('TRIAL_DAYS =',m.TRIAL_DAYS);sys.exit(0 if ok else 1)"
 if errorlevel 1 (
-  echo [خطأ] مدة النسخة التجريبية غلط: %TRIAL_DAYS% — لازم رقم صحيح أكبر من صفر.
+  echo [ERROR] TRIAL_DAYS is not a positive number: %TRIAL_DAYS%
   del "app\trial_build.py" >nul 2>&1
   exit /b 1
 )
@@ -39,25 +39,26 @@ if errorlevel 1 (
   exit /b 1
 )
 
-rem نسخ PostgreSQL — robocopy وبعدها تأكيد إن الملفات المهمة موجودة
+rem Copy PostgreSQL, then verify the important files really landed.
 robocopy "build_win\pgsql" "dist\AlGehanyTexDemo\pgsql" /MIR /NFL /NDL /NJH /NJS /NP
 if errorlevel 8 (
-  echo [خطأ] نسخ ملفات PostgreSQL فشل. شغّل CMD كـ Administrator وحاول تاني.
+  echo [ERROR] Copying PostgreSQL failed. Run CMD as Administrator and try again.
   del "app\trial_build.py" >nul 2>&1
   exit /b 1
 )
 if not exist "dist\AlGehanyTexDemo\pgsql\share\postgres.bki" (
-  echo [خطأ] postgres.bki مش موجود في dist — النسخ ناقص.
+  echo [ERROR] postgres.bki missing in dist - the copy is incomplete.
   del "app\trial_build.py" >nul 2>&1
   exit /b 1
 )
 if not exist "dist\AlGehanyTexDemo\pgsql\bin\initdb.exe" (
-  echo [خطأ] initdb.exe مش موجود في dist — النسخ ناقص.
+  echo [ERROR] initdb.exe missing in dist - the copy is incomplete.
   del "app\trial_build.py" >nul 2>&1
   exit /b 1
 )
-rem قاعدة بيانات جاهزة: initdb بيتشغّل مرة واحدة هنا على جهاز البناء،
-rem والعميل بينسخ المجلد الجاهز بدل ما يشغّل initdb على جهازه.
+
+rem Ready-made database: initdb runs once here, on the build machine.
+rem The client machine copies this folder instead of running initdb itself.
 if exist "dist\AlGehanyTexDemo\pgdata_template" rmdir /s /q "dist\AlGehanyTexDemo\pgdata_template"
 set PGSHARE=dist\AlGehanyTexDemo\pgsql\share
 set INITDB_L=
@@ -65,22 +66,23 @@ if exist "%PGSHARE%\postgres.bki" set INITDB_L=-L "%PGSHARE%"
 "dist\AlGehanyTexDemo\pgsql\bin\initdb.exe" -D "dist\AlGehanyTexDemo\pgdata_template" -U fabric -A trust -E UTF8 --locale=C %INITDB_L%
 if errorlevel 1 (
   echo.
-  echo [خطأ] initdb فشل على جهاز البناء — يعني ملفات pgsql نفسها فيها مشكلة.
-  echo ابعت الرسالة اللي فوق، أو أعد فك ضغط PostgreSQL من جديد.
+  echo [ERROR] initdb failed ON THIS BUILD MACHINE - the pgsql files themselves are bad.
+  echo Send the message above, or extract the PostgreSQL zip again inside Windows.
   del "app\trial_build.py" >nul 2>&1
   exit /b 1
 )
 if not exist "dist\AlGehanyTexDemo\pgdata_template\PG_VERSION" (
-  echo [خطأ] قاعدة البيانات الجاهزة ماتعملتش.
+  echo [ERROR] pgdata_template was not created.
   del "app\trial_build.py" >nul 2>&1
   exit /b 1
 )
 
 echo demo > "dist\AlGehanyTexDemo\trial.flag"
-rem لو البرنامج اتشغّل من مجلد البناء، بصمة التجربة بتتكتب جواه — لازم تتمسح قبل التسليم
+rem If the built app was run from dist, a trial mark is written inside it.
+rem That mark must not ship, or the client trial starts at the build date.
 del "dist\AlGehanyTexDemo\trial.dat" >nul 2>&1
 del "dist\AlGehanyTexDemo\trial2.dat" >nul 2>&1
 del "app\trial_build.py" >nul 2>&1
 echo.
-echo تم: dist\AlGehanyTexDemo  (مدة التجربة: %TRIAL_DAYS% يوم)
+echo Done: dist\AlGehanyTexDemo  (trial days: %TRIAL_DAYS%)
 endlocal

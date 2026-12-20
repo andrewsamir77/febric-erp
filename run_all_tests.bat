@@ -1,21 +1,11 @@
 @echo off
-REM تشغيل كل الاختبارات على ويندوز (محتاج PostgreSQL شغال وإعدادات config.ini)
+REM Run all tests on Windows (needs PostgreSQL running and config.ini set up)
 cd /d "%~dp0"
 set QT_QPA_PLATFORM=offscreen
-for %%S in (test_arch: fabric_t test_biz: fabric_b) do echo
-python tests\test_arch.py
-python tests\test_biz.py
-python tests\test_perms.py
-python tests\test_prices.py
-python tests\test_pricing.py
-python tests\test_accounting.py
-python tests\test_stock.py
-python tests\test_printing.py
-python tests\test_labels.py
-python tests\test_samples.py
-python tests\test_cash.py
-python tests\test_opening.py
-python tests\test_financials.py
-python tests\test_selfcheck.py
+for %%T in (test_arch test_biz test_perms test_prices test_pricing test_accounting test_stock test_printing test_labels test_yarn test_manufacturing test_shaping test_adjustment test_revaluation test_small_ops test_extra_reports test_dye_basis test_trial test_planning test_samples test_cash test_opening test_financials test_selfcheck test_build_files) do (
+  echo === %%T ===
+  python tests\%%T.py
+)
+echo === ui_smoke ===
 python tests\ui_smoke.py
 pause
