@@ -112,6 +112,24 @@ def _run(args, timeout=120, detach=False):
     return subprocess.run(args, **kwargs)
 
 
+def _run_detached(args, timeout=120):
+    """تشغيل منفصل عن الكونسول ومن غير pipes.
+
+    مهم: من غير pipes خالص. لو استخدمنا capture_output مع DETACHED_PROCESS،
+    الـ postmaster المنفصل بيورّث طرف الكتابة في الـ pipe، فـ communicate()
+    بيستنى يقفل الـ pipe — يعني البرنامج بيفضل مستني للأبد ومفيش نافذة بتظهر.
+    مخرجات pg_ctl بتتكتب في ملف السجل (-l) أصلًا.
+    """
+    kwargs = {"env": _child_env(), "timeout": timeout,
+              "stdin": subprocess.DEVNULL,
+              "stdout": subprocess.DEVNULL,
+              "stderr": subprocess.DEVNULL}
+    flags = _detach_flags()
+    if flags:
+        kwargs["creationflags"] = flags
+    return subprocess.run(args, **kwargs)
+
+
 def _has_nul(path, size=400000):
     """True لو الملف فيه بايت صفر (علامة إنه اتفسد وهو بيتنقل كنص)."""
     try:
@@ -186,10 +204,74 @@ def _clear_orphan(bindir, datadir):
     return True
 
 
+READY_TIMEOUT = 60
+_proc = None
+
+
 def _start_once(bindir, datadir, logpath):
-    return _run([_exe(bindir, "pg_ctl"), "-D", datadir, "-l", logpath,
-                 "-o", f"-p {PORT} -c listen_addresses=127.0.0.1", "-w", "start"],
-                detach=True)
+    """بيشغّل postgres.exe مباشرة — من غير pg_ctl خالص.
+
+    ليه؟ `pg_ctl -w start` بيفضل مستني إشارة من السيرفر، ولما السيرفر يبقى
+    منفصل عن الكونسول (DETACHED_PROCESS) ممكن الإشارة ما توصلهوش، فيعلّق
+    دقايق ويرجع فشل والسيرفر شغال. هنا إحنا بنشغّل السيرفر وبنسأله بنفسنا
+    (SELECT 1) — كل خطوة تحت سيطرتنا.
+    """
+    global _proc
+    exe = _exe(bindir, "postgres")
+    kwargs = {"env": _child_env(), "stdin": subprocess.DEVNULL,
+              "close_fds": True}
+    flags = _detach_flags()
+    if flags:
+        kwargs["creationflags"] = flags
+    try:
+        os.makedirs(os.path.dirname(logpath), exist_ok=True)
+    except Exception:
+        pass
+    log = open(logpath, "ab", buffering=0)
+    try:
+        kwargs["stdout"] = log
+        kwargs["stderr"] = log
+        _proc = subprocess.Popen([exe, "-D", datadir, "-p", PORT,
+                                  "-c", "listen_addresses=127.0.0.1"], **kwargs)
+    finally:
+        try:
+            log.close()
+        except Exception:
+            pass
+    return _proc
+
+
+def _tcp_open(host="127.0.0.1", port=None, timeout=2):
+    """اختبار بسيط: فيه حد سامع على المنفذ؟"""
+    import socket
+    try:
+        with socket.create_connection((host, int(port or PORT)), timeout=timeout):
+            return True
+    except Exception:
+        return False
+
+
+def _probe(bindir):
+    """SELECT 1 — أصدق اختبار إن السيرفر جاهز فعلًا."""
+    try:
+        res = _run([_exe(bindir, "psql"), "-h", "127.0.0.1", "-p", PORT,
+                    "-U", DBUSER, "-d", "postgres", "-tAc", "SELECT 1"], timeout=15)
+    except Exception:
+        return False
+    return res.returncode == 0 and "1" in (res.stdout or "")
+
+
+def _wait_ready(bindir, datadir, logpath, seconds=None):
+    """بيستنى السيرفر يرد بنفسه. True لو جاهز، False لو الوقت خلص أو العملية ماتت."""
+    seconds = READY_TIMEOUT if seconds is None else seconds
+    deadline = time.time() + seconds
+    while time.time() < deadline:
+        if _probe(bindir):
+            return True
+        if _proc is not None and _proc.poll() is not None:
+            return _probe(bindir)  # العملية قفلت — مفيش فايدة من الانتظار
+        time.sleep(1)
+    return _probe(bindir)
 
 
 def _log_tail(logpath, size=2000):
@@ -203,36 +285,33 @@ def _log_tail(logpath, size=2000):
 def _start(bindir, datadir, logpath):
     """بيشغّل السيرفر منفصل عن كونسول البرنامج، وبيتعامل مع بقايا postmaster قديم."""
     global _started
-    running = _run([_exe(bindir, "pg_ctl"), "-D", datadir, "status"])
-    if running.returncode == 0:
+    if _probe(bindir):
+        # سيرفر من جلسة قديمة شغال وبيرد — نستخدمه زي ما هو
         _started = True
         atexit.register(_stop, bindir, datadir)
         return
 
     _clear_orphan(bindir, datadir)
     res = _start_once(bindir, datadir, logpath)
+    ready = _wait_ready(bindir, datadir, logpath)
 
-    # «pre-existing shared memory block is still in use» = postmaster قديم لسه
-    # ماسك الذاكرة. بنستنى لحظة، ننضّف، ونجرب تاني مرة واحدة.
-    if res.returncode != 0 or "shared memory" in _log_tail(logpath):
+    if not ready:
+        # «pre-existing shared memory block is still in use» أو بقايا postmaster
         time.sleep(1.5)
         _clear_orphan(bindir, datadir)
         res = _start_once(bindir, datadir, logpath)
+        ready = _wait_ready(bindir, datadir, logpath)
 
-    if res.returncode != 0:
+    if not ready:
         logpath_s = os.path.join(os.path.dirname(datadir), "pgctl.log")
         _write_log(logpath_s, [os.path.join(bindir, "pg_ctl"), "-D", datadir], res)
         raise RuntimeError(
-            f"تشغيل قاعدة البيانات فشل: {(res.stderr or '')[-500:]}\n\n"
-            f"آخر السجل ({logpath}):\n{_log_tail(logpath, 600) or 'مفيش سجل'}\n\n"
+            f"قاعدة البيانات ما اشتغلتش في {READY_TIMEOUT} ثانية على المنفذ {PORT}.\n\n"
+            f"آخر السجل ({logpath}):\n{_log_tail(logpath, 800) or 'مفيش سجل'}\n\n"
             f"السجل الكامل: {logpath_s}")
 
     _started = True
     atexit.register(_stop, bindir, datadir)
-    for _ in range(20):
-        if _run([_exe(bindir, "pg_ctl"), "-D", datadir, "status"]).returncode == 0:
-            break
-        time.sleep(0.5)
 
 
 def ensure_started():
@@ -268,26 +347,6 @@ def ensure_started():
 
     _start(bindir, datadir, logpath)
 
-    # تأكيد إن السيرفر شغال فعلًا — لو مش شغال بنطلع رسالة فيها آخر اللوج
-    ready = False
-    for _ in range(15):
-        probe = _run([_exe(bindir, "psql"), "-h", "127.0.0.1", "-p", PORT,
-                      "-U", DBUSER, "-d", "postgres", "-tAc", "SELECT 1"], timeout=20)
-        if probe.returncode == 0 and "1" in (probe.stdout or ""):
-            ready = True
-            break
-        time.sleep(1)
-    if not ready:
-        tail = ""
-        try:
-            with open(logpath, encoding="utf-8", errors="replace") as f:
-                tail = f.read()[-800:]
-        except Exception:
-            pass
-        raise RuntimeError(
-            f"قاعدة البيانات ما اشتغلتش على المنفذ {PORT}.\n"
-            f"ملف السجل: {logpath}\n\n{tail or 'مفيش سجل'}")
-
     res = _run([_exe(bindir, "psql"), "-h", "127.0.0.1", "-p", PORT, "-U", DBUSER,
                 "-d", "postgres", "-tAc",
                 f"SELECT 1 FROM pg_database WHERE datname = '{DBNAME}'"])
@@ -304,6 +363,7 @@ def ensure_started():
 
 def _stop(bindir, datadir):
     try:
-        _run([_exe(bindir, "pg_ctl"), "-D", datadir, "-m", "fast", "stop"], timeout=60)
+        _run_detached([_exe(bindir, "pg_ctl"), "-D", datadir, "-m", "fast", "stop"],
+                      timeout=60)
     except Exception:
         pass

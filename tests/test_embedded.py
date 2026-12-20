@@ -94,8 +94,41 @@ check("مفيش pid = مفيش تنضيف", e._clear_orphan(fakebin, datadir) is
 # 8) التشغيل بيمرر أعلام الفصل (على لينكس = 0، بس بنتأكد إن الكود بيستخدم detach)
 src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
                         "app", "embedded_db.py"), encoding="utf-8").read()
-check("التشغيل بيستخدم detach=True", "detach=True" in src)
+check("التشغيل بيفصل عن الكونسول", "_detach_flags()" in src)
+check("بيشغّل postgres مباشرة مش pg_ctl start", '"postgres")' in src and "Popen" in src)
 check("فيه إعادة محاولة عند shared memory", "shared memory" in src)
+
+# 9) الانتظار بقى عندنا مش pg_ctl -w (اللي كان بيعلّق 120 ثانية على ويندوز)
+check("فيه READY_TIMEOUT", getattr(e, "READY_TIMEOUT", 0) >= 20, getattr(e, "READY_TIMEOUT", None))
+check("مفيش pg_ctl -w في التشغيل", '"-w"' not in src)
+check("الانتظار بيعمل SELECT 1 بنفسه", "def _probe" in src and "SELECT 1" in src)
+check("فيه اختبار منفذ TCP", "def _tcp_open" in src)
+
+fakebin2 = os.path.join(tmp, "bin2")
+os.makedirs(fakebin2)
+psql = os.path.join(fakebin2, "psql")
+with open(psql, "w", encoding="utf-8") as f:
+    f.write("#!/bin/sh\nexit 1\n")
+os.chmod(psql, os.stat(psql).st_mode | stat.S_IEXEC)
+pg2 = os.path.join(fakebin2, "pg_ctl")
+with open(pg2, "w", encoding="utf-8") as f:
+    f.write("#!/bin/sh\nexit 0\n")
+os.chmod(pg2, os.stat(pg2).st_mode | stat.S_IEXEC)
+check("psql فاشل = مش جاهز", e._probe(fakebin2) is False)
+import time as _time
+t0 = _time.time()
+ready = e._wait_ready(fakebin2, datadir, os.path.join(tmp, "x.log"), seconds=2)
+took = _time.time() - t0
+check("الانتظار بيرجع False بسرعة لو مفيش سيرفر", ready is False and took < 10, round(took, 1))
+check("منفذ مقفول = False", e._tcp_open(port=1) is False)
+
+# 10) البرنامج بيفتح نافذة حتى لو قاعدة البيانات فشلت
+root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+main_src = open(os.path.join(root, "main.py"), encoding="utf-8").read()
+check("main.py فيه prepare_database", "def prepare_database" in main_src)
+check("main.py بيعرض StartupErrorDialog مش رسالة بس",
+      "StartupErrorDialog" in main_src)
+check("فيه سجل تشغيل", os.path.exists(os.path.join(root, "app", "startup_log.py")))
 
 print()
 print("FAILED: " + ", ".join(fails) if fails else "ALL PASSED")
