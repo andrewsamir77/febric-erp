@@ -14,6 +14,12 @@ set "PGSRC=%ROOT%\build_win\pgsql"
 set TRIAL_DAYS=7
 if not "%~1"=="" set TRIAL_DAYS=%~1
 
+if exist "%PGSRC%\bin\initdb.exe" goto :have_pgsql
+echo.
+echo [*] build_win\pgsql is missing - looking for an existing PostgreSQL on this PC...
+python "%ROOT%\tools\find_pgsql.py"
+if errorlevel 1 goto :no_pgsql
+:have_pgsql
 if not exist "%PGSRC%\bin\initdb.exe" goto :no_pgsql
 
 rem Trial length is written into a python module that becomes pyc inside the exe.
@@ -58,7 +64,11 @@ endlocal
 exit /b 0
 
 :no_pgsql
-echo [ERROR] Put the PostgreSQL files in build_win\pgsql first - needs bin\initdb.exe
+echo [ERROR] No usable PostgreSQL found.
+echo         Searched Downloads, Desktop, Documents and this project folder for a
+echo         pgsql folder with bin\initdb.exe and share\postgres.bki.
+echo         Fix: extract the official PostgreSQL zip inside Windows and copy its
+echo         pgsql folder to build_win\pgsql, then run build.bat again.
 del "%ROOT%\app\trial_build.py" >nul 2>&1
 endlocal
 exit /b 1

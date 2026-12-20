@@ -72,6 +72,15 @@ check("سكربت القالب بيحوّل المسارات لمطلقة",
       "os.path.abspath(args.dist)" in mt and '["-L", os.path.abspath(share)]' in mt)
 check("سكربت القالب بيتأكد من النتيجة وبيرجع فشل",
       "PG_VERSION" in mt and "return 1" in mt)
+check("build.bat بيلاقي pgsql لوحده",
+      "tools\\find_pgsql.py" in build and ":have_pgsql" in build)
+fp = os.path.join(ROOT, "tools", "find_pgsql.py")
+check("سكربت البحث عن pgsql موجود", os.path.exists(fp))
+fp_src = open(fp, encoding="utf-8").read()
+check("سكربت البحث بيفحص postgres.bki",
+      "postgres.bki" in fp_src and "bki_has_nul" in fp_src)
+check("سكربت البحث بيدوّر في Downloads",
+      "Downloads" in fp_src and "Desktop" in fp_src)
 check("initdb في سكربت القالب بـ locale=C", '"--locale=C"' in mt)
 check("سكربت القالب بيمسح متغيرات البيئة الموروثة", '"PGCLIENTENCODING"' in mt)
 
