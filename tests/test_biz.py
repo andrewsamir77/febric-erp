@@ -91,6 +91,24 @@ check("البيع من مخزن تاني مرفوض",
 listed = [r["id"] for r in erp.lots_for_sale(WH2)]
 check("اللوط مش ظاهر في قايمة البيع بتاعة مخزن تاني", lot_ready["id"] not in listed, listed)
 
+# ---------- الخام مايتباعش (قرار صاحب الشغل، 22 ديسمبر 2026) ----------
+erp.create_purchase("raw", "2026-12-14", SUP, DH, "INV-RAW", "", [
+    {"product_id": 2, "kilos": 50, "count_tops": 5, "price": 40}])
+lot_raw_fresh = db.query("SELECT id, lot_no FROM lots WHERE stage = 'raw' "
+                         "ORDER BY id DESC LIMIT 1")[0]
+check("الخام لسه خام فعلًا",
+      db.query("SELECT stage FROM lots WHERE id = %s", (lot_raw_fresh["id"],))[0]["stage"] == "raw")
+check("الخام مش ظاهر في قايمة البيع في أي مخزن",
+      all(lot_raw_fresh["id"] not in [r["id"] for r in erp.lots_for_sale(w)]
+          for w in (WH1, WH2, WH3)),
+      [r["lot_no"] for r in erp.lots_for_sale(WH1)])
+check("بيع لوط خام مرفوض",
+      err(erp.create_sale, "2026-12-14", CUS, 1, "cash", "S-RAW", "",
+          [{"lot_id": lot_raw_fresh["id"], "kilos": 5, "count_tops": 1, "price": 70}],
+          warehouse_id=WH1) is not None)
+check("الجاهز اللي جاي من خام بيتباع عادي",
+      lot_ready["id"] in [r["id"] for r in erp.lots_for_sale(WH1)])
+
 # ---------- مرتجع من العميل في مخزن غير اللي اللوط خرج منه ----------
 r1 = returns.create_customer_return("2026-12-13", CUS, 1, "RET-1", "", [
     {"lot_id": lot_ready["id"], "kilos": 10, "count_tops": 1, "price": 70}],
