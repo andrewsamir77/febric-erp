@@ -223,6 +223,25 @@ check("فيه STARTUPINFO بـ SW_HIDE كحزام تاني", "STARTF_USESHOWWIND
 check("الـ psql مش بيتشغّل كل ثانية وقت الإقلاع", "next_probe" in _src)
 check("recover ليها تهدئة علشان مايتعملش عشرين عملية ورا بعض", "_recover_at" in _src)
 
+# سجل تشغيل العمليات (تشخيص النوافذ السودا)
+_tmp_log = os.path.join(tempfile.mkdtemp(), "spawn.log")
+os.environ.pop(e.SPAWN_LOG_ENV, None)
+check("السجل مقفول افتراضيًا", e.spawn_log_path() == "")
+e._log_spawn(["C:/x/pg_ctl.exe"], 0x08000000, pid=42, rc=0)
+check("مفيش سجل من غير المتغير", not os.path.exists(_tmp_log))
+os.environ[e.SPAWN_LOG_ENV] = _tmp_log
+e._log_spawn(["C:/x/pg_ctl.exe"], 0x08000000, pid=42, rc=0)
+e._log_spawn(["C:/x/postgres.exe"], 0x00000208, pid=43)
+_lines = open(_tmp_log, encoding="utf-8").read().strip().splitlines()
+check("السجل بيكتب سطر لكل عملية", len(_lines) == 2, _lines)
+check("السطر فيه اسم العملية والأعلام والـ PID",
+      "pg_ctl.exe" in _lines[0] and "0x08000000" in _lines[0] and "pid=42" in _lines[0],
+      _lines[0])
+check("السطر التاني للـ postgres", "postgres.exe" in _lines[1], _lines[1])
+os.environ.pop(e.SPAWN_LOG_ENV, None)
+check("CREATE_NO_WINDOW مش بيتحط مع DETACHED_PROCESS",
+      (e._detach_flags() & e._CREATE_NO_WINDOW) == 0, hex(e._detach_flags()))
+
 print()
 print("FAILED: " + ", ".join(fails) if fails else "ALL PASSED")
 sys.exit(1 if fails else 0)

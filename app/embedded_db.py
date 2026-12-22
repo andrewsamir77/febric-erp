@@ -132,6 +132,41 @@ def _startupinfo():
     return si
 
 
+SPAWN_LOG_ENV = "FABRIC_SPAWN_LOG"
+
+
+def spawn_log_path():
+    """مسار سجل تشغيل العمليات. بيتفعّل بمتغير بيئة، ومقفول في التشغيل العادي.
+
+    ليه؟ علشان نثبت مين اللي بيفتح النوافذ السودا: البرنامج بيسجّل كل عملية
+    بيشغّلها بنفسه (الوقت + الاسم + الـ PID + الأعلام)، فأي نافذة بتظهر في وقت
+    مفيش فيه سطر في السجل ده مش من عندنا.
+    """
+    return (os.environ.get(SPAWN_LOG_ENV) or "").strip()
+
+
+def _log_spawn(args, flags, pid=None, rc=None):
+    """بيكتب سطر واحد لكل عملية بنشغّلها — بس لما FABRIC_SPAWN_LOG متظبّط."""
+    path = spawn_log_path()
+    if not path:
+        return
+    try:
+        exe = os.path.basename(str(args[0])) if args else "?"
+        parts = [time.strftime("%Y-%m-%d %H:%M:%S"), exe]
+        if flags:
+            parts.append("flags=0x%08X" % flags)
+        if pid is not None:
+            parts.append("pid=%s" % pid)
+        if rc is not None:
+            parts.append("rc=%s" % rc)
+        line = " ".join(parts) + "\n"
+        os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
+        with open(path, "a", encoding="utf-8") as f:
+            f.write(line)
+    except Exception:
+        pass
+
+
 def _hide(kwargs):
     """بيحط كل حاجة بتخفي النافذة على أي عملية كونسول."""
     flags = kwargs.get("creationflags") or 0
@@ -149,7 +184,9 @@ def _run(args, timeout=120, detach=False):
               "env": _child_env()}
     if flags:
         kwargs["creationflags"] = flags
-    return subprocess.run(args, **_hide(kwargs))
+    res = subprocess.run(args, **_hide(kwargs))
+    _log_spawn(args, flags, rc=getattr(res, "returncode", None))
+    return res
 
 
 def _run_detached(args, timeout=120):
@@ -167,7 +204,9 @@ def _run_detached(args, timeout=120):
     flags = _detach_flags()
     if flags:
         kwargs["creationflags"] = flags
-    return subprocess.run(args, **_hide(kwargs))
+    res = subprocess.run(args, **_hide(kwargs))
+    _log_spawn(args, flags, rc=getattr(res, "returncode", None))
+    return res
 
 
 def _has_nul(path, size=400000):
@@ -274,6 +313,7 @@ def _start_once(bindir, datadir, logpath):
         kwargs["stderr"] = log
         _proc = subprocess.Popen([exe, "-D", datadir, "-p", PORT,
                                   "-c", "listen_addresses=127.0.0.1"], **kwargs)
+        _log_spawn([exe], flags, pid=getattr(_proc, "pid", None))
     finally:
         try:
             log.close()
