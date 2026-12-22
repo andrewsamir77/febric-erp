@@ -145,24 +145,40 @@ def spawn_log_path():
     return (os.environ.get(SPAWN_LOG_ENV) or "").strip()
 
 
+def _spawn_line(args, flags, pid=None, rc=None):
+    exe = os.path.basename(str(args[0])) if args else "?"
+    parts = ["spawn:", exe]
+    if flags:
+        parts.append("flags=0x%08X" % flags)
+    if pid is not None:
+        parts.append("pid=%s" % pid)
+    if rc is not None:
+        parts.append("rc=%s" % rc)
+    return " ".join(parts)
+
+
 def _log_spawn(args, flags, pid=None, rc=None):
-    """بيكتب سطر واحد لكل عملية بنشغّلها — بس لما FABRIC_SPAWN_LOG متظبّط."""
+    """بيسجّل كل عملية بنشغّلها — في سجل التشغيل دايمًا، وفي ملف تاني لو اتطلب.
+
+    ليه؟ علشان أي نافذة كونسول تظهر (وقت الفتح أو والبرنامج شغال) يبقى فيه سطر
+    مقابله بالثانية. نافذة من غير سطر = مش من عندنا.
+
+    - سجل التشغيل: %LOCALAPPDATA%\AlGehanyTex\startup.log (موجود دايمًا)
+    - ملف إضافي لو FABRIC_SPAWN_LOG متظبّط على مسار
+    """
+    line = _spawn_line(args, flags, pid=pid, rc=rc)
+    try:
+        from app import startup_log
+        startup_log.write(line)
+    except Exception:
+        pass
     path = spawn_log_path()
     if not path:
         return
     try:
-        exe = os.path.basename(str(args[0])) if args else "?"
-        parts = [time.strftime("%Y-%m-%d %H:%M:%S"), exe]
-        if flags:
-            parts.append("flags=0x%08X" % flags)
-        if pid is not None:
-            parts.append("pid=%s" % pid)
-        if rc is not None:
-            parts.append("rc=%s" % rc)
-        line = " ".join(parts) + "\n"
         os.makedirs(os.path.dirname(path) or ".", exist_ok=True)
         with open(path, "a", encoding="utf-8") as f:
-            f.write(line)
+            f.write(time.strftime("%Y-%m-%d %H:%M:%S") + "  " + line + "\n")
     except Exception:
         pass
 

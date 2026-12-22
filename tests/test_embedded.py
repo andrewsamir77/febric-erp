@@ -227,8 +227,18 @@ check("recover ليها تهدئة علشان مايتعملش عشرين عمل
 _tmp_log = os.path.join(tempfile.mkdtemp(), "spawn.log")
 os.environ.pop(e.SPAWN_LOG_ENV, None)
 check("السجل مقفول افتراضيًا", e.spawn_log_path() == "")
+from app import startup_log as _sl
+_sl_before = 0
+try:
+    _sl_before = len(open(_sl.path(), encoding="utf-8").read().splitlines())
+except Exception:
+    pass
 e._log_spawn(["C:/x/pg_ctl.exe"], 0x08000000, pid=42, rc=0)
-check("مفيش سجل من غير المتغير", not os.path.exists(_tmp_log))
+check("مفيش ملف spawn.log من غير المتغير", not os.path.exists(_tmp_log))
+_sl_lines = open(_sl.path(), encoding="utf-8").read().splitlines()
+check("كل عملية بتتسجل في سجل التشغيل دايمًا",
+      len(_sl_lines) == _sl_before + 1 and "spawn: pg_ctl.exe" in _sl_lines[-1],
+      _sl_lines[-1] if _sl_lines else "")
 os.environ[e.SPAWN_LOG_ENV] = _tmp_log
 e._log_spawn(["C:/x/pg_ctl.exe"], 0x08000000, pid=42, rc=0)
 e._log_spawn(["C:/x/postgres.exe"], 0x00000208, pid=43)
