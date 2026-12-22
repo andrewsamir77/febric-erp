@@ -41,15 +41,6 @@ CODE_DEFS = {
     "sales_reps": ("sales_reps", [NAME, PHONE]),
     "expense_types": ("expense_types", [NAME]),
     "partners": ("partners", [NAME]),
-    "yarns": ("yarns", [NAME, ("kind", "النوع",
-                               [("قطن", "قطن"), ("بوليستر", "بوليستر"),
-                                ("مخلوط", "مخلوط"), ("فيسكوز", "فيسكوز")]),
-                        ("unit", "الوحدة", [("كيلو", "كيلو"), ("كونة", "كونة")]),
-                        ("notes", "ملاحظات")]),
-    "factories": ("factories", [NAME, ("kind", "نوع التصنيع",
-                                       [("weaving", "نسيج"), ("shaping", "تشكيل"),
-                                        ("finishing", "تجهيز")]),
-                                ADDRESS]),
 }
 
 HOME_KEY = "__home__"
@@ -341,27 +332,6 @@ class MainWindow(QMainWindow):
         if key == "samples":
             from app.ui.sample_screen import SampleScreen
             return SampleScreen(self.session)
-        if key == "yarn_purchase":
-            from app.ui.yarn_screens import YarnPurchaseScreen
-            return YarnPurchaseScreen(self.session)
-        if key == "yarn_issue":
-            from app.ui.yarn_screens import YarnMoveScreen
-            return YarnMoveScreen("issue", self.session)
-        if key == "yarn_return":
-            from app.ui.yarn_screens import YarnMoveScreen
-            return YarnMoveScreen("return", self.session)
-        if key == "yarn_balance":
-            from app.ui.yarn_screens import YarnBalanceScreen
-            return YarnBalanceScreen(self.session)
-        if key == "shaping_send":
-            from app.ui.shaping_screens import ShapingSendScreen
-            return ShapingSendScreen(self.session)
-        if key == "shaping_receipt":
-            from app.ui.shaping_screens import ShapingReceiptScreen
-            return ShapingReceiptScreen(self.session)
-        if key == "shaping_pricing":
-            from app.ui.shaping_screens import ShapingPricingScreen
-            return ShapingPricingScreen(self.session)
         if key == "stock_adjustment":
             from app.ui.adjustment_screen import AdjustmentScreen
             return AdjustmentScreen(self.session)
@@ -380,21 +350,6 @@ class MainWindow(QMainWindow):
         if key == "plan_orders":
             from app.ui.plan_screen import PlanScreen
             return PlanScreen(self.session, navigate=self.open_screen_with)
-        if key == "mfg_order":
-            from app.ui.mfg_screens import MfgOrderScreen
-            return MfgOrderScreen(self.session)
-        if key == "mfg_receipt":
-            from app.ui.mfg_screens import MfgReceiptScreen
-            return MfgReceiptScreen(self.session)
-        if key == "mfg_return":
-            from app.ui.mfg_screens import MfgReturnScreen
-            return MfgReturnScreen(self.session)
-        if key == "mfg_pricing":
-            from app.ui.mfg_screens import MfgPricingScreen
-            return MfgPricingScreen(self.session)
-        if key == "yarn_pricing":
-            from app.ui.yarn_screens import YarnPricingScreen
-            return YarnPricingScreen(self.session)
         if key == "stock_inquiry":
             return StockInquiryScreen(self.session)
         if key in ("stock_lot_ready", "stock_lot_raw", "stock_total_ready",

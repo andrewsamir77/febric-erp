@@ -7,8 +7,8 @@ from datetime import date, timedelta
 from decimal import Decimal
 
 from app import auth, db
-from app.services import (adjustment, cash, codes, context, dye, manufacturing,
-                          planning, purchases, returns, sales, shaping, yarn)
+from app.services import (adjustment, cash, codes, context, dye, planning,
+                          purchases, returns, sales)
 
 
 def _today(offset=0):
@@ -38,8 +38,6 @@ def seed():
     sup2 = codes.save("suppliers", None, {"name": "مورد الخيوط", "phone": "01000000002"})
     dh1 = codes.save("dyehouses", None, {"name": "مصبغة النور", "address": "المحلة"})
     dh2 = codes.save("dyehouses", None, {"name": "مجهّز النصر", "address": "طنطا"})
-    fac = codes.save("factories", None, {"name": "مصنع الأمل للنسيج", "kind": "weaving"})
-    shp = codes.save("factories", None, {"name": "تشكيل السلام", "kind": "shaping"})
     cus1 = codes.save("customers", None, {"name": "محل الأناقة", "phone": "01100000001"})
     cus2 = codes.save("customers", None, {"name": "بيت الأزياء", "phone": "01100000002"})
     rep = codes.save("sales_reps", None, {"name": "محمد عبد الله", "phone": "01200000001"})
@@ -107,19 +105,6 @@ def seed():
                           [{"product_id": products[1][0], "color_id": products[1][1],
                             "kilos": 120, "count_tops": 12}])
 
-    # تشكيل: إرسال واستلام مسعّر
-    send = shaping.create_send(_today(-6), shp, wh1, "تشكيل دفعة أولى",
-                               [{"lot_id": lots[3], "kilos": Decimal("100"),
-                                 "count_tops": 10}])
-    srec = shaping.create_receipt(_today(-5), shp, send["doc_id"], wh1, "SH-1001", "",
-                                  [{"lot_id": lots[3], "kilos": Decimal("95"),
-                                    "count_tops": 9, "shape_price": "4"}])
 
-    # خيوط: نمرة وشراء
-    yarn_id = codes.save("yarns", None, {"name": "نمرة 30", "kind": "قطن",
-                                         "unit": "كيلو"})
-    codes.save("yarns", None, {"name": "نمرة 40", "kind": "بوليستر", "unit": "كيلو"})
-    yp = yarn.create_purchase(_today(-22), sup2, wh1, "Y-1001", "", [
-        {"yarn_id": yarn_id, "kilos": Decimal("150"), "cones": 15}])
 
     return True

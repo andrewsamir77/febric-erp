@@ -3,9 +3,10 @@
 دي المصدر الوحيد لقايمة الشاشات. auth.SCREENS بتتبني من هنا، فشاشة
 الصلاحيات بتفضل متطابقة مع القوايم اللي المستخدم بيشوفها في البرنامج.
 
-القايمة الجانبية 7 أقسام زي برنامج العميل القديم، وكل قسم بيفتح
-قايمة فرعية بشاشته: مخزن الخام ومخزن الجاهز ومخزن الخيوط كل واحد
-فيهم حركته وتسعيره وتقارير رصيده لوحده.
+القايمة الجانبية 6 أقسام: الإعدادات، التكويد، مخزن الخام، مخزن الجاهز،
+التخطيط، التقارير — كل مخزن فيه حركته وتسعيره وتقارير رصيده لوحده.
+الخيوط والتصنيع والتشكيل اتشالوا من البرنامج (شغل العميل خام ← مصبغة ← جاهز
+أو شراء جاهز على طول).
 """
 
 APP_NAME = "نظام تجارة الأقمشة"
@@ -14,21 +15,18 @@ APP_TAGLINE = "تجارة الأقمشة بالجملة"
 # الأقسام السبعة في القايمة الجانبية بالترتيب
 SECTION_SETTINGS = "الإعدادات"
 SECTION_CODES = "التكويد"
-SECTION_YARN = "مخزن الخيوط"
 SECTION_RAW = "مخزن الخام"
 SECTION_READY = "مخزن الجاهز"
 SECTION_PLAN = "التخطيط"
 SECTION_REPORTS = "التقارير"
 
-SECTION_ORDER = [SECTION_SETTINGS, SECTION_CODES, SECTION_YARN,
-                 SECTION_RAW, SECTION_READY, SECTION_PLAN,
-                 SECTION_REPORTS]
+SECTION_ORDER = [SECTION_SETTINGS, SECTION_CODES, SECTION_RAW,
+                 SECTION_READY, SECTION_PLAN, SECTION_REPORTS]
 
 # وصف كل قسم في الشاشة الرئيسية
 SECTION_INFO = {
     SECTION_SETTINGS: "إعدادات البرنامج والمستخدمين والصلاحيات، والخزينة والمصروفات.",
     SECTION_CODES: "كل التكويد من هنا: أصناف وألوان، عملاء، موردين، مخازن، مصابغ، مناديب، خيوط.",
-    SECTION_YARN: "شراء الخيوط وصرفها ومرتجعها ورصيدها.",
     SECTION_RAW: "الخام: الوارد والمرتجع والتصنيع والتسوية والتحويل والبيع وتقارير رصيده.",
     SECTION_READY: "الجاهز: الوارد والصباغة والتشكيل والبيع وتقارير رصيده.",
     SECTION_PLAN: "تخطيط الأوامر والعينات.",
@@ -53,7 +51,7 @@ class Screen:
 # شاشات التكويد: بتتفتح من قسم «التكويد»
 CODE_SCREENS = ("products_colors", "suppliers", "customers", "warehouses",
                 "dyehouses", "branches", "sales_reps", "treasuries",
-                "expense_types", "partners", "yarns", "factories")
+                "expense_types", "partners")
 
 SCREENS = [
     Screen('settings', 'إعدادات البرنامج', SECTION_SETTINGS, None, True,
@@ -113,38 +111,11 @@ SCREENS = [
     Screen('partners', 'الشركاء', SECTION_CODES, None, True,
            'اسم الشريك',
            ),
-    Screen('yarns', 'الخيوط', SECTION_CODES, 19, True,
-           'النمرة ونوعها والوحدة، وإيقاف/تفعيل',
-           ),
-    Screen('factories', 'جهات التصنيع', SECTION_CODES, None, True,
-           'مصانع النسيج والتشكيل والتجهيز اللي بتاخد خيوط عهدة',
-           ),
-    Screen('yarn_purchase', 'شراء خيوط', SECTION_YARN, 20, True,
-           'وارد خيوط بالمخزن: كيلو وكونات وسعر الكيلو، والسعر بيتحدد في التسعير',
-           ),
-    Screen('yarn_issue', 'صرف خيوط للتصنيع', SECTION_YARN, 21, True,
-           'خروج الخيط من المخزن ودخول عهدة عند جهة التصنيع — بدون قيد',
-           ),
-    Screen('yarn_return', 'مرتجع خيوط من التصنيع', SECTION_YARN, 22, True,
-           'رجوع عهدة الخيط من جهة التصنيع للمخزن بنفس الكلفة',
-           ),
-    Screen('yarn_pricing', 'تسعير الخيوط', SECTION_YARN, None, True,
-           'وارد الخيوط اللي اتسجل بدون سعر — شغل المحاسبة',
-           ),
-    Screen('yarn_balance', 'رصيد الخيوط', SECTION_YARN, None, True,
-           'رصيد كل نمرة في المخزن وعند جهات التصنيع والقيمة، مع تصدير Excel',
-           ),
     Screen('po_raw', 'أمر شراء خام', SECTION_RAW, 9, True,
            'شراء خام من المورد وتوجيهه لمصبغة، وكل سطر بياخد لوط',
            ),
     Screen('ret_supplier_raw', 'مرتجع للمورد — خام', SECTION_RAW, 12, True,
            'رجوع خام للمورد من اللوط اللي عند المصبغة',
-           ),
-    Screen('mfg_order', 'أمر تصنيع', SECTION_RAW, 23, True,
-           'خروج الخام/الخيوط من المخزن لعهدة مصنع النسيج — قيد تحويل على 1330',
-           ),
-    Screen('mfg_receipt', 'استلام قماش من المصنع', SECTION_RAW, 24, True,
-           'لوط جديد لكل لون، الهالك على تكلفة الناتج، والقيد عند التسعير',
            ),
     Screen('raw_finishing', 'تحويل الخام لاستكمال التجهيز', SECTION_RAW, 34, True,
            'نقل لوط خام من مصبغة/مجهّز لجهة تانية — نفس منطق تحويل المصابغ (بلوط فرعي)',
@@ -170,9 +141,6 @@ SCREENS = [
     Screen('pricing_raw', 'تسعير الخام', SECTION_RAW, None, True,
            'أوامر شراء الخام اللي وصلت ولسه ما اتسعرتش — شغل المحاسبة',
            ),
-    Screen('mfg_pricing', 'تسعير التصنيع', SECTION_RAW, 25, True,
-           'أذون استلام القماش اللي لسه بدون أجرة — شغل المحاسبة',
-           ),
     Screen('stock_lot_raw', 'رصيد المخزن باللوط — الخام', SECTION_RAW, None, True,
            'كل لوط خام بالكيلو والعدد: في المخزن أو عند المصبغة',
            ),
@@ -194,15 +162,6 @@ SCREENS = [
     Screen('dye_update', 'تحديث الإضافات والتجهيز', SECTION_READY, 35, True,
            'إضافة بنود تكلفة على استلام مصبغة مسعّر — عكس القيد وإعادة تكلفة اللوط',
            ),
-    Screen('mfg_return', 'مرتجع لمصنع النسيج', SECTION_READY, 26, True,
-           'رجوع قماش للمصنع بعيوبه — مدين 2130 / دائن 1300',
-           ),
-    Screen('shaping_send', 'التشكيل — إرسال', SECTION_READY, 28, True,
-           'خروج قماش جاهز لعهدة جهة التشكيل — بدون قيد',
-           ),
-    Screen('shaping_receipt', 'التشكيل — استلام', SECTION_READY, 29, True,
-           'رجوع القماش من التشكيل بالأجرة، والهالك على الرصيد الراجع',
-           ),
     Screen('transfer_dye', 'تحويل بين المصابغ', SECTION_READY, 16, True,
            'نقل لوط خام من مصبغة لمصبغة قبل الاستلام',
            ),
@@ -211,9 +170,6 @@ SCREENS = [
            ),
     Screen('pricing_dye', 'تسعير المسابك', SECTION_READY, None, True,
            'الشغل اللي رجع من المصبغة ولسه ما اتسعرش — شغل المحاسبة',
-           ),
-    Screen('shaping_pricing', 'تسعير التشكيل', SECTION_READY, None, True,
-           'أذون استلام التشكيل اللي لسه بدون أجرة — شغل المحاسبة',
            ),
     Screen('stock_lot_ready', 'رصيد المخزن باللوط — الجاهز', SECTION_READY, None, True,
            'كل لوط جاهز/مصبوغ بالكيلو والعدد والمخزن',
@@ -259,36 +215,44 @@ BY_KEY = {s.key: s for s in SCREENS}
 # المجموعة الفاضية معناها الشاشات على طول تحت القسم من غير عنوان فرعي.
 NAV = [
     (SECTION_SETTINGS, [
-        ('', ['settings', 'users_admin', 'import']),
-        ('الخزينة والمصروفات', ['receipts', 'payments', 'expenses', 'partner_withdrawals', 'cheques']),
-        ('الأرصدة الافتتاحية', ['opening']),
+        ("", ["settings", "users_admin", "import"]),
+        ("الخزينة والمصروفات", ["receipts", "payments", "expenses",
+                                "partner_withdrawals", "cheques"]),
+        ("الأرصدة الافتتاحية", ["opening"]),
     ]),
     (SECTION_CODES, [
-        ('الأصناف والأطراف', ['products_colors', 'suppliers', 'customers', 'warehouses', 'dyehouses', 'branches', 'sales_reps', 'treasuries', 'expense_types', 'partners']),
-        ('الخيوط والتصنيع', ['yarns', 'factories']),
-    ]),
-    (SECTION_YARN, [
-        ('الحركة', ['yarn_purchase', 'yarn_issue', 'yarn_return']),
-        ('التسعير', ['yarn_pricing']),
-        ('الرصيد', ['yarn_balance']),
+        ("الأصناف والأطراف", ["products_colors", "suppliers", "customers",
+                              "warehouses", "dyehouses", "branches",
+                              "sales_reps", "treasuries", "expense_types",
+                              "partners"]),
     ]),
     (SECTION_RAW, [
-        ('الحركة', ['po_raw', 'ret_supplier_raw', 'mfg_order', 'mfg_receipt', 'raw_finishing', 'stock_adjustment', 'transfer_wh', 'sales_invoice', 'ret_customer', 'stock_revaluation', 'lot_edit', 'opening']),
-        ('التسعير', ['pricing_raw', 'mfg_pricing']),
-        ('الرصيد والتقارير', ['stock_lot_raw', 'stock_total_raw', 'stock_value_raw']),
+        ("الحركة", ["po_raw", "ret_supplier_raw", "raw_finishing",
+                    "stock_adjustment",
+                    "transfer_wh", "sales_invoice", "ret_customer",
+                    "stock_revaluation", "lot_edit", "opening"]),
+        ("التسعير", ["pricing_raw"]),
+        ("الرصيد والتقارير", ["stock_lot_raw", "stock_total_raw",
+                             "stock_value_raw"]),
     ]),
     (SECTION_READY, [
-        ('الحركة', ['po_ready', 'ret_supplier_ready', 'dye_receipt', 'dye_update', 'mfg_return', 'shaping_send', 'shaping_receipt', 'sales_invoice', 'ret_customer', 'stock_adjustment', 'transfer_wh', 'transfer_dye', 'stock_revaluation', 'opening']),
-        ('التسعير', ['pricing_ready', 'pricing_dye', 'shaping_pricing']),
-        ('الرصيد والتقارير', ['stock_lot_ready', 'stock_total_ready', 'stock_value_ready']),
+        ("الحركة", ["po_ready", "ret_supplier_ready", "dye_receipt",
+                    "dye_update", "sales_invoice",
+                    "ret_customer", "stock_adjustment", "transfer_wh",
+                    "transfer_dye", "stock_revaluation", "opening"]),
+        ("التسعير", ["pricing_ready", "pricing_dye"]),
+        ("الرصيد والتقارير", ["stock_lot_ready", "stock_total_ready",
+                             "stock_value_ready"]),
     ]),
     (SECTION_PLAN, [
-        ('', ['plan_orders', 'samples']),
+        ("", ["plan_orders", "samples"]),
     ]),
     (SECTION_REPORTS, [
-        ('المخزون', ['stock_lot_ready', 'stock_total_ready', 'stock_value_ready', 'stock_lot_raw', 'stock_total_raw', 'stock_value_raw', 'lot_card']),
-        ('الحسابات', ['financials', 'reports']),
-        ('تقارير إضافية', ['extra_reports']),
+        ("المخزون", ["stock_lot_ready", "stock_total_ready",
+                     "stock_value_ready", "stock_lot_raw", "stock_total_raw",
+                     "stock_value_raw", "lot_card"]),
+        ("الحسابات", ["financials", "reports"]),
+        ("تقارير إضافية", ["extra_reports"]),
     ]),
 ]
 

@@ -14,8 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app import auth, db
 from app.screens import (BY_KEY, NAV, SCREENS, SECTION_CODES, SECTION_ORDER,
                          SECTION_PLAN, SECTION_RAW, SECTION_READY,
-                         SECTION_REPORTS, SECTION_SETTINGS, SECTION_YARN,
-                         nav_sections)
+                         SECTION_REPORTS, SECTION_SETTINGS, nav_sections)
 
 fails = []
 
@@ -30,11 +29,11 @@ db.init_schema()
 auth_screens = dict(auth.SCREENS)
 
 # ---------- 1) الأقسام السبعة ----------
-check("سبعة أقسام بالترتيب",
-      SECTION_ORDER == [SECTION_SETTINGS, SECTION_CODES, SECTION_YARN,
-                        SECTION_RAW, SECTION_READY, SECTION_PLAN,
-                        SECTION_REPORTS], SECTION_ORDER)
-check("القايمة فيها سبع أقسام", len(NAV) == 7, len(NAV))
+check("ستة أقسام بالترتيب",
+      SECTION_ORDER == [SECTION_SETTINGS, SECTION_CODES, SECTION_RAW,
+                        SECTION_READY, SECTION_PLAN, SECTION_REPORTS],
+      SECTION_ORDER)
+check("القايمة فيها ستة أقسام", len(NAV) == 6, len(NAV))
 
 # ---------- 2) كل شاشة ظاهرة موجودة في القايمة ----------
 nav_keys = [k for _sec, groups in NAV for _g, keys in groups for k in keys]
@@ -74,19 +73,25 @@ check("البيع متاح من المخزنين", "sales_invoice" in ready and 
 check("مفيش قسم اسمه التسعير",
       not any(sec == "التسعير" for sec, _rows in NAV))
 check("تسعير الخام جوه مخزن الخام", "pricing_raw" in raw)
+check("مفيش تسعير تصنيع ولا تشكيل", "mfg_pricing" not in raw
+      and "shaping_pricing" not in ready)
 check("تسعير الجاهز جوه مخزن الجاهز", "pricing_ready" in ready)
 check("تسعير المسابك جوه مخزن الجاهز", "pricing_dye" in ready)
 
-# ---------- 7) الشاشات الأربعة المستنية قراره لسه موجودة ----------
-for key in ("yarn_pricing", "mfg_pricing", "shaping_pricing", "yarn_balance"):
-    check(f"الشاشة {key} لسه موجودة ومتاحة", key in nav_set and key in BY_KEY)
+# ---------- 7) الخيوط والتصنيع والتشكيل اتشالوا خلاص ----------
+gone = ("yarn_purchase", "yarn_issue", "yarn_return", "yarn_pricing",
+        "yarn_balance", "mfg_order", "mfg_receipt", "mfg_return", "mfg_pricing",
+        "shaping_send", "shaping_receipt", "shaping_pricing", "yarns",
+        "factories")
+for key in gone:
+    check(f"الشاشة {key} اتشالت", key not in BY_KEY and key not in nav_set)
 
 # ---------- 8) التكويد بقى شاشات فرعية مش شاشة واحدة ----------
 codes = {s.key for _g, screens in dict(nav_sections())[SECTION_CODES]
          for s in screens}
 check("التكويد فيه العملاء لوحدهم", "customers" in codes)
 check("التكويد فيه الموردين لوحدهم", "suppliers" in codes)
-check("التكويد فيه 12 شاشة", len(codes) == 12, len(codes))
+check("التكويد فيه 10 شاشات", len(codes) == 10, len(codes))
 
 print("")
 if fails:

@@ -1,7 +1,7 @@
 """قيمة المخزون: كل لوط بتكلفته، وحركة تكلفته (من فين جت الـ200 جنيه).
 
 التكلفة مش بتظهر في شاشة البيع — بتظهر هنا بس. الضغط على لوط بيوريك من أين
-جت تكلفته: الشراء، استلام المصبغة، إعادة التقييم، التشكيل، استلام التصنيع.
+جت تكلفته: الشراء، استلام المصبغة، أو إعادة التقييم.
 """
 
 from decimal import Decimal
@@ -111,30 +111,6 @@ def cost_movements(lot_id):
             "date": r["doc_date"], "source": "إعادة تقييم", "doc": str(r["sys_no"]),
             "kilos": r["kilos"], "cost": r["new_cost"],
             "note": f"من {r['old_cost']} إلى {r['new_cost']} — الفرق {r['diff_value']}"})
-
-    # 4) التشكيل: أجرة التشكيل على الكيلو
-    for r in db.query(
-            "SELECT d.doc_date, d.sys_no, d.serial, l.kilos, l.shape_price, "
-            "l.total_cost, l.cost_per_kg "
-            "FROM shaping_receipt_lines l JOIN shaping_receipts d ON d.id = l.doc_id "
-            "WHERE l.lot_id = %s AND l.cost_per_kg IS NOT NULL", (lot_id,)):
-        rows.append({
-            "date": r["doc_date"], "source": "تشكيل",
-            "doc": f"{r['sys_no']} / {r['serial']}" if r["serial"] else str(r["sys_no"]),
-            "kilos": r["kilos"], "cost": r["cost_per_kg"],
-            "note": f"أجرة {r['shape_price'] or 0}/كيلو، الإجمالي {r['total_cost']}"})
-
-    # 5) استلام التصنيع
-    for r in db.query(
-            "SELECT d.doc_date, d.sys_no, d.serial, l.kilos, l.mfg_price, "
-            "l.total_cost, l.cost_per_kg "
-            "FROM mfg_receipt_lines l JOIN mfg_receipts d ON d.id = l.doc_id "
-            "WHERE l.lot_id = %s AND l.cost_per_kg IS NOT NULL", (lot_id,)):
-        rows.append({
-            "date": r["doc_date"], "source": "استلام تصنيع",
-            "doc": f"{r['sys_no']} / {r['serial']}" if r["serial"] else str(r["sys_no"]),
-            "kilos": r["kilos"], "cost": r["cost_per_kg"],
-            "note": f"أجرة {r['mfg_price'] or 0}/كيلو، الإجمالي {r['total_cost']}"})
 
     rows.sort(key=lambda x: (str(x["date"]), str(x["source"])))
     return perm.hide_money(rows)

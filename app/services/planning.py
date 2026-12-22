@@ -35,9 +35,9 @@ def create_order(doc_date, customer_id, due_date, notes, lines):
         for ln in lines:
             cur.execute(
                 "INSERT INTO plan_order_lines(doc_id, product_id, color_id, kilos, "
-                "count_tops, mfg_order_id) VALUES (%s,%s,%s,%s,%s,%s)",
+                "count_tops) VALUES (%s,%s,%s,%s,%s)",
                 (doc_id, ln["product_id"], ln.get("color_id"), D(ln["kilos"]),
-                 int(ln.get("count_tops") or 0), ln.get("mfg_order_id")))
+                 int(ln.get("count_tops") or 0)))
         audit.record(cur, "create", "plan_orders", doc_id, str(sys_no),
                      f"{len(lines)} سطر")
     return {"sys_no": sys_no, "doc_id": doc_id}
@@ -56,11 +56,10 @@ def orders(limit=200):
 
 def order_lines(doc_id):
     return db.query(
-        "SELECT l.id, p.name AS product, co.name AS color, l.kilos, l.count_tops, "
-        "m.sys_no AS mfg_order FROM plan_order_lines l "
+        "SELECT l.id, p.name AS product, co.name AS color, l.kilos, l.count_tops "
+        "FROM plan_order_lines l "
         "JOIN products p ON p.id = l.product_id "
         "LEFT JOIN colors co ON co.id = l.color_id "
-        "LEFT JOIN manufacturing_orders m ON m.id = l.mfg_order_id "
         "WHERE l.doc_id = %s ORDER BY l.id", (doc_id,))
 
 

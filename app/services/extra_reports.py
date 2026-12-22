@@ -139,16 +139,7 @@ def waste(start, end):
         "FROM dye_receipts r JOIN dyehouses d ON d.id = r.dyehouse_id "
         "JOIN dye_receipt_lines l ON l.doc_id = r.id JOIN lots lt ON lt.id = l.lot_id "
         "WHERE r.priced AND r.doc_date BETWEEN %s AND %s GROUP BY d.name "
-        "UNION ALL "
-        "SELECT f.name AS party, 'مصنع' AS kind, count(DISTINCT o.id) AS docs, "
-        "COALESCE(sum(c.kilos), 0) AS in_k, COALESCE(sum(l.kilos), 0) AS out_k, "
-        "COALESCE(sum(c.kilos), 0) - COALESCE(sum(l.kilos), 0) AS waste, 0 AS waste_value "
-        "FROM manufacturing_orders o JOIN factories f ON f.id = o.factory_id "
-        "LEFT JOIN manufacturing_order_lines c ON c.doc_id = o.id "
-        "LEFT JOIN mfg_receipt_lines l ON l.doc_id IN "
-        "  (SELECT id FROM mfg_receipts WHERE order_id = o.id) "
-        "WHERE o.doc_date BETWEEN %s AND %s GROUP BY f.name "
-        "ORDER BY waste DESC", (start, end, start, end))
+        "ORDER BY waste DESC", (start, end))
     see = perm.can_see_prices()
     headers = ["الجهة", "النوع", "عدد المستندات", "الداخل", "الناتج", "الهالك كيلو",
                "نسبة الهالك %"]
@@ -202,7 +193,7 @@ def order_tracking(start, end, status=None):
     rows = db.query(
         "SELECT o.sys_no, c.name AS customer, o.doc_date, o.due_date, o.status, "
         "COALESCE(sum(l.kilos), 0) AS requested, "
-        "COALESCE(sum(CASE WHEN l.mfg_order_id IS NOT NULL THEN l.kilos ELSE 0 END), 0) "
+        "COALESCE(sum(CASE WHEN o.status = 'done' THEN l.kilos ELSE 0 END), 0) "
         "AS done "
         "FROM plan_orders o LEFT JOIN customers c ON c.id = o.customer_id "
         "LEFT JOIN plan_order_lines l ON l.doc_id = o.id "

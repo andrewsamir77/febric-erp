@@ -111,10 +111,36 @@ def _hidden_flags():
 
 
 def _detach_flags():
-    """للسيرفر نفسه: منفصل عن الكونسول (يعيش لو النافذة اتقفلت) ومن غير نافذة."""
+    """للسيرفر نفسه: منفصل عن الكونسول (يعيش لو النافذة اتقفلت).
+
+    ملاحظة مهمة: CREATE_NO_WINDOW بيتجاهله ويندوز لو اتحط مع DETACHED_PROCESS
+    (كده في التوثيق الرسمي)، فمابنحطوش مع بعض. DETACHED لوحده معناه إن العملية
+    بتتعمل من غير كونسول خالص، و SW_HIDE تحت بيمنع أي نافذة لو حصل عكس المتوقع.
+    """
     if os.name != "nt":
         return 0
-    return _DETACHED_PROCESS | _CREATE_NEW_PROCESS_GROUP | _CREATE_NO_WINDOW
+    return _DETACHED_PROCESS | _CREATE_NEW_PROCESS_GROUP
+
+
+def _startupinfo():
+    """SW_HIDE — حزام أمان تاني: بيخفي النافذة حتى لو الأعلام ما اشتغلتش."""
+    if os.name != "nt":
+        return None
+    si = subprocess.STARTUPINFO()
+    si.dwFlags |= subprocess.STARTF_USESHOWWINDOW
+    si.wShowWindow = 0          # SW_HIDE
+    return si
+
+
+def _hide(kwargs):
+    """بيحط كل حاجة بتخفي النافذة على أي عملية كونسول."""
+    flags = kwargs.get("creationflags") or 0
+    if os.name == "nt" and not flags:
+        kwargs["creationflags"] = _CREATE_NO_WINDOW
+    si = _startupinfo()
+    if si is not None:
+        kwargs["startupinfo"] = si
+    return kwargs
 
 
 def _run(args, timeout=120, detach=False):
@@ -123,7 +149,7 @@ def _run(args, timeout=120, detach=False):
               "env": _child_env()}
     if flags:
         kwargs["creationflags"] = flags
-    return subprocess.run(args, **kwargs)
+    return subprocess.run(args, **_hide(kwargs))
 
 
 def _run_detached(args, timeout=120):
@@ -141,7 +167,7 @@ def _run_detached(args, timeout=120):
     flags = _detach_flags()
     if flags:
         kwargs["creationflags"] = flags
-    return subprocess.run(args, **kwargs)
+    return subprocess.run(args, **_hide(kwargs))
 
 
 def _has_nul(path, size=400000):
@@ -237,6 +263,7 @@ def _start_once(bindir, datadir, logpath):
     flags = _detach_flags()
     if flags:
         kwargs["creationflags"] = flags
+    _hide(kwargs)
     try:
         os.makedirs(os.path.dirname(logpath), exist_ok=True)
     except Exception:
@@ -279,9 +306,15 @@ def _wait_ready(bindir, datadir, logpath, seconds=None):
     """بيستنى السيرفر يرد بنفسه. True لو جاهز، False لو الوقت خلص أو العملية ماتت."""
     seconds = READY_TIMEOUT if seconds is None else seconds
     deadline = time.time() + seconds
+    next_probe = 0.0
     while time.time() < deadline:
-        if _tcp_open() and _probe(bindir):
-            return True
+        if _tcp_open():
+            # psql عملية كونسول — بنشغّلها كل 3 ثواني مش كل ثانية،
+            # علشان مايبقاش فيه عشرين عملية ورا بعض وقت الإقلاع
+            if time.time() >= next_probe:
+                if _probe(bindir):
+                    return True
+                next_probe = time.time() + 3
         if _proc is not None and _proc.poll() is not None:
             return _probe(bindir)  # العملية قفلت — مفيش فايدة من الانتظار
         time.sleep(1)
@@ -402,13 +435,23 @@ def embedded_mode():
     return _bin_dir() is not None
 
 
+_recover_at = 0.0
+
+
 def recover():
     """بيحاول يشغّل قاعدة البيانات تاني بعد ما قطعت في نص الشغل.
 
     بيترجع True لو بقت شغالة وبترد. مفيش أي مسح لبيانات هنا.
+    محاولة واحدة كل 15 ثانية بالكتير — علشان لو القاعدة بتقع وترجع،
+    البرنامج مايشغّلش عشرين عملية كونسول ورا بعض في ثانية.
     """
+    global _recover_at
     if not embedded_mode():
         return False
+    now = time.time()
+    if now - _recover_at < 15:
+        return False
+    _recover_at = now
     bindir = _bin_dir()
     if not bindir:
         return False

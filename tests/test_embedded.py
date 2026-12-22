@@ -209,6 +209,20 @@ q = theme.qss()
 check("مفيش image: url فارغ في الاستايل", 'url("")' not in q)
 check("الأيقونات موجودة في الاستايل", "arrow_down.png" in q)
 
+
+# ---------- نوافذ الكونسول المخفية (شكوى العميل: نوافذ سودة وقت الفتح) ----------
+import io as _io
+_src = open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                         "app", "embedded_db.py"), encoding="utf-8").read()
+check("كل استدعاء subprocess.run بيمر على _hide", _src.count("subprocess.run(args, **_hide(kwargs))") == 2,
+      _src.count("subprocess.run(args, **_hide(kwargs))"))
+check("تشغيل السيرفر بيمر على _hide", "_hide(kwargs)\n    try:" in _src)
+check("DETACHED مش متحطوط مع CREATE_NO_WINDOW (ويندوز بيتجاهلها ساعتها)",
+      "_DETACHED_PROCESS | _CREATE_NEW_PROCESS_GROUP | _CREATE_NO_WINDOW" not in _src)
+check("فيه STARTUPINFO بـ SW_HIDE كحزام تاني", "STARTF_USESHOWWINDOW" in _src and "SW_HIDE" in _src)
+check("الـ psql مش بيتشغّل كل ثانية وقت الإقلاع", "next_probe" in _src)
+check("recover ليها تهدئة علشان مايتعملش عشرين عملية ورا بعض", "_recover_at" in _src)
+
 print()
 print("FAILED: " + ", ".join(fails) if fails else "ALL PASSED")
 sys.exit(1 if fails else 0)

@@ -44,7 +44,7 @@ class PlanScreen(QWidget):
             [("product", "product", None), ("color", "color", lambda v, r: v or "—"),
              ("kilos", "kilos", lambda v, r: qty(v)),
              ("count_tops", "count_tops", lambda v, r: v),
-             ("mfg_order", "mfg_order", lambda v, r: v or "—")],
+             ],
             load_docs=plan_svc.orders, load_lines=plan_svc.order_lines)
         self.tabs.addTab(self.history, "متابعة الطلبات")
         bar = QHBoxLayout()
