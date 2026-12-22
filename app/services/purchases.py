@@ -18,8 +18,18 @@ def _check_line(i, kilos, count, price, need_count=True):
         raise BusinessError(f"سطر {i}: الكيلو لازم يكون أكبر من صفر")
     if need_count and int(count) <= 0:
         raise BusinessError(f"سطر {i}: العدد لازم يكون أكبر من صفر")
-    if price is not None and D(price) < 0:
-        raise BusinessError(f"سطر {i}: السعر ما ينفعش يكون سالب")
+    if price is not None and D(price) <= 0:
+        raise BusinessError(f"سطر {i}: السعر لازم يكون أكبر من صفر")
+
+
+def _is_priced(value):
+    """السعر الصالح أكبر من صفر. الصفر أو الفاضي = لسه ما اتسعرش."""
+    if value is None or value == "":
+        return False
+    try:
+        return D(value) > 0
+    except Exception:
+        return False
 
 
 def _price_or_none(value):
@@ -45,7 +55,7 @@ def create_purchase(kind, doc_date, supplier_id, dest_id, serial, notes, lines):
         if not ln.get("product_id"):
             raise BusinessError(f"سطر {i}: اختار الصنف")
         _check_line(i, ln["kilos"], ln["count_tops"], ln.get("price"))
-    priced = all(ln.get("price") not in (None, "") for ln in lines)
+    priced = all(_is_priced(ln.get("price")) for ln in lines)
 
     with db.transaction() as cur:
         sys_no = docs.next_sys_no(cur, "purchases")
@@ -125,6 +135,10 @@ def set_prices(doc_id, prices):
             value = prices.get(row["id"])
             if value in (None, ""):
                 continue
+            if not _is_priced(value):
+                raise BusinessError(
+                    f"سطر اللوط {row['lot_no']}: السعر لازم يكون أكبر من صفر — "
+                    "سيب السطر فاضي لو لسه ما اتحددش، بس متحفظهوش بصفر.")
             price = price_of(value)
             priced_lines += 1
             if row["price"] is not None and D(row["price"]) == price:
@@ -142,8 +156,8 @@ def set_prices(doc_id, prices):
                                line_row["count_tops"], doc_line_id=row["lot_id"])
                     repo.mark_line_posted(cur, row["id"])
         left = int(db.query(
-            "SELECT COUNT(*) AS n FROM purchase_lines WHERE doc_id = %s AND price IS NULL",
-            (doc_id,))[0]["n"])
+            "SELECT COUNT(*) AS n FROM purchase_lines WHERE doc_id = %s "
+            "AND (price IS NULL OR price = 0)", (doc_id,))[0]["n"])
         if left == 0:
             repo.mark_priced(cur, doc_id, context.user_id())
         docs_repo.bump_version(cur, "purchases", doc_id)

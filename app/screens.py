@@ -17,7 +17,7 @@ SECTION_PRICING = "التسعير"
 
 class Screen:
     def __init__(self, key, title, section, number=None, built=True,
-                 summary="", planned=()):
+                 summary="", planned=(), hidden=False):
         self.key = key
         self.title = title
         self.section = section
@@ -25,26 +25,43 @@ class Screen:
         self.built = built
         self.summary = summary
         self.planned = list(planned)
+        # hidden: الشاشة موجودة وصلاحياتها شغالة، بس مش ظاهرة في القايمة —
+        # بتتفتح من شاشة أب زي «تكويد»
+        self.hidden = hidden
 
+
+# شاشات التكويد: بتتفتح كلها من «تكويد» مش من القايمة
+CODE_SCREENS = ("products_colors", "suppliers", "customers", "warehouses",
+                "dyehouses", "branches", "sales_reps", "treasuries",
+                "expense_types", "partners", "yarns", "factories")
 
 SCREENS = [
+    Screen("codes_home", "تكويد", SECTION_CODES, 1, True,
+           "كل شاشات التكويد من مكان واحد: أصناف وألوان، عملاء، موردين، مخازن، "
+           "مصابغ، فروع، خيوط…"),
     Screen("products_colors", "المنتجات والألوان", SECTION_CODES, 1, True,
-           "المنتج واللون، كل واحد في تبويب منفصل"),
-    Screen("suppliers", "الموردين", SECTION_CODES, 2, True, "الاسم والتليفون"),
-    Screen("customers", "العملاء", SECTION_CODES, 3, True, "الاسم والتليفون"),
-    Screen("warehouses", "المخازن", SECTION_CODES, 4, True, "الاسم والعنوان"),
-    Screen("dyehouses", "المصابغ", SECTION_CODES, 5, True, "الاسم والعنوان"),
-    Screen("branches", "الفروع", SECTION_CODES, 6, True, "اسم الفرع"),
-    Screen("sales_reps", "مناديب البيع", SECTION_CODES, 7, True, "الاسم والتليفون"),
+           "المنتج واللون، كل واحد في تبويب منفصل", hidden=True),
+    Screen("suppliers", "الموردين", SECTION_CODES, 2, True, "الاسم والتليفون",
+           hidden=True),
+    Screen("customers", "العملاء", SECTION_CODES, 3, True, "الاسم والتليفون",
+           hidden=True),
+    Screen("warehouses", "المخازن", SECTION_CODES, 4, True, "الاسم والعنوان",
+           hidden=True),
+    Screen("dyehouses", "المصابغ", SECTION_CODES, 5, True, "الاسم والعنوان",
+           hidden=True),
+    Screen("branches", "الفروع", SECTION_CODES, 6, True, "اسم الفرع", hidden=True),
+    Screen("sales_reps", "مناديب البيع", SECTION_CODES, 7, True, "الاسم والتليفون",
+           hidden=True),
     Screen("treasuries", "الخزائن", SECTION_CODES, None, True,
-           "اسم الخزينة ونوعها: نقدية / شيكات / بنك"),
+           "اسم الخزينة ونوعها: نقدية / شيكات / بنك", hidden=True),
     Screen("expense_types", "أنواع المصروفات", SECTION_CODES, None, True,
-           "زكاة، إيجار، غاز، كهرباء… المستخدم بيضيفها"),
-    Screen("partners", "الشركاء", SECTION_CODES, None, True, "اسم الشريك"),
+           "زكاة، إيجار، غاز، كهرباء… المستخدم بيضيفها", hidden=True),
+    Screen("partners", "الشركاء", SECTION_CODES, None, True, "اسم الشريك",
+           hidden=True),
     Screen("yarns", "الخيوط", SECTION_CODES, 19, True,
-           "النمرة ونوعها والوحدة، وإيقاف/تفعيل"),
+           "النمرة ونوعها والوحدة، وإيقاف/تفعيل", hidden=True),
     Screen("factories", "جهات التصنيع", SECTION_CODES, None, True,
-           "مصانع النسيج والتشكيل والتجهيز اللي بتاخد خيوط عهدة"),
+           "مصانع النسيج والتشكيل والتجهيز اللي بتاخد خيوط عهدة", hidden=True),
 
     Screen("po_ready", "أمر شراء منتج جاهز", SECTION_MOVE, 8, True,
            "شراء توبات جاهزة من المورد ودخولها مخزن، وكل سطر بياخد لوط"),
@@ -128,8 +145,24 @@ SCREENS = [
            "تسويات المخازن، كارت الخامة، وحجم المبيعات"),
     Screen("reports", "كشوف الحساب والمخازن", SECTION_REPORTS, None, True,
            "كشوف الموردين والمصابغ والعملاء والمناديب وحركة المخازن"),
+    # اتقسمت لست شاشات بطلب العميل — القديمة مخفية وبتتفتحش من القايمة
     Screen("stock_inquiry", "استعلام المخزون", SECTION_REPORTS, None, True,
-           "الكيلو والعدد لكل صنف/لون/مخزن بدل الجرد، مع تصدير Excel"),
+           "الكيلو والعدد لكل صنف/لون/مخزن بدل الجرد، مع تصدير Excel",
+           hidden=True),
+    Screen("stock_lot_ready", "رصيد المخزن باللوط — الجاهز", SECTION_REPORTS,
+           None, True,
+           "كل لوط جاهز/مصبوغ بالكيلو والعدد والمخزن"),
+    Screen("stock_total_ready", "رصيد المخزن مجمّع — الجاهز", SECTION_REPORTS,
+           None, True,
+           "إجمالي كل صنف ولون من غير تفصيل اللوطات"),
+    Screen("stock_value_ready", "قيمة المخزن — الجاهز", SECTION_REPORTS, None,
+           True, "كل لوط جاهز بتكلفته؛ اضغط على اللوط تشوف حركة تكلفته"),
+    Screen("stock_lot_raw", "رصيد المخزن باللوط — الخام", SECTION_REPORTS, None,
+           True, "كل لوط خام بالكيلو والعدد: في المخزن أو عند المصبغة"),
+    Screen("stock_total_raw", "رصيد المخزن مجمّع — الخام", SECTION_REPORTS, None,
+           True, "إجمالي الخام لكل صنف ولون من غير تفصيل اللوطات"),
+    Screen("stock_value_raw", "قيمة المخزن — الخام", SECTION_REPORTS, None, True,
+           "كل لوط خام بتكلفته؛ اضغط على اللوط تشوف حركة تكلفته"),
     Screen("yarn_balance", "رصيد الخيوط", SECTION_REPORTS, None, True,
            "رصيد كل نمرة في المخزن وعند جهات التصنيع والقيمة، مع تصدير Excel"),
     Screen("lot_card", "كارت اللوط", SECTION_REPORTS, None, True,

@@ -61,21 +61,15 @@ class PurchaseScreen(QWidget):
              ("doc_date", "doc_date", None), ("party", "party", None),
              ("dest", "dest", None), ("kilos", "kilos", lambda v, r: qty(v)),
              ("count", "count_tops", lambda v, r: v),
-             ("total", "total", lambda v, r: money(v)),
-             ("priced", "priced", lambda v, r: "" if v is None or v else "ناقص سعر")],
-            (["الصنف", "اللون", "اللوط", "كيلو", "عدد", "السعر", "الإجمالي"]
-             if kind == "ready" else
-             ["الصنف", "اللوط", "كيلو", "عدد", "السعر", "الإجمالي"]),
+             ("priced", "priced", lambda v, r: "مسعّر" if v else "ناقص سعر")],
+            (["الصنف", "اللون", "اللوط", "كيلو", "عدد"] if kind == "ready" else
+             ["الصنف", "اللوط", "كيلو", "عدد"]),
             ([("product", "product", None), ("color", "color", lambda v, r: v or "—"),
               ("lot", "lot_no", None), ("kilos", "kilos", lambda v, r: qty(v)),
-              ("count", "count_tops", lambda v, r: v),
-              ("price", "price", lambda v, r: money(v)),
-              ("total", "total", lambda v, r: money(v))] if kind == "ready" else
+              ("count", "count_tops", lambda v, r: v)] if kind == "ready" else
              [("product", "product", None),
               ("lot", "lot_no", None), ("kilos", "kilos", lambda v, r: qty(v)),
-              ("count", "count_tops", lambda v, r: v),
-              ("price", "price", lambda v, r: money(v)),
-              ("total", "total", lambda v, r: money(v))]),
+              ("count", "count_tops", lambda v, r: v)]),
             load_docs=lambda: erp.purchase_docs(kind),
             load_lines=erp.purchase_lines,
             print_title=("أمر شراء منتج جاهز" if kind == "ready"
@@ -155,10 +149,6 @@ class PurchaseScreen(QWidget):
         line.addWidget(QLabel("عدد"))
         self.count = count_spin()
         line.addWidget(self.count)
-        self.price_label = QLabel("سعر الكيلو")
-        line.addWidget(self.price_label)
-        self.price = price_spin()
-        line.addWidget(self.price)
         self.btn_add = QPushButton("إضافة سطر")
         self.btn_add.setObjectName("Primary")
         self.btn_add.clicked.connect(self.add_line)
@@ -166,9 +156,9 @@ class PurchaseScreen(QWidget):
         line.addStretch(1)
         lay.addLayout(line)
 
-        self.grid = table(["#", "الصنف", "اللون", "كيلو", "عدد", "سعر الكيلو",
-                           "الإجمالي"] if self.kind == "ready" else
-                          ["#", "الصنف", "كيلو", "عدد", "سعر الكيلو", "الإجمالي"])
+        self.grid = table(["#", "الصنف", "اللون", "كيلو", "عدد"]
+                          if self.kind == "ready" else
+                          ["#", "الصنف", "كيلو", "عدد"])
         lay.addWidget(self.grid, 1)
 
         foot = QHBoxLayout()
@@ -176,18 +166,11 @@ class PurchaseScreen(QWidget):
         self.btn_del.clicked.connect(self.del_line)
         foot.addWidget(self.btn_del)
         foot.addStretch(1)
-        self.total_lbl = QLabel("الإجمالي: 0.00 ج.م")
-        self.total_lbl.setStyleSheet("font-size:15px; font-weight:700;")
-        foot.addWidget(self.total_lbl)
         self.btn_save = QPushButton("حفظ الفاتورة")
         self.btn_save.setObjectName("Primary")
         self.btn_save.setMinimumHeight(34)
         self.btn_save.clicked.connect(self.save)
         foot.addWidget(self.btn_save)
-        self.btn_price = QPushButton("تسعير مستند محفوظ")
-        self.btn_price.setToolTip("لأوامر الشراء اللي اتسجلت بالكميات بس ولسه بدون سعر")
-        self.btn_price.clicked.connect(self.open_pricing)
-        foot.addWidget(self.btn_price)
         lay.addLayout(foot)
 
         hint = QLabel(
@@ -199,12 +182,9 @@ class PurchaseScreen(QWidget):
         hint.setWordWrap(True)
         lay.addWidget(hint)
 
-        if not self.see_prices:
-            self.price.setVisible(False)
-            self.price_label.setVisible(False)
-            hint.setText("بنسجل الكميات بس. السعر بيتحدد بعد كده من اللي معاه "
-                         "صلاحية الأسعار.")
-        self.btn_price.setVisible(self.see_prices)
+        hint.setText("بنسجل الكميات بس — مفيش أسعار في الشاشة دي. السعر بيتحدد في "
+                     "شاشة «تسعير» من اللي معاه صلاحية الأسعار، ومستند من غير سعر "
+                     "مايدخلش المخزن ولا كشف المورد.")
         if not self.can_edit:
             for w in (self.btn_add, self.btn_save, self.btn_del):
                 w.setEnabled(False)
@@ -222,7 +202,7 @@ class PurchaseScreen(QWidget):
         if not pid:
             QMessageBox.warning(self, "تنبيه", "اختار الصنف")
             return
-        k, c, p = self.kilos.value(), self.count.value(), self.price.value()
+        k, c = self.kilos.value(), self.count.value()
         if k <= 0:
             QMessageBox.warning(self, "تنبيه", "اكتب الكيلو")
             return
@@ -230,13 +210,12 @@ class PurchaseScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", "اكتب العدد")
             return
         color_id = self.color.currentData() if self.color else None
-        price_value = Decimal(str(p)) if self.see_prices else None
         self.lines.append({"product_id": pid,
                            "product": self.product.currentText(),
                            "color_id": color_id,
                            "color": self.color.currentText() if color_id else "",
                            "kilos": Decimal(str(k)), "count_tops": c,
-                           "price": price_value})
+                           "price": None})
         self.kilos.setValue(0)
         self.count.setValue(0)
         self.fill_lines()
@@ -249,17 +228,12 @@ class PurchaseScreen(QWidget):
 
     def fill_lines(self):
         self.grid.setRowCount(len(self.lines))
-        total = Decimal("0")
         for i, ln in enumerate(self.lines, 1):
-            line_total = dec(ln["kilos"]) * dec(ln["price"])
-            total += line_total
             row = [i, ln["product"]]
             if self.kind == "ready":
                 row.append(ln["color"] or "—")
-            row += [qty(ln["kilos"]), ln["count_tops"], money(ln["price"]),
-                    money(line_total)]
+            row += [qty(ln["kilos"]), ln["count_tops"]]
             put_row(self.grid, i - 1, row)
-        self.total_lbl.setText(f"الإجمالي: {money(total)} ج.م")
 
     # ---------- الحفظ ----------
     def save(self):
@@ -287,35 +261,16 @@ class PurchaseScreen(QWidget):
         self.notes.clear()
         self.history.refresh()
 
-    def open_pricing(self):
-        """نافذة تسعير أمر شراء محفوظ من غير سعر."""
-        if not self.see_prices:
-            return
-        try:
-            docs = erp.unpriced_docs(self.kind)
-        except Exception as ex:
-            show_error(self, "خطأ", ex)
-            return
-        if not docs:
-            QMessageBox.information(self, "تمام", "مفيش أوامر شراء ناقصة سعر.")
-            return
-        dlg = PricingDialog(self.kind, docs, self)
-        if dlg.exec() == QDialog.DialogCode.Accepted:
-            self.history.refresh()
-
     def offer_print(self, res, serial):
         """سؤال «عايز تطبع؟»: المستند A4 + ملصق لكل توب (للجاهز)."""
         header = [("الرقم الآلي", res["sys_no"]), ("رقم الفاتورة", serial or "—"),
                   ("التاريخ", str(self.date.date().toPython())),
                   ("المورد", self.supplier.currentText())]
-        rows = [[ln["product"], ln["color"] or "—", qty(ln["kilos"]), ln["count_tops"],
-                 money(ln["price"])] for ln in self.lines]
-        total = sum((dec(ln["kilos"]) * dec(ln["price"]) for ln in self.lines),
-                    Decimal("0"))
+        rows = [[ln["product"], ln["color"] or "—", qty(ln["kilos"]), ln["count_tops"]]
+                for ln in self.lines]
         print_flow.after_save(
             self, "أمر شراء منتج جاهز" if self.kind == "ready" else "أمر شراء خام",
-            header, ["الصنف", "اللون", "كيلو", "عدد", "سعر الكيلو"], rows,
-            ["الإجمالي", "", "", "", money(total)])
+            header, ["الصنف", "اللون", "كيلو", "عدد"], rows, [])
         # ملصق لكل توب (Zebra 100×70 مم) — بيتفتح في المتصفح للطبع على درايفر Zebra
         self.offer_labels(res)
 

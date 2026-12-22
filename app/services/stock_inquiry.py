@@ -52,3 +52,66 @@ def filters():
         "colors": db.query("SELECT id, name FROM colors WHERE active ORDER BY name"),
         "warehouses": db.query("SELECT id, name FROM warehouses WHERE active ORDER BY name"),
     }
+
+RAW_AT_DYEH = (
+    "SELECT p.name AS product, COALESCE(c.name, '—') AS color, l.lot_no, "
+    "'مصبغة: ' || d.name AS warehouse, l.kilos, l.count_tops, l.cost_per_kg, "
+    "l.kilos * COALESCE(l.cost_per_kg, 0) AS value "
+    "FROM lots l JOIN products p ON p.id = l.product_id "
+    "LEFT JOIN colors c ON c.id = l.color_id "
+    "JOIN dyehouses d ON d.id = l.dyehouse_id "
+    "WHERE l.status = 'active' AND l.stage = 'raw' AND l.received = FALSE "
+    "AND l.kilos > 0"
+)
+
+
+def rows_for(stage=None, warehouse_id=None):
+    """سطور الرصيد حسب النوع: None = كل حاجة، 'ready' جاهز ومصبوغ، 'raw' خام.
+
+    الخام بيشمل اللي في المخزن واللي لسه عند المصابغ (بكيلوه عند المصبغة).
+    """
+    if stage == "raw":
+        sql = RAW_AT_DYEH
+        params = []
+        rows = db.query(sql, tuple(params))
+        # الخام اللي في مخزن فعلي كمان
+        sql2 = BASE_SQL + " AND l.stage = 'raw'"
+        params2 = []
+        if warehouse_id:
+            sql2 += " AND b.warehouse_id = %s"
+            params2.append(warehouse_id)
+        rows = list(db.query(sql2, tuple(params2))) + list(rows)
+        return perm.hide_money(rows)
+    sql = BASE_SQL
+    params = []
+    if stage == "ready":
+        sql += " AND l.stage IN ('ready', 'dyed')"
+    if warehouse_id:
+        sql += " AND b.warehouse_id = %s"
+        params.append(warehouse_id)
+    sql += " ORDER BY p.name, c.name, l.lot_no, w.name"
+    return perm.hide_money(db.query(sql, tuple(params)))
+
+
+def totals(rows):
+    kilos = sum((D(r["kilos"]) for r in rows), Decimal("0"))
+    count = sum((int(r["count_tops"] or 0) for r in rows), 0)
+    value = None
+    if perm.can_see_prices():
+        value = sum((D(r["value"] or 0) for r in rows), Decimal("0"))
+    return {"kilos": kilos, "count_tops": count, "value": value}
+
+
+def grouped(rows):
+    """تجميع بنفس الصنف واللون (من غير لوطات) — لشاشة الرصيد المجمّع."""
+    out = {}
+    for r in rows:
+        key = (r["product"], r["color"])
+        cur = out.setdefault(key, {"product": r["product"], "color": r["color"],
+                                   "kilos": Decimal("0"), "count_tops": 0,
+                                   "value": Decimal("0"), "lots": 0})
+        cur["kilos"] += D(r["kilos"])
+        cur["count_tops"] += int(r["count_tops"] or 0)
+        cur["value"] += D(r["value"] or 0)
+        cur["lots"] += 1
+    return [out[k] for k in sorted(out)]

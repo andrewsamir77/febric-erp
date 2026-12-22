@@ -151,7 +151,8 @@ class HomePage(QWidget):
         self.lay.addWidget(box)
 
         for section in (SECTION_CODES, SECTION_MOVE):
-            cards = [s for s in in_section(section) if session.can_view(s.key)]
+            cards = [s for s in in_section(section)
+                     if not s.hidden and session.can_view(s.key)]
             if not cards:
                 continue
             head = QLabel(section)

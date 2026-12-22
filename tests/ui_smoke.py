@@ -126,12 +126,15 @@ qt.processEvents()
 check("قايمة البيع في الفرع فيها اللوط الفرعي بس",
       [ss.lots[i]["lot_no"] for i in range(len(ss.lots))] == ["P0001/1#1"],
       [l["lot_no"] for l in ss.lots])
-# مسح الباركود بيختار اللوط لوحده (§6.3)
-ss.lot.setCurrentIndex(0)
+# كتابة رقم اللوط + Enter بتختار اللوط (مفيش قايمة لوطات)
 ss.scan.setText("  p0001/1#1  ")
 ss.scan_lot()
-check("مسح الباركود اختار اللوط الصح",
-      ss.lot.currentData() == sub[0]["id"], ss.lot.currentData())
+check("كتابة رقم اللوط اختارت اللوط الصح",
+      ss.current_lot_id == sub[0]["id"], ss.current_lot_id)
+check("مفيش قايمة لوطات في شاشة البيع", not hasattr(ss, "lot"))
+check("المتاح ظاهر بعد اختيار اللوط", "فاضل" in ss.lot_hint.text(), ss.lot_hint.text())
+check("التكلفة مش ظاهرة في شاشة البيع",
+      "التكلفة" not in ss.lot_hint.text(), ss.lot_hint.text())
 ss.scan.setText("P9999/9")
 ss.scan_lot()
 check("باركود لوط مش موجود بيقول للمستخدم",

@@ -160,7 +160,8 @@ class MainWindow(QMainWindow):
         self.add_nav_item(HOME_KEY, "الرئيسية", header=False)
         for section in section_order():
             cards = [s for s in SCREENS
-                     if s.section == section and self.session.can_view(s.key)]
+                     if s.section == section and not s.hidden
+                     and self.session.can_view(s.key)]
             if not cards:
                 continue
             self.add_nav_item(None, section, header=True)
@@ -219,6 +220,9 @@ class MainWindow(QMainWindow):
         return page
 
     def build_page(self, key):
+        if key == "codes_home":
+            from app.ui.codes_home import CodesHome
+            return CodesHome(self.session, self.build)
         from app import trial as _trial
         if _trial.blocked(key):
             from PySide6.QtWidgets import QLabel, QVBoxLayout, QWidget
@@ -346,6 +350,16 @@ class MainWindow(QMainWindow):
             return YarnPricingScreen(self.session)
         if key == "stock_inquiry":
             return StockInquiryScreen(self.session)
+        if key in ("stock_lot_ready", "stock_lot_raw", "stock_total_ready",
+                   "stock_total_raw", "stock_value_ready", "stock_value_raw"):
+            from app.ui.stock_screens import StockByLotScreen, StockTotalScreen
+            from app.ui.stock_value_screen import StockValueScreen
+            stage = "raw" if key.endswith("_raw") else "ready"
+            if key.startswith("stock_lot_"):
+                return StockByLotScreen(self.session, stage)
+            if key.startswith("stock_total_"):
+                return StockTotalScreen(self.session, stage)
+            return StockValueScreen(self.session, stage)
         if key == "treasuries":
             return TreasuryWidget(edit)
         if key == "extra_reports":

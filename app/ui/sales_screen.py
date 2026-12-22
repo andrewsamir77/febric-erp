@@ -111,18 +111,15 @@ class SalesScreen(QWidget):
 
         line = QHBoxLayout()
         line.setSpacing(8)
-        line.addWidget(QLabel("باركود اللوط"))
+        line.addWidget(QLabel("رقم اللوط"))
         self.scan = QLineEdit()
-        self.scan.setFixedWidth(150)
-        self.scan.setPlaceholderText("امسح هنا")
-        self.scan.setToolTip("امسح باركود التوب أو اكتب رقم اللوط واضغط Enter")
+        self.scan.setFixedWidth(180)
+        self.scan.setPlaceholderText("اكتب رقم اللوط واضغط Enter")
+        self.scan.setToolTip("اكتب رقم اللوط (أو امسح الباركود) واضغط Enter — "
+                             "مفيش قايمة لوطات")
         self.scan.returnPressed.connect(self.scan_lot)
         line.addWidget(self.scan)
-        line.addWidget(QLabel("اللوط"))
-        self.lot = QComboBox()
-        self.lot.setMinimumWidth(360)
-        self.lot.currentIndexChanged.connect(self.show_lot)
-        line.addWidget(self.lot)
+        self.current_lot_id = None
         line.addWidget(QLabel("كيلو"))
         self.kilos = kilos_spin()
         line.addWidget(self.kilos)
@@ -190,47 +187,42 @@ class SalesScreen(QWidget):
         self.customer_code.setText(str(cid) if cid else "")
 
     def load_lots(self):
+        """بنجهّز لوطات المخزن في الذاكرة، والاختيار بقى بكتابة الرقم مش بقايمة."""
         wid = self.warehouse.currentData()
         self.lots = erp.lots_for_sale(wid) if wid else []
-        self.lot.blockSignals(True)
-        self.lot.clear()
-        for l in self.lots:
-            label = (f"{l['lot_no']} — {l['product']}"
-                     f"{' / ' + l['color'] if l['color'] else ''}"
-                     f" — متاح {qty(l['kilos_available'])} كيلو، "
-                     f"{l['count_available']} توب")
-            self.lot.addItem(label, l["id"])
-        self.lot.blockSignals(False)
+        self.current_lot_id = None
         if not wid:
-            self.lot_hint.setText("اختار المخزن الأول علشان تظهر اللوطات اللي فيه.")
+            self.lot_hint.setText("اختار المخزن الأول.")
         elif not self.lots:
             self.lot_hint.setText("مفيش لوطات متاحة في المخزن ده.")
         else:
-            self.show_lot()
+            self.lot_hint.setText("اكتب رقم اللوط واضغط Enter، ويظهر لك الصنف والمتاح.")
 
     def scan_lot(self):
-        """قراءة باركود اللوط في فاتورة البيع: بيختار اللوط من القايمة لوحده."""
+        """كتابة رقم اللوط (أو مسح الباركود) + Enter: بيختار اللوط ويوري المتاح."""
         code = self.scan.text().strip().replace(" ", "")
         self.scan.clear()
         if not code:
             return
-        for i, l in enumerate(self.lots):
+        for l in self.lots:
             if str(l["lot_no"]).replace(" ", "").upper() == code.upper():
-                self.lot.setCurrentIndex(i)
+                self.current_lot_id = l["id"]
                 self.show_lot()
                 return
+        self.current_lot_id = None
         self.lot_hint.setText(f"اللوط {code} مش موجود في المخزن المختار.")
 
     def current_lot(self):
-        lid = self.lot.currentData()
-        return next((l for l in self.lots if l["id"] == lid), None)
+        return next((l for l in self.lots if l["id"] == self.current_lot_id), None)
 
     def show_lot(self):
         lot = self.current_lot()
         if lot:
+            color = f" / {lot['color']}" if lot.get("color") else ""
             self.lot_hint.setText(
-                f"المتاح في اللوط {lot['lot_no']}: {qty(lot['kilos_available'])} كيلو، "
-                f"{lot['count_available']} توب، التكلفة {money(lot['cost_per_kg'])} ج.م/كيلو")
+                f"اللوط {lot['lot_no']} — {lot['product']}{color} — "
+                f"فاضل {qty(lot['kilos_available'])} كيلو، "
+                f"{lot['count_available']} توب")
 
     def add_line(self):
         lot = self.current_lot()

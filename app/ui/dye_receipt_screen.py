@@ -260,7 +260,7 @@ class DyeReceiptScreen(QWidget):
         total = Decimal("0")
         for i, ln in enumerate(self.lines, 1):
             # نفس حساب الحفظ: تكلفة الخام كله + الصباغة + التعبئة
-            raw_cost = ln["lot_kilos"] * ln["lot_cpk"]
+            raw_cost = ln["raw_kilos"] * ln["lot_cpk"]
             dye_cost = ln["raw_kilos"] * dec(ln["dye_price"])
             pack_cost = Decimal(ln["count_tops"]) * dec(ln["pack_price"])
             line_total = raw_cost + dye_cost + pack_cost
@@ -287,8 +287,15 @@ class DyeReceiptScreen(QWidget):
         except Exception as ex:
             show_error(self, "خطأ", ex)
             return
-        QMessageBox.information(self, "تم الحفظ",
-                                f"اتحفظ إذن الاستلام برقم آلي {res['sys_no']}.")
+        msg = f"اتحفظ إذن الاستلام برقم آلي {res['sys_no']}."
+        left = res.get("remainders") or []
+        if left:
+            msg += ("\n\nالباقي لسه عند المصبغة:\n" +
+                    "\n".join(f"  لوط {r['lot_no']} — {qty(r['kilos'])} كيلو"
+                              for r in left) +
+                    "\nاللوط الفرعي ده بيظهر تاني في «استلام من المصبغة» لما ترجع "
+                    "باقي الكمية.")
+        QMessageBox.information(self, "تم الحفظ", msg)
         offer_print(self, res)
         self.lines = []
         self.fill_lines()

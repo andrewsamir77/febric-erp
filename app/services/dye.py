@@ -111,13 +111,34 @@ def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines
                     f"سطر {i}: اللوط {lot['lot_no']} سعره لسه ما اتحددش — سعّر أمر "
                     "الشراء الأول، أو سيب أجور الصباغة فاضية وحددها بعدين.")
             if priced:
-                total = money(base_k * raw_price + raw_k * dye_p + D(count) * pack_p)
+                # تكلفة الجزء المستلم بس: الكيلو الخام اللي اتستهلك في الاستلام ده
+                total = money(raw_k * raw_price + raw_k * dye_p + D(count) * pack_p)
                 cost_per_kg = (D(total) / fin_k).quantize(Decimal("0.0001"))
             else:
                 total = None
                 cost_per_kg = None
+
+            # الاستلام الجزئي: الباقي بيفضل عند المصبغة كلوط فرعي،
+            # واللوط الأصلي بيمثل الجزء اللي اتستلم بس.
+            left_k = base_k - raw_k
+            left_c = base_c - count
+            remainder_id = None
+            if left_k > 0 or left_c > 0:
+                from app.repos import transfers as transfers_repo
+                new_no, root_id = repo.next_sublot_no(cur, lot)
+                remainder_id = transfers_repo.insert_sublot(
+                    cur, new_no, lot["product_id"], lot["color_id"], "raw",
+                    lot["supplier_id"], dyehouse_id, None, left_k, left_c,
+                    lot["cost_per_kg"], False, root_id)
+                if ln.get("color_id"):
+                    cur.execute("UPDATE lots SET color_id = %s WHERE id = %s",
+                                (ln.get("color_id"), remainder_id))
+                cur.execute("UPDATE lots SET kilos = %s, count_tops = %s WHERE id = %s",
+                            (raw_k, count, lot["id"]))
             repo.insert_line(cur, doc_id, lot["id"], raw_k, fin_k, count, dye_p, pack_p,
-                             total, cost_per_kg, stock_posted=priced)
+                             total, cost_per_kg, stock_posted=priced,
+                             sent_kilos=base_k, sent_count=base_c,
+                             remainder_lot_id=remainder_id)
             # الرصيد بيتحدّث من دفتر المخزون تحت (stock.post)، مش هنا،
             # علشان مايتحسبش مرتين
             if priced:
@@ -137,7 +158,12 @@ def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines
                                 f"{sys_no}/{serial}")
         audit.record(cur, "create", "dye_receipts", doc_id, f"{sys_no}/{serial}",
                      f"{len(lines)} سطر" + ("" if priced else " — بدون أجور (ناقص تسعير)"))
-    return {"sys_no": sys_no, "doc_id": doc_id, "priced": priced}
+    left = [{"lot_no": r["lot_no"], "kilos": r["left_k"]}
+            for r in db.query(
+                "SELECT l.remainder_lot_id, lt.lot_no, lt.kilos AS left_k "
+                "FROM dye_receipt_lines l JOIN lots lt ON lt.id = l.remainder_lot_id "
+                "WHERE l.doc_id = %s", (doc_id,))] if True else []
+    return {"sys_no": sys_no, "doc_id": doc_id, "priced": priced, "remainders": left}
 
 
 def dye_docs(limit=200):

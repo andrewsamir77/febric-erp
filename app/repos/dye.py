@@ -21,7 +21,8 @@ def get_doc(cur, doc_id):
 def lines_with_ids(doc_id):
     return db.query(
         "SELECT l.id, l.lot_id, l.raw_kilos, l.finished_kilos, l.count_tops, "
-        "l.dye_price, l.pack_price, l.total_cost, l.cost_per_kg, l.stock_posted, lt.lot_no, "
+        "l.dye_price, l.pack_price, l.total_cost, l.cost_per_kg, l.stock_posted, "
+        "l.sent_kilos, l.sent_count, l.remainder_lot_id, lt.lot_no, "
         "p.name AS product, c.name AS color, pl.price AS raw_price "
         "FROM dye_receipt_lines l JOIN lots lt ON lt.id = l.lot_id "
         "JOIN products p ON p.id = lt.product_id "
@@ -55,13 +56,25 @@ def unpriced(limit=200):
 
 
 def insert_line(cur, doc_id, lot_id, raw_kilos, finished_kilos, count_tops,
-                dye_price, pack_price, total_cost, cost_per_kg, stock_posted=True):
+                dye_price, pack_price, total_cost, cost_per_kg, stock_posted=True,
+                sent_kilos=None, sent_count=None, remainder_lot_id=None):
     cur.execute(
         "INSERT INTO dye_receipt_lines(doc_id, lot_id, raw_kilos, finished_kilos, "
-        "count_tops, dye_price, pack_price, total_cost, cost_per_kg, stock_posted) "
-        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+        "count_tops, dye_price, pack_price, total_cost, cost_per_kg, stock_posted, "
+        "sent_kilos, sent_count, remainder_lot_id) "
+        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
         (doc_id, lot_id, raw_kilos, finished_kilos, count_tops, dye_price, pack_price,
-         total_cost, cost_per_kg, bool(stock_posted)))
+         total_cost, cost_per_kg, bool(stock_posted), sent_kilos, sent_count,
+         remainder_lot_id))
+
+
+def next_sublot_no(cur, lot):
+    """رقم اللوط الفرعي: الرقم الأساسي #n (زي لوطات التحويل)."""
+    root_id = lot["parent_lot_id"] or lot["id"]
+    root_no = str(lot["lot_no"]).split("#")[0]
+    cur.execute("SELECT count(*) AS n FROM lots WHERE parent_lot_id = %s", (root_id,))
+    n = int(cur.fetchone()["n"]) + 1
+    return f"{root_no}#{n}", root_id
 
 
 def mark_line_posted(cur, line_id):
