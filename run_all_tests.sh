@@ -30,6 +30,7 @@ SUITES=(
   "test_nav.py:fabric_nav"
   "test_two_flows.py:fabric_flows"
   "test_reports2.py:fabric_rep2"
+  "test_reports3.py:fabric_rep3"
   "test_trial.py:fabric_trial"
   "test_planning.py:fabric_plan"
   "test_samples.py:fabric_sm"

@@ -1,4 +1,4 @@
-"""شاشة التقارير الإضافية (§11): 8 تقارير بفلتر تاريخ إجباري وتصدير Excel."""
+"""شاشة التقارير الإضافية (§11): تقارير البرنامج القديم بفلتر تاريخ إجباري وتصدير Excel."""
 
 from datetime import date
 
@@ -14,10 +14,12 @@ from app import erp, export
 from app.errors import BusinessError
 from app.services import extra_reports as rp
 from app.services import extra_reports2 as rp2
+from app.services import extra_reports3 as rp3
 from app.ui.doc_common import fill_combo, put_row, table
 
 
 _EXTRA2 = {k: f for k, _t, f in rp2.REPORTS2}
+_EXTRA3 = {k: f for k, _t, f in rp3.REPORTS3}
 
 
 class ExtraReportsScreen(QWidget):
@@ -35,7 +37,8 @@ class ExtraReportsScreen(QWidget):
         top.addWidget(QLabel("التقرير"))
         self.report = QComboBox()
         self.report.setMinimumWidth(220)
-        for key, title, _fn in list(rp.REPORTS) + list(rp2.REPORTS2):
+        for key, title, _fn in (list(rp.REPORTS) + list(rp2.REPORTS2)
+                                + list(rp3.REPORTS3)):
             self.report.addItem(title, key)
         self.report.currentIndexChanged.connect(self.on_report)
         top.addWidget(self.report)
@@ -152,6 +155,8 @@ class ExtraReportsScreen(QWidget):
             return rp.sales_volume(s, e, val or "customer")
         if key in _EXTRA2:
             return _EXTRA2[key](s, e, val)
+        if key in _EXTRA3:
+            return _EXTRA3[key](s, e, val)
         if key == "shortages":
             from app.money import parse_weight
             try:
