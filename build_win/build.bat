@@ -11,6 +11,10 @@ set "ROOT=%CD%"
 set "DIST=%ROOT%\dist\AlGehanyTexDemo"
 set "PGSRC=%ROOT%\build_win\pgsql"
 
+rem Every build starts from a clean dist folder: nothing left from a previous
+rem run (trial.dat, logs, an old template) can end up in the shipped package.
+if exist "%DIST%" rmdir /s /q "%DIST%"
+
 set TRIAL_DAYS=7
 if not "%~1"=="" set TRIAL_DAYS=%~1
 
