@@ -141,7 +141,11 @@ check("باركود لوط مش موجود بيقول للمستخدم",
       "مش موجود" in ss.lot_hint.text(), ss.lot_hint.text())
 check("خانة الباركود بتتفضى بعد المسح", ss.scan.text() == "", ss.scan.text())
 
-pick(ss.lot, sub[0]["id"])
+ss.scan.setText(sub[0]["lot_no"])
+ss.scan_lot()
+qt.processEvents()
+check("اللوط اتختار تاني بالكتابة بعد المسح",
+      ss.current_lot_id == sub[0]["id"], ss.current_lot_id)
 ss.kilos.setValue(5)
 ss.count.setValue(0)
 ss.price.setValue(150)
@@ -262,8 +266,8 @@ qt.processEvents()
 win_k.open_screen("po_ready")
 qt.processEvents()
 pk = win_k.pages["po_ready"]
-check("خانة السعر مخفية لأمين المخزن", not pk.price.isVisible())
-check("زر التسعير مخفي لأمين المخزن", not pk.btn_price.isVisible())
+check("مافيش خانة سعر في شاشة أمر الشراء خالص", not hasattr(pk, "price"))
+check("مافيش زر تسعير في شاشة أمر الشراء", not hasattr(pk, "btn_price"))
 
 res = purchases_svc.create_purchase("ready", "2026-12-16", SUP, WH1, "P-UI", "", [
     {"product_id": 1, "color_id": 1, "kilos": 40, "count_tops": 4}])
@@ -306,6 +310,30 @@ check("التسعير من القايمة حدّث تكلفة اللوط", str(l
       lot_q["cost_per_kg"])
 check("المستند خرج من شاشة التسعير بعد التسعير",
       res_q["doc_id"] not in [r["doc_id"] for r in pq.rows])
+
+# 9) خانة «كيلو نهائي» في استلام المصبغة مفتوحة على الحالتين (باج العميل)
+win.open_screen("dye_receipt")
+qt.processEvents()
+dr = win.pages["dye_receipt"]
+dr.basis.setCurrentIndex(dr.basis.findData("raw"))
+qt.processEvents()
+check("كيلو نهائي مفتوح واختيار «الخام» مختار", dr.fin.isEnabled())
+dr.raw.setValue(Decimal("100"))
+dr.on_raw_changed()
+qt.processEvents()
+check("الكيلو النهائي بيتساوى بالخام افتراضيًا",
+      dr.fin.value() == Decimal("100"), dr.fin.value())
+dr.fin.setValue(Decimal("80"))
+qt.processEvents()
+check("ينفع يكتب كيلو نهائي أقل من الخام", dr.fin.value() == Decimal("80"),
+      dr.fin.value())
+dr.lines = [{"raw_kilos": Decimal("100"), "finished_kilos": Decimal("80")}]
+check("لو كتب نهائي أقل من الخام يتحسب استلام على الجاهز",
+      dr.effective_basis() == "ready", dr.effective_basis())
+dr.lines = []
+dr.basis.setCurrentIndex(dr.basis.findData("ready"))
+qt.processEvents()
+check("كيلو نهائي مفتوح على «الجاهز» كمان", dr.fin.isEnabled())
 
 check("مفيش استثناء غير متوقع في أي شاشة", not crashes, crashes)
 

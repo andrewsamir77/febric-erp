@@ -103,12 +103,13 @@ row = [r for r in val_ready if r["lot_no"] == "TS-1"][0]
 check("قيمة اللوط = كيلو × تكلفة", row["value"] == Decimal("20000"), row["value"])
 
 # ---------- 5) حركة التكلفة ----------
-db.query("INSERT INTO purchases (sys_no, serial, doc_date, supplier_id, "
-         "warehouse_id, status, total) "
-         "VALUES (9901, 'A', CURRENT_DATE, 1, %s, 'posted', 8000)", (WH,))
+db.query("INSERT INTO purchases (sys_no, serial, doc_date, kind, supplier_id, "
+         "warehouse_id, status) "
+         "VALUES (9901, 'A', CURRENT_DATE, 'ready', 1, %s, 'posted')", (WH,))
 doc = db.query("SELECT id FROM purchases WHERE sys_no = 9901")[0]["id"]
-db.query("INSERT INTO purchase_lines (doc_id, lot_id, kilos, count_tops, price, "
-         "line_total) VALUES (%s,%s,%s,%s,%s,%s)", (doc, L1, 100, 5, 200, 20000))
+db.query("INSERT INTO purchase_lines (doc_id, product_id, color_id, lot_id, kilos, "
+         "count_tops, price) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+         (doc, P, C, L1, 100, 5, 200))
 moves = stock_value.cost_movements(L1)
 check("حركة التكلفة فيها سطر الشراء",
       any(m["source"] == "شراء" for m in moves), [m["source"] for m in moves])

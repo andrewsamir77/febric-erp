@@ -61,9 +61,16 @@ user = $PGUSER
 password =
 INI
   out=$(QT_QPA_PLATFORM=offscreen python3 "tests/$file" 2>&1)
+  code=$?
   rm -f config.local.ini
   pass=$(echo "$out" | grep -c '^PASS')
   fail=$(echo "$out" | grep -c '^FAIL')
+  # السويت اللي بيقع في النص (استثناء) كان بيتحسب ناجح — بنمسكه هنا
+  if [ "$code" -ne 0 ] && [ "$fail" -eq 0 ]; then
+    fail=1
+    echo "FAIL $file وقع قبل ما يخلص (exit $code)"
+    echo "$out" | grep -E 'Traceback|Error|error' | head -5
+  fi
   total_pass=$((total_pass + pass))
   total_fail=$((total_fail + fail))
   printf '%-22s %3d نجح / %d فشل\n' "$file" "$pass" "$fail"

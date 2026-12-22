@@ -111,6 +111,7 @@ class DyeReceiptScreen(QWidget):
         line.addWidget(self.new_color)
         line.addWidget(QLabel("كيلو خام"))
         self.raw = kilos_spin()
+        self.raw.editingFinished.connect(self.on_raw_changed)
         line.addWidget(self.raw)
         line.addWidget(QLabel("كيلو نهائي"))
         self.fin = kilos_spin()
@@ -173,13 +174,26 @@ class DyeReceiptScreen(QWidget):
         return page
 
     def on_basis(self):
-        """على الخام: مفيش كيلو نهائي — التكلفة على الكيلو الخام نفسه."""
-        raw_mode = self.basis.currentData() == "raw"
-        self.fin.setEnabled(not raw_mode)
-        if raw_mode:
+        """على الخام: الكيلو النهائي بيتساوى بالخام افتراضيًا — والخانة بتفضل مفتوحة.
+
+        العميل جرّب يدوس على «كيلو نهائي» وهو مختار «الخام» فمالقاهاش بتفتح،
+        فبقينا نسيبها مفتوحة على الحالتين. لو كتب كيلو نهائي أقل من الخام،
+        البرنامج بيحسب الهالك زي حالة «الجاهز» بدل ما يتجاهل اللي كتبه.
+        """
+        if self.basis.currentData() == "raw":
             self.fin.setValue(self.raw.value())
-            self.lot_hint.setText("استلام على الخام: الكيلو النهائي = الكيلو الخام، "
-                                  "ومفيش هالك في الصباغة.")
+            self.lot_hint.setText(
+                "استلام على الخام: الكيلو النهائي = الكيلو الخام افتراضيًا. "
+                "لو عندك كيلو نهائي أقل بعد الصباغة اكتبه هنا والبرنامج "
+                "بيحسب الهالك.")
+        else:
+            self.lot_hint.setText("استلام على الجاهز: اكتب الكيلو النهائي بعد "
+                                  "الصباغة، والتكلفة بتتوزع عليه.")
+
+    def on_raw_changed(self):
+        """على «الخام»: الكيلو النهائي بيتساوى بالخام طول ما المستخدم ما كتبش رقم."""
+        if self.basis.currentData() == "raw" and self.fin.value() == 0:
+            self.fin.setValue(self.raw.value())
 
     def load_lots(self):
         did = self.dyehouse.currentData()
@@ -217,7 +231,11 @@ class DyeReceiptScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", "اختار اللوط")
             return
         raw = self.raw.value()
-        fin = self.raw.value() if self.basis.currentData() == "raw" else self.fin.value()
+        # الخانة مفتوحة على الحالتين — بناخد اللي مكتوب فيها زي ما هو،
+        # ولو سايبها فاضية على «الخام» بنعتبرها مساوية للخام
+        fin = self.fin.value()
+        if fin == 0 and self.basis.currentData() == "raw":
+            fin = raw
         count = self.count.value()
         if raw <= 0 or fin <= 0:
             QMessageBox.warning(self, "تنبيه", "اكتب الكيلو الخام والكيلو النهائي")
@@ -244,6 +262,15 @@ class DyeReceiptScreen(QWidget):
             "lot_kilos": Decimal(str(lot["kilos"])),
             "lot_cpk": dec(lot["cost_per_kg"]),
         })
+        # لو كتب كيلو نهائي أقل من الخام، الإذن هيتحسب استلام على الجاهز —
+        # بنخلي الاختيار يبان مطابق لللي هيتحفظ
+        if self.basis.currentData() == "raw" and fin != raw:
+            self.basis.blockSignals(True)
+            self.basis.setCurrentIndex(self.basis.findData("ready"))
+            self.basis.blockSignals(False)
+            self.lot_hint.setText(
+                "الكيلو النهائي أقل من الخام — الإذن هيتحسب استلام على الجاهز "
+                "(فيه هالك في الصباغة).")
         self.raw.setValue(0)
         self.fin.setValue(0)
         self.count.setValue(0)
@@ -273,6 +300,14 @@ class DyeReceiptScreen(QWidget):
                      money(ln["pack_price"]), money(line_total), money(cpk)])
         self.total_lbl.setText(f"إجمالي تكلفة الاستلام: {money(total)} ج.م")
 
+    def effective_basis(self):
+        """«raw» بس لو كل السطور كيلوها النهائي = الخام؛ غير كده «ready»."""
+        if self.basis.currentData() != "raw":
+            return "ready"
+        if any(ln["finished_kilos"] != ln["raw_kilos"] for ln in self.lines):
+            return "ready"
+        return "raw"
+
     def save(self):
         if not self.can_edit:
             return
@@ -280,7 +315,7 @@ class DyeReceiptScreen(QWidget):
             res = erp.create_dye_receipt(
                 self.date.date().toPython(), self.dyehouse.currentData(),
                 self.warehouse.currentData(), self.serial.text().strip(),
-                "", self.lines, self.basis.currentData())
+                "", self.lines, self.effective_basis())
         except erp.BusinessError as ex:
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
