@@ -110,7 +110,11 @@ def install(src, dest=DEST):
     print(f"[*]                   to: {dest}")
     if os.path.isdir(dest):
         shutil.rmtree(dest, ignore_errors=True)
-    shutil.copytree(src, dest)
+    # مجلد data جوه pgsql معناه قاعدة بيانات شغّالة — مينفعش تتنقل ولا تتسلّم.
+    skipped = os.path.isdir(os.path.join(src, "data"))
+    shutil.copytree(src, dest, ignore=shutil.ignore_patterns("data"))
+    if skipped:
+        print("[!] skipped pgsql\\data (a live cluster is never copied or shipped)")
     return 0
 
 

@@ -95,6 +95,35 @@ check("سكربت البحث بيدوّر في Downloads",
 check("initdb في سكربت القالب بـ locale=C", '"--locale=C"' in mt)
 check("سكربت القالب بيمسح متغيرات البيئة الموروثة", '"PGCLIENTENCODING"' in mt)
 
+# الحزمة مايتبعتش فيها قاعدة بيانات شغّالة ولا أثر تشغيل
+import tempfile
+import shutil as _sh
+build_bat = open(os.path.join(ROOT, "build_win", "build.bat"), encoding="ascii").read()
+check("robocopy بيستثني مجلد data من pgsql", "/XD" in build_bat and "data" in build_bat,
+      [ln for ln in build_bat.splitlines() if "robocopy" in ln])
+check("فيه بوابة بتمنع التسليم لو فيه cluster",
+      "pgsql\\data" in build_bat and ":dirty" in build_bat)
+check("البناء بيمسح dist قبل ما يبدأ", 'rmdir /s /q "%DIST%"' in build_bat)
+
+sys.path.insert(0, os.path.join(ROOT, "tools"))
+import find_pgsql as fp  # noqa: E402
+_t = tempfile.mkdtemp()
+_src = os.path.join(_t, "pgsql_src")
+os.makedirs(os.path.join(_src, "bin"))
+os.makedirs(os.path.join(_src, "share"))
+os.makedirs(os.path.join(_src, "data", "base", "1"))
+open(os.path.join(_src, "bin", "initdb.exe"), "wb").write(b"x")
+open(os.path.join(_src, "share", "postgres.bki"), "wb").write(b"create\n")
+open(os.path.join(_src, "data", "PG_VERSION"), "w").write("16")
+open(os.path.join(_src, "data", "base", "1", "1234"), "wb").write(b"x")
+_dst = os.path.join(_t, "pgsql_dst")
+fp.install(_src, _dst)
+check("نسخ PostgreSQL بيتجاهل مجلد data",
+      os.path.isdir(_dst) and not os.path.exists(os.path.join(_dst, "data")),
+      os.listdir(_dst))
+check("وبينسخ الباقي", os.path.exists(os.path.join(_dst, "bin", "initdb.exe")))
+_sh.rmtree(_t, ignore_errors=True)
+
 print()
 print("FAILED: " + ", ".join(fails) if fails else "ALL PASSED")
 sys.exit(1 if fails else 0)

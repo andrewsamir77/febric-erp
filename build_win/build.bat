@@ -38,7 +38,9 @@ rem PySide6 + psycopg2 + openpyxl + PyInstaller, instead of relying on PATH.
 python "%ROOT%\tools\build_exe.py"
 if errorlevel 1 goto :fail
 
-robocopy "%PGSRC%" "%DIST%\pgsql" /MIR /NFL /NDL /NJH /NJS /NP
+rem /XD data: a PostgreSQL cluster folder must never ship. The app keeps its own
+rem database under %LOCALAPPDATA% and the shipped template in pgdata_template.
+robocopy "%PGSRC%" "%DIST%\pgsql" /MIR /XD "%PGSRC%\data" /NFL /NDL /NJH /NJS /NP
 if errorlevel 8 goto :bad_copy
 if not exist "%DIST%\pgsql\share\postgres.bki" goto :bad_copy
 if not exist "%DIST%\pgsql\bin\initdb.exe" goto :bad_copy
@@ -49,6 +51,8 @@ python "%ROOT%\tools\make_template.py" --dist "%DIST%"
 if errorlevel 1 goto :bad_template
 if not exist "%DIST%\pgdata_template\PG_VERSION" goto :bad_template
 
+rem Safety gate: the shipped folder must not contain a live cluster or trial state.
+if exist "%DIST%\pgsql\data" goto :dirty
 echo demo > "%DIST%\trial.flag"
 rem If the built app was run from dist, a trial mark is written inside it.
 rem That mark must not ship, or the client trial starts at the build date.
@@ -97,6 +101,15 @@ echo [ERROR] The ready-made database (pgdata_template) was NOT created.
 echo         Do not ship this build. Check the initdb messages above.
 echo         If initdb says the files are damaged, extract the PostgreSQL zip
 echo         again inside Windows and run build.bat again.
+del "%ROOT%\app\trial_build.py" >nul 2>&1
+endlocal
+exit /b 1
+
+:dirty
+echo.
+echo [ERROR] dist\AlGehanyTexDemo\pgsql\data exists - a PostgreSQL cluster would ship.
+echo [ERROR] Delete build_win\pgsql\data and build again. Nothing was packaged.
+rmdir /s /q "%DIST%\pgsql\data" >nul 2>&1
 del "%ROOT%\app\trial_build.py" >nul 2>&1
 endlocal
 exit /b 1
