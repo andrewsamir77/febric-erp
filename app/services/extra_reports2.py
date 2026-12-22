@@ -246,6 +246,53 @@ def warehouse_transfers(start, end):
             "totals": ["الإجمالي", "", "", "", "", "", "", qty(tk), tc]}
 
 
+# ============ 7) مرتجع للمورد (وارد الخام / وارد الجاهز) ============
+def supplier_returns(start, end, kind=None):
+    """المرتجع للمورد: خام (راجع من عهدة المصبغة) أو جاهز (راجع من المخزن)."""
+    where = ""
+    args = [start, end]
+    if kind in ("raw", "ready"):
+        where = " AND rs.kind = %s"
+        args.append(kind)
+    rows = db.query(
+        "SELECT rs.doc_date, rs.sys_no, rs.serial, rs.kind, s.name AS supplier, "
+        "COALESCE(w.name, 'مصبغة: ' || d.name, '—') AS place, "
+        "pr.name AS product, COALESCE(c.name, '—') AS color, l.lot_no, "
+        "rl.kilos, rl.count_tops, rl.price, rl.total "
+        "FROM returns_supplier rs "
+        "JOIN return_supplier_lines rl ON rl.doc_id = rs.id "
+        "JOIN suppliers s ON s.id = rs.supplier_id "
+        "LEFT JOIN warehouses w ON w.id = rs.warehouse_id "
+        "LEFT JOIN dyehouses d ON d.id = rs.dyehouse_id "
+        "JOIN lots l ON l.id = rl.lot_id "
+        "JOIN products pr ON pr.id = l.product_id "
+        "LEFT JOIN colors c ON c.id = l.color_id "
+        "WHERE rs.doc_date BETWEEN %s AND %s" + where +
+        " ORDER BY rs.doc_date, rs.id, rl.id", tuple(args))
+    see = perm.can_see_prices()
+    headers = ["التاريخ", "الرقم", "رقم الإذن", "النوع", "المورد", "الجهة", "الصنف",
+               "اللون", "اللوط", "كيلو", "عدد"] + _value_cols(see, "سعر الكيلو")
+    if see:
+        headers.append("الإجمالي")
+    out = []
+    tk, tc, tv = D(0), 0, D(0)
+    for r in rows:
+        line = [r["doc_date"], r["sys_no"], r["serial"] or "—",
+                "خام" if r["kind"] == "raw" else "جاهز", r["supplier"], r["place"],
+                r["product"], r["color"], r["lot_no"], qty(r["kilos"]),
+                r["count_tops"]]
+        if see:
+            line += [qty(r["price"]), qty(r["total"])]
+        out.append(line)
+        tk += D(r["kilos"])
+        tc += int(r["count_tops"] or 0)
+        tv += D(r["total"] or 0)
+    totals = ["الإجمالي", "", "", "", "", "", "", "", "", qty(tk), tc]
+    if see:
+        totals += ["", qty(tv)]
+    return {"headers": headers, "rows": out, "totals": totals}
+
+
 # (المفتاح, العنوان, الدالة) — بتتضاف لقايمة التقارير في الشاشة
 REPORTS2 = [
     ("incoming_detail", "الوارد مفصل (بالقيمة)",
@@ -260,6 +307,8 @@ REPORTS2 = [
      lambda s, e, _v=None: sales_summary_by_customer(s, e)),
     ("customer_returns", "المرتجع مفصل - عميل",
      lambda s, e, _v=None: customer_returns(s, e)),
+    ("supplier_returns", "مرتجع للمورد (خام وجاهز)",
+     lambda s, e, _v=None: supplier_returns(s, e)),
     ("warehouse_transfers", "النقل بين المخازن",
      lambda s, e, _v=None: warehouse_transfers(s, e)),
 ]

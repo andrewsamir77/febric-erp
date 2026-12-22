@@ -111,9 +111,25 @@ check("النقل: 20 كيلو",
 check("النقل: فيه لوط جديد",
       str(rep["rows"][0][6]).startswith("P"), rep["rows"][0][6])
 
-# ---------- 7) التقارير السبعة مسجلة في القايمة ----------
+# ---------- 6-ب) مرتجع للمورد ----------
+from app.services import returns as ret
+ret.create_supplier_return("ready", "2026-12-14", SUP, "SR-2", "",
+                           [{"lot_id": lot["id"], "kilos": 3, "count_tops": 1,
+                             "price": 85}], warehouse_id=WH)
+rep = r2.supplier_returns(S, E)
+check("مرتجع المورد: سطر واحد", len(rep["rows"]) == 1, len(rep["rows"]))
+check("مرتجع المورد: 3 كيلو",
+      Decimal(str(rep["rows"][0][9]).replace(",", "")) == Decimal("3.000"),
+      rep["rows"][0][9])
+check("مرتجع المورد بيوري النوع", rep["rows"][0][3] in ("خام", "جاهز"),
+      rep["rows"][0][3])
+check("فلتر النوع شغال",
+      len(r2.supplier_returns(S, E, "raw")["rows"]) == 0
+      and len(r2.supplier_returns(S, E, "ready")["rows"]) == 1)
+
+# ---------- 7) التقارير مسجلة في القايمة ----------
 from app.services.extra_reports2 import REPORTS2
-check("سبعة تقارير جديدة مسجلة", len(REPORTS2) == 7, len(REPORTS2))
+check("تمانية تقارير جديدة مسجلة", len(REPORTS2) == 8, len(REPORTS2))
 check("كل تقرير ليه مفتاح وعنوان ودالة",
       all(k and t and callable(f) for k, t, f in REPORTS2))
 
