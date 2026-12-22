@@ -22,6 +22,10 @@ def _year_range(date_from, date_to):
 
 
 def _export(parent, title, headers, rows, totals=None):
+    msg = export.blocked_message()
+    if msg:
+        QMessageBox.information(parent, "تنبيه", msg)
+        return
     path, _ = QFileDialog.getSaveFileName(parent, "احفظ ملف Excel", f"{title}.xlsx",
                                           "Excel (*.xlsx)")
     if not path:

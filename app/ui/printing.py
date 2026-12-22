@@ -113,7 +113,7 @@ def document_pdf(path, title, shop, header_pairs, columns, rows, totals=None):
             painter.setPen(QPen(Qt.GlobalColor.darkRed))
             painter.drawText(QRectF(0, y + 4, w - 8, 20),
                              Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter,
-                             "نسخة تجريبية — للعرض فقط")
+                             trial.watermark())
             painter.setPen(QPen(Qt.GlobalColor.black, 1))
         y += 42
         painter.setFont(_font(13, True))

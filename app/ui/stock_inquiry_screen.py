@@ -99,6 +99,10 @@ class StockInquiryScreen(QWidget):
             + (f" — القيمة {money(value)} ج.م" if value is not None else ""))
 
     def export_excel(self):
+        msg = export.blocked_message()
+        if msg:
+            QMessageBox.information(self, "تنبيه", msg)
+            return None
         if not self.rows:
             QMessageBox.information(self, "تمام", "مفيش بيانات تتصدّر.")
             return None

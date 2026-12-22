@@ -72,6 +72,16 @@ os.environ.pop("FABRIC_TRIAL", None)
 path = export.write_sheet(os.path.join(tmp, "ok.xlsx"), ["a"], [])
 check("التصدير شغال في النسخة العادية", os.path.exists(path))
 
+# 7ب) علامة المطبوعات ورسالة منع التصدير اللي بتظهر للعميل
+os.environ["FABRIC_TRIAL"] = "1"
+check("علامة المطبوعات في التجربة",
+      trial.watermark() == "نسخة تجريبية — للعرض فقط", trial.watermark())
+check("رسالة منع التصدير في التجربة",
+      export.blocked_message() is not None, export.blocked_message())
+os.environ.pop("FABRIC_TRIAL", None)
+check("مفيش علامة على المطبوعات بره التجربة", trial.watermark() == "", trial.watermark())
+check("التصدير متاح بره التجربة", export.blocked_message() is None)
+
 # 8) نقل المجلد لجهاز تاني: العداد بيمشي مع النسخة
 import shutil
 

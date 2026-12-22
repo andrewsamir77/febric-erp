@@ -3,12 +3,21 @@
 from decimal import Decimal
 
 
+EXPORT_BLOCKED = "التصدير مش متاح في النسخة التجريبية."
+
+
+def blocked_message():
+    """رسالة منع التصدير في النسخة التجريبية، أو None لو التصدير متاح."""
+    from app import trial
+    return EXPORT_BLOCKED if trial.is_trial() else None
+
+
 def write_sheet(path, headers, rows, title="", totals=None):
     """بيكتب ملف xlsx ويرجع المسار. محتاج openpyxl."""
-    from app import trial
-    if trial.is_trial():
+    msg = blocked_message()
+    if msg:
         from app.errors import BusinessError
-        raise BusinessError("التصدير مش متاح في النسخة التجريبية.")
+        raise BusinessError(msg)
     from openpyxl import Workbook
     from openpyxl.styles import Alignment, Font
 

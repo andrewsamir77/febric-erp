@@ -197,6 +197,10 @@ class ExtraReportsScreen(QWidget):
         self.summary.setText(f"عدد السطور: {len(rows)}")
 
     def export(self):
+        msg = export.blocked_message()
+        if msg:
+            QMessageBox.information(self, "تنبيه", msg)
+            return
         if not self.data["headers"]:
             QMessageBox.warning(self, "تنبيه", "اعرض التقرير الأول.")
             return

@@ -135,6 +135,23 @@ check("تمانية تقارير جديدة مسجلة", len(REPORTS2) == 8, len
 check("كل تقرير ليه مفتاح وعنوان ودالة",
       all(k and t and callable(f) for k, t, f in REPORTS2))
 
+# مسار التقارير الجديدة بيحترم قفل التصدير في النسخة التجريبية
+from app import export
+rep_t = r2.incoming_detail("2026-12-01", "2026-12-31")
+os.environ["FABRIC_TRIAL"] = "1"
+blocked_path = "/tmp/trial_block.xlsx"
+try:
+    export.write_sheet(blocked_path, rep_t["headers"], rep_t["rows"])
+    check("تصدير التقارير الجديدة مقفول في التجربة", False)
+except Exception as ex:
+    check("تصدير التقارير الجديدة مقفول في التجربة", "التصدير" in str(ex), str(ex)[:40])
+    check("مفيش ملف اتكتب في التجربة", not os.path.exists(blocked_path))
+os.environ.pop("FABRIC_TRIAL", None)
+ok_path = "/tmp/trial_ok.xlsx"
+export.write_sheet(ok_path, rep_t["headers"], rep_t["rows"], title="الوارد مفصل")
+check("تصدير التقارير الجديدة شغال بره التجربة", os.path.exists(ok_path))
+os.remove(ok_path)
+
 print("")
 if fails:
     print(f"{len(fails)} فشل: " + ", ".join(fails))

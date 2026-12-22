@@ -246,6 +246,11 @@ def blocked(key):
     return is_trial() and key in BLOCKED_SCREENS
 
 
+def watermark():
+    """نص علامة النسخة التجريبية على المطبوعات، أو '' في النسخة العادية."""
+    return "نسخة تجريبية — للعرض فقط" if is_trial() else ""
+
+
 def banner():
     """نص الشريط اللي فوق في النسخة التجريبية."""
     try:
