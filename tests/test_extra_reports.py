@@ -101,6 +101,22 @@ check("الكيلو المطلوب 50", Decimal(str(rep["rows"][0][5])) == Decim
 check("مفيش عمود «المنفَّذ» بيتحسب من التصنيع (اتشال)",
       "المنفَّذ" not in rep["headers"] and len(rep["headers"]) == 6, rep["headers"])
 
+# ---------- 5ب) متابعة الطلبات مجمع - عميل ----------
+rep = rp.order_tracking_summary(S, E)
+check("متابعة الطلبات مجمع: سطر للعميل", len(rep["rows"]) == 1, rep["rows"])
+check("متابعة الطلبات مجمع: طلب واحد و50 كيلو",
+      rep["rows"][0][1] == 1 and Decimal(str(rep["rows"][0][2])) == Decimal("50.000"),
+      rep["rows"][0])
+check("متابعة الطلبات مجمع: مفيش أي عمود تنفيذ",
+      rep["headers"] == ["العميل", "عدد الطلبات", "الكيلو المطلوب", "العدد"],
+      rep["headers"])
+planning.set_status(planning.orders(limit=1)[0]["id"], "done")
+check("فلتر الحالة بيشتغل",
+      len(rp.order_tracking_summary(S, E, "done")["rows"]) == 1
+      and len(rp.order_tracking_summary(S, E, "open")["rows"]) == 0,
+      rp.order_tracking_summary(S, E, "open")["rows"])
+planning.set_status(planning.orders(limit=1)[0]["id"], "open")
+
 # ---------- 6) تسويات المخازن ----------
 adjustment.create("2026-12-17", 1, "decrease", "stocktake", "جرد", "",
                   [{"lot_id": lot["id"], "kilos": Decimal("2")}])

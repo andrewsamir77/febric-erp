@@ -110,6 +110,12 @@ class ExtraReportsScreen(QWidget):
             fill_combo(self.filter, erp.dyehouses_list(), lambda r: r["name"],
                        keep_empty=True)
             self.filter.setItemText(0, "كل المصابغ")
+        elif key == "order_tracking_summary":
+            self.filter_label.setText("الحالة")
+            self.filter.addItem("كل الحالات", None)
+            self.filter.addItem("مفتوح", "open")
+            self.filter.addItem("منفَّذ", "done")
+            self.filter.addItem("ملغي", "cancelled")
         elif key == "stock_adjustments":
             self.filter_label.setText("المخزن")
             fill_combo(self.filter, erp.warehouses_list(), lambda r: r["name"],
@@ -147,6 +153,8 @@ class ExtraReportsScreen(QWidget):
             return rp.payment_methods(s, e)
         if key == "order_tracking":
             return rp.order_tracking(s, e)
+        if key == "order_tracking_summary":
+            return rp.order_tracking_summary(s, e, val)
         if key == "stock_adjustments":
             return rp.stock_adjustments(s, e, val)
         if key == "material_card":

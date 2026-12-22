@@ -210,6 +210,35 @@ def order_tracking(start, end, status=None):
             "rows": out, "totals": None}
 
 
+# ============ 6ب) متابعة الطلبات مجمع - عميل ============
+def order_tracking_summary(start, end, status=None):
+    """الطلبات مجمعة بالعميل: عدد الطلبات والكيلو المطلوب بس.
+
+    مفيش عمود «منفَّذ» ولا أي قياس تنفيذ — الطلب ملوش علاقة بالمخزون بعد ما
+    وحدة التصنيع اتشالت، فبنعرض اللي متسجل فعلًا: عدد الطلبات والكيلو المطلوب.
+    """
+    _check(start, end)
+    where, args = "", [start, end]
+    if status:
+        where = " AND o.status = %s"
+        args.append(status)
+    rows = db.query(
+        "SELECT COALESCE(c.name, '—') AS customer, count(DISTINCT o.id) AS orders, "
+        "COALESCE(sum(l.kilos), 0) AS requested, "
+        "COALESCE(sum(l.count_tops), 0) AS tops "
+        "FROM plan_orders o LEFT JOIN customers c ON c.id = o.customer_id "
+        "LEFT JOIN plan_order_lines l ON l.doc_id = o.id "
+        "WHERE o.doc_date BETWEEN %s AND %s" + where +
+        " GROUP BY 1 ORDER BY requested DESC", tuple(args))
+    out = [[r["customer"], r["orders"], qty(D(r["requested"])),
+            int(r["tops"] or 0)] for r in rows]
+    return {"headers": ["العميل", "عدد الطلبات", "الكيلو المطلوب", "العدد"],
+            "rows": out,
+            "totals": ["الإجمالي", sum(r[1] for r in out),
+                       qty(sum((D(r[2]) for r in out), D(0))),
+                       sum(r[3] for r in out)]}
+
+
 # ============ 7) تسويات المخازن ============
 def stock_adjustments(start, end, warehouse_id=None):
     _check(start, end)
@@ -352,10 +381,13 @@ def shortages(min_kilos):
 
 REPORTS = [
     ("customer_profits", "أرباح كل عميل", customer_profits),
-    ("dyehouse_manufacturing", "التصنيع لكل مصبغة", dyehouse_manufacturing),
+    ("dyehouse_manufacturing", "الصباغة والتجهيز مجمع - مصبغة",
+     dyehouse_manufacturing),
     ("waste", "الهالك", waste),
     ("payment_methods", "طرق الدفع", payment_methods),
-    ("order_tracking", "متابعة الطلبات", order_tracking),
+    ("order_tracking", "متابعة الطلبات مفصل", order_tracking),
+    ("order_tracking_summary", "متابعة الطلبات مجمع - عميل",
+     order_tracking_summary),
     ("stock_adjustments", "تسويات المخازن", stock_adjustments),
     ("material_card", "كارت الخامة", material_card),
     ("sales_volume", "حجم المبيعات", sales_volume),

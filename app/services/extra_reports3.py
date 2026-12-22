@@ -334,7 +334,7 @@ REPORTS3 = [
      lambda s, e, _v=None: sales_detail_payment(s, e)),
     ("adjustments_summary", "التسوية مجمع - مخزن",
      lambda s, e, _v=None: adjustments_summary(s, e)),
-    ("dye_detail", "التصنيع والتجهيز مفصل - مصبغة",
+    ("dye_detail", "الصباغة والتجهيز مفصل - مصبغة",
      lambda s, e, _v=None: dye_detail(s, e)),
     ("opening_detail", "الرصيد الافتتاحي مفصل - مخزن",
      lambda s, e, _v=None: opening_detail(s, e)),
