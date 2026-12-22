@@ -82,6 +82,31 @@ os.environ.pop("FABRIC_TRIAL", None)
 check("مفيش علامة على المطبوعات بره التجربة", trial.watermark() == "", trial.watermark())
 check("التصدير متاح بره التجربة", export.blocked_message() is None)
 
+# 7ج) تجديد المدة بإعادة البناء: الرقم إجمالي من أول تشغيل، والعداد مايتصفّرش
+import datetime as _dt
+_store = trial.Store(os.path.join(tmp, "renew_user"))
+_first = _dt.datetime(2026, 12, 19, 20, 11, 0)      # أول تشغيله
+_now = _dt.datetime(2026, 12, 23, 0, 51, 0)         # لحظة السؤال
+_old_days = trial.TRIAL_DAYS
+_store.write(_first.isoformat(timespec="seconds"), "testinstall0001",
+             _first.isoformat(timespec="seconds"))
+trial.TRIAL_DAYS = 7
+_st = trial.state(now=_now, store=_store)
+check("٧ أيام من 19 ديسمبر = فاضل 3 أيام يوم 23 (زي شاشته)",
+      _st["days_left"] == 3 and not _st["expired"], _st["days_left"])
+_first_run_saved = _st["first_run"]
+# القاعدة: رقم البناء الجديد = 15 − الأيام اللي فاضلة → أسبوع كامل أو أكتر بيوم
+_need = 15 - _st["days_left"]
+trial.TRIAL_DAYS = _need
+_st2 = trial.state(now=_now, store=_store)
+check("رقم البناء 15 − الفاضل بيدي أسبوع كامل على الأقل",
+      _st2["days_left"] >= 7 and not _st2["expired"], (_need, _st2["days_left"]))
+check("أول تشغيل ما اتصفّرش بعد إعادة البناء",
+      _st2["first_run"] == _first_run_saved, (_st2["first_run"], _first_run_saved))
+check("نهاية المدة بقت بعد أسبوع من دلوقتي",
+      _st2["ends_at"].date() >= _dt.date(2026, 12, 30), _st2["ends_at"])
+trial.TRIAL_DAYS = _old_days
+
 # 8) نقل المجلد لجهاز تاني: العداد بيمشي مع النسخة
 import shutil
 
