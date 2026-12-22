@@ -35,7 +35,7 @@ def seed():
     wh1 = codes.save("warehouses", None, {"name": "المخزن الرئيسي", "address": "الإسكندرية"})
     wh2 = codes.save("warehouses", None, {"name": "مخزن الفرع", "address": "كفر الدوار"})
     sup = codes.save("suppliers", None, {"name": "مورد القطن", "phone": "01000000001"})
-    sup2 = codes.save("suppliers", None, {"name": "مورد الخيوط", "phone": "01000000002"})
+    sup2 = codes.save("suppliers", None, {"name": "مورد أقمشة الجملة", "phone": "01000000002"})
     dh1 = codes.save("dyehouses", None, {"name": "مصبغة النور", "address": "المحلة"})
     dh2 = codes.save("dyehouses", None, {"name": "مجهّز النصر", "address": "طنطا"})
     cus1 = codes.save("customers", None, {"name": "محل الأناقة", "phone": "01100000001"})
