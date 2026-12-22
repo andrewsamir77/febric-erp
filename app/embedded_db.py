@@ -407,6 +407,44 @@ def _log_tail(logpath, size=2000):
         return ""
 
 
+def _ensure_stopped(bindir, datadir, tries=12):
+    """بنتأكد إن السيرفر **واقف فعلًا** قبل أي محاولة تشغيل تانية.
+
+    ليه ده مهم: تشغيل نسختين من postgres على نفس مجلد البيانات خطر (نفس ملف
+    postmaster.pid ونفس الذاكرة المشتركة). فقبل أي إعادة محاولة لازم دليل على الوقوف:
+
+    1. العملية اللي شغّلناها بنفسنا: نوقفها ونستنى خروجها.
+    2. بقايا postmaster: `_clear_orphan` (pg_ctl stop -m immediate + مسح ملف pid).
+    3. **دليل ثلاثي**: مفيش ملف `postmaster.pid`، و`pg_ctl status` مش شغال،
+       والمنفذ 55433 مش سامع.
+
+    بيرجع True لو ثبت إنه واقف، وFalse لو لسه فيه أثر (وساعتها مش بنشغّل تاني).
+    """
+    global _proc
+    if _proc is not None and _proc.poll() is None:
+        try:
+            _proc.terminate()
+            _proc.wait(timeout=10)
+        except Exception:
+            try:
+                _proc.kill()
+                _proc.wait(timeout=10)
+            except Exception:
+                pass
+    pid_file = os.path.join(datadir, "postmaster.pid")
+    for _ in range(tries):
+        _clear_orphan(bindir, datadir)
+        if not os.path.exists(pid_file) and not _tcp_open():
+            try:
+                st = _run([_exe(bindir, "pg_ctl"), "-D", datadir, "status"])
+                if st.returncode != 0:
+                    return True
+            except Exception:
+                return True
+        time.sleep(0.5)
+    return False
+
+
 def _start(bindir, datadir, logpath):
     """بيشغّل السيرفر منفصل عن كونسول البرنامج، وبيتعامل مع بقايا postmaster قديم."""
     global _started
@@ -420,12 +458,23 @@ def _start(bindir, datadir, logpath):
     res = _start_once(bindir, datadir, logpath)
     ready = _wait_ready(bindir, datadir, logpath)
 
+    used_legacy = False
     if not ready:
         # «pre-existing shared memory block is still in use» أو بقايا postmaster،
-        # وأحيانًا أعلام تشغيل السيرفر نفسها على جهاز معيّن — فبنجرب الوضع القديم
-        time.sleep(1.5)
-        _clear_orphan(bindir, datadir)
+        # وأحيانًا أعلام تشغيل السيرفر نفسها على جهاز معيّن — فبنجرب الوضع القديم.
+        # بس **بشرط** نثبت إن المحاولة الأولى واقفة فعلًا، وإلا مش بنشغّل نسخة تانية.
+        try:
+            from app import startup_log as _sl
+            _sl.write("السيرفر ما ردّش — بنتأكد إنه واقف قبل المحاولة التانية")
+        except Exception:
+            pass
+        if not _ensure_stopped(bindir, datadir):
+            raise RuntimeError(
+                "قاعدة البيانات ما ردّتش، ولسه فيه أثر لسيرفر شغّال (ملف postmaster.pid "
+                "أو المنفذ 55433 سامع). مش هنشغّل نسخة تانية على نفس البيانات.\n\n"
+                f"آخر السجل ({logpath}):\n{_log_tail(logpath, 800) or 'مفيش سجل'}")
         res = _start_once(bindir, datadir, logpath, legacy=True)
+        used_legacy = True
         ready = _wait_ready(bindir, datadir, logpath)
 
     if not ready:
@@ -437,6 +486,13 @@ def _start(bindir, datadir, logpath):
             f"السجل الكامل: {logpath_s}")
 
     _started = True
+    try:
+        from app import startup_log as _sl
+        _sl.write("قاعدة البيانات شغالة"
+                  + (" (الوضع القديم DETACHED — بعد فشل CREATE_NO_WINDOW)"
+                     if used_legacy else " (CREATE_NO_WINDOW)"))
+    except Exception:
+        pass
     atexit.register(_stop, bindir, datadir)
 
 

@@ -266,6 +266,99 @@ if os.name == "nt":
 else:
     check("على غير ويندوز مفيش أعلام", _sf == 0 and _lg == 0)
 check("فيه إعادة محاولة تلقائية بالأعلام القديمة", "legacy=True" in _src)
+# بوابة الأمان: مفيش تشغيل تاني قبل إثبات وقوف الأول
+_sd = os.path.join(tmp, "safe")
+os.makedirs(_sd, exist_ok=True)
+# pg_ctl مزيف خاص بالبلوك ده: status بيقول «مش شغال» (زي الحالة الحقيقية)
+_sbin = os.path.join(tmp, "safe_bin")
+os.makedirs(_sbin, exist_ok=True)
+_spg = os.path.join(_sbin, "pg_ctl")
+with open(_spg, "w", encoding="utf-8") as _f:
+    _f.write("#!/bin/sh\n"
+             "for a in \"$@\"; do\n"
+             "  if [ \"$a\" = status ]; then echo 'no server running'; exit 1; fi\n"
+             "done\nexit 0\n")
+os.chmod(_spg, os.stat(_spg).st_mode | stat.S_IEXEC)
+_orig_tcp = e._tcp_open
+_orig_clear = e._clear_orphan
+_orig_start_once = e._start_once
+_orig_wait = e._wait_ready
+_orig_responding = e._server_responding
+_orig_ensure = e._ensure_stopped
+
+e._tcp_open = lambda *a, **k: False
+e._clear_orphan = lambda *a, **k: None
+check("بيعتبره واقف لما مفيش pid والمنفذ مقفول",
+      e._ensure_stopped(_sbin, _sd, tries=2) is True)
+
+_pid2 = e._pid_file(_sd)
+open(_pid2, "w", encoding="utf-8").write("12345\n")
+check("مش بيعتبره واقف ولسه فيه postmaster.pid",
+      e._ensure_stopped(_sbin, _sd, tries=2) is False)
+os.remove(_pid2)
+
+_calls = {"start": 0}
+def _fake_start(bindir, datadir, logpath, legacy=False):
+    _calls["start"] += 1
+    return None
+e._start_once = _fake_start
+e._wait_ready = lambda *a, **k: False
+e._server_responding = lambda *a, **k: False
+e._ensure_stopped = lambda *a, **k: False
+try:
+    e._start(_sbin, _sd, os.path.join(_sd, "pg.log"))
+    _raised = False
+except RuntimeError as ex:
+    _raised = "نسخة تانية" in str(ex) or "postmaster.pid" in str(ex)
+check("لو الأول مش متأكد إنه وقف: مفيش تشغيل تاني + خطأ واضح",
+      _raised and _calls["start"] == 1, (_raised, _calls["start"]))
+
+_calls["start"] = 0
+_seen = []
+def _fake_start2(bindir, datadir, logpath, legacy=False):
+    _calls["start"] += 1
+    _seen.append(legacy)
+    return None
+e._start_once = _fake_start2
+_waits = {"n": 0}
+def _fake_wait(*a, **k):
+    _waits["n"] += 1
+    return _waits["n"] >= 2
+e._wait_ready = _fake_wait
+e._ensure_stopped = lambda *a, **k: True
+e._start(_sbin, _sd, os.path.join(_sd, "pg.log"))
+check("بعد إثبات الوقوف: محاولة تانية بالوضع القديم بس",
+      _calls["start"] == 2 and _seen == [False, True], (_calls["start"], _seen))
+
+# (هـ) عملية حقيقية: التشغيل ثم التأكد من الوقوف بيقتل العملية فعلًا
+_pbin = os.path.join(tmp, "proc_bin")
+os.makedirs(_pbin, exist_ok=True)
+_pg = os.path.join(_pbin, "postgres")
+with open(_pg, "w", encoding="utf-8") as _f:
+    _f.write("#!/bin/sh\nexec sleep 30\n")
+os.chmod(_pg, os.stat(_pg).st_mode | stat.S_IEXEC)
+_pctl = os.path.join(_pbin, "pg_ctl")
+with open(_pctl, "w", encoding="utf-8") as _f:
+    _f.write("#!/bin/sh\nfor a in \"$@\"; do\n"
+             "  if [ \"$a\" = status ]; then exit 1; fi\ndone\nexit 0\n")
+os.chmod(_pctl, os.stat(_pctl).st_mode | stat.S_IEXEC)
+_pd = os.path.join(tmp, "proc_pgdata")
+os.makedirs(_pd, exist_ok=True)
+_orig_start_once(_pbin, _pd, os.path.join(tmp, "proc.log"))
+_alive_before = e._proc is not None and e._proc.poll() is None
+_stopped_ok = _orig_ensure(_pbin, _pd, tries=3)
+_alive_after = e._proc is not None and e._proc.poll() is None
+check("العملية بتشتغل فعلًا وبعدين تتأكد إنها واقفة",
+      _alive_before and _stopped_ok and not _alive_after,
+      (_alive_before, _stopped_ok, _alive_after))
+
+e._tcp_open = _orig_tcp
+e._clear_orphan = _orig_clear
+e._start_once = _orig_start_once
+e._wait_ready = _orig_wait
+e._server_responding = _orig_responding
+e._ensure_stopped = _orig_ensure
+
 check("النسخة المجمّعة مابتعملش كونسول تشخيص",
       'getattr(sys, "frozen", False)' in open(
           os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
