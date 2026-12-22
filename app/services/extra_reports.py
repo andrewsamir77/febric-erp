@@ -192,9 +192,7 @@ def order_tracking(start, end, status=None):
         args.append(status)
     rows = db.query(
         "SELECT o.sys_no, c.name AS customer, o.doc_date, o.due_date, o.status, "
-        "COALESCE(sum(l.kilos), 0) AS requested, "
-        "COALESCE(sum(CASE WHEN o.status = 'done' THEN l.kilos ELSE 0 END), 0) "
-        "AS done "
+        "COALESCE(sum(l.kilos), 0) AS requested "
         "FROM plan_orders o LEFT JOIN customers c ON c.id = o.customer_id "
         "LEFT JOIN plan_order_lines l ON l.doc_id = o.id "
         "WHERE o.doc_date BETWEEN %s AND %s" + where +
@@ -202,13 +200,13 @@ def order_tracking(start, end, status=None):
     labels = {"open": "مفتوح", "done": "منفَّذ", "cancelled": "ملغي"}
     out = []
     for r in rows:
-        req = D(r["requested"])
-        done = D(r["done"])
+        # «المنفَّذ» كان بيتقاس من أوامر التصنيع؛ بعد ما التصنيع اتشال مبقاش فيه
+        # قياس حقيقي، فبنعرض المطلوب والحالة بس بدل ما نحط رقم من عندنا.
         out.append([r["sys_no"], r["customer"] or "—", r["doc_date"],
                     r["due_date"] or "—", labels.get(r["status"], r["status"]),
-                    qty(req), qty(done), qty(req - done)])
+                    qty(D(r["requested"]))])
     return {"headers": ["رقم الطلب", "العميل", "تاريخ الطلب", "تاريخ التسليم", "الحالة",
-                        "الكيلو المطلوب", "المنفَّذ", "الفرق"],
+                        "الكيلو المطلوب"],
             "rows": out, "totals": None}
 
 

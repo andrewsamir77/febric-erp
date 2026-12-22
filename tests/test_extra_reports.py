@@ -96,10 +96,10 @@ planning.create_order("2026-12-16", 1, "2026-12-25", "",
                       [{"product_id": 1, "color_id": 1, "kilos": 50, "count_tops": 5}])
 rep = rp.order_tracking(S, E)
 check("متابعة الطلبات فيها الطلب", len(rep["rows"]) == 1, rep["rows"])
-check("الكيلو المطلوب 50 والمنفَّذ 0 والفرق 50",
-      Decimal(str(rep["rows"][0][5])) == Decimal("50.000")
-      and Decimal(str(rep["rows"][0][6])) == Decimal("0.000")
-      and Decimal(str(rep["rows"][0][7])) == Decimal("50.000"), rep["rows"][0])
+check("الكيلو المطلوب 50", Decimal(str(rep["rows"][0][5])) == Decimal("50.000"),
+      rep["rows"][0])
+check("مفيش عمود «المنفَّذ» بيتحسب من التصنيع (اتشال)",
+      "المنفَّذ" not in rep["headers"] and len(rep["headers"]) == 6, rep["headers"])
 
 # ---------- 6) تسويات المخازن ----------
 adjustment.create("2026-12-17", 1, "decrease", "stocktake", "جرد", "",

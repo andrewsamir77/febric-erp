@@ -40,7 +40,7 @@ class PlanScreen(QWidget):
              ("kilos", "kilos", lambda v, r: qty(v)),
              ("count_tops", "count_tops", lambda v, r: v),
              ("status", "status", lambda v, r: plan_svc.STATUS_LABEL.get(v, v))],
-            ["الصنف", "اللون", "كيلو", "عدد", "أمر التصنيع"],
+            ["الصنف", "اللون", "كيلو", "عدد"],
             [("product", "product", None), ("color", "color", lambda v, r: v or "—"),
              ("kilos", "kilos", lambda v, r: qty(v)),
              ("count_tops", "count_tops", lambda v, r: v),

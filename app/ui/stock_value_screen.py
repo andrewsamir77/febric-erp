@@ -31,7 +31,7 @@ class StockValueScreen(QWidget):
         cap.setObjectName("SectionTitle")
         lay.addWidget(cap)
         note = QLabel("اضغط على أي لوط تشوف حركة تكلفته: من فين جت — الشراء، "
-                      "استلام المصبغة، إعادة التقييم، التشكيل، أو التصنيع.")
+                      "استلام المصبغة، أو إعادة التقييم.")
         note.setObjectName("AppTagline")
         note.setWordWrap(True)
         lay.addWidget(note)
