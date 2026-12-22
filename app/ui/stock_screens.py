@@ -63,6 +63,7 @@ class _Base(QWidget):
         self.body = QVBoxLayout()
         lay.addLayout(self.body, 1)
         self.build_body()
+        self.refresh()
 
     def subtitle(self):
         return ""

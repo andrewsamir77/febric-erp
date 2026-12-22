@@ -30,6 +30,7 @@ SUITES=(
   "test_dye_basis.py:fabric_basis"
   "test_dye_partial.py:fabric_dp"
   "test_stock_screens.py:fabric_ss"
+  "test_nav.py:fabric_nav"
   "test_trial.py:fabric_trial"
   "test_planning.py:fabric_plan"
   "test_samples.py:fabric_sm"

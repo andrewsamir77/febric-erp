@@ -5,7 +5,7 @@ from PySide6.QtWidgets import (QFrame, QGridLayout, QHBoxLayout, QLabel,
                                QScrollArea, QSizePolicy, QVBoxLayout, QWidget)
 
 from app.services import codes as codes_svc
-from app.screens import SECTION_CODES, SECTION_MOVE, in_section
+from app.screens import SECTION_INFO, nav_sections
 
 # كروت الأرقام: (مفتاح الشاشة، اسم الجدول، العنوان، رقم التبويب)
 STATS = [
@@ -91,6 +91,35 @@ class ScreenCard(_Clickable):
             title.setStyleSheet("color:#5d6b76;")
 
 
+class SectionCard(_Clickable):
+    """كارت قسم: بيفتح أول شاشة في القسم، والقايمة الجانبية بتتفتح عليه."""
+
+    def __init__(self, section, rows):
+        super().__init__()
+        self.setObjectName("Card")
+        self.setFixedHeight(74)
+        self.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Fixed)
+        h = QHBoxLayout(self)
+        h.setContentsMargins(11, 9, 11, 9)
+        h.setSpacing(9)
+        col = QVBoxLayout()
+        col.setSpacing(2)
+        title = QLabel(section)
+        title.setObjectName("CardTitle")
+        desc = QLabel(SECTION_INFO.get(section, ""))
+        desc.setObjectName("CardDesc")
+        desc.setWordWrap(True)
+        desc.setMinimumWidth(60)
+        desc.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Preferred)
+        col.addWidget(title)
+        col.addWidget(desc)
+        h.addLayout(col, 1)
+        count = sum(len(screens) for _g, screens in rows)
+        chip = QLabel(f"{count} شاشة")
+        chip.setObjectName("ChipReady")
+        h.addWidget(chip, 0, Qt.AlignmentFlag.AlignTop)
+
+
 class HomePage(QWidget):
     open_screen = Signal(str, object)  # مفتاح الشاشة، رقم التبويب
 
@@ -150,26 +179,27 @@ class HomePage(QWidget):
             box_lay.addWidget(empty)
         self.lay.addWidget(box)
 
-        for section in (SECTION_CODES, SECTION_MOVE):
-            cards = [s for s in in_section(section)
-                     if not s.hidden and session.can_view(s.key)]
-            if not cards:
+        head = QLabel("الأقسام")
+        head.setObjectName("SectionTitle")
+        self.lay.addWidget(head)
+        grid = QGridLayout()
+        grid.setSpacing(9)
+        grid.setColumnStretch(0, 1)
+        grid.setColumnStretch(1, 1)
+        cards = 0
+        for section, rows in nav_sections():
+            rows = [(g, [s for s in screens
+                         if not s.hidden and session.can_view(s.key)])
+                    for g, screens in rows]
+            rows = [(g, screens) for g, screens in rows if screens]
+            if not rows:
                 continue
-            head = QLabel(section)
-            head.setObjectName("SectionTitle")
-            self.lay.addWidget(head)
-            grid = QGridLayout()
-            grid.setSpacing(9)
-            grid.setColumnStretch(0, 1)
-            grid.setColumnStretch(1, 1)
-            for i, s in enumerate(cards):
-                card = ScreenCard(s)
-                card.clicked.connect(lambda k=s.key: self.open_screen.emit(k, None))
-                if i == len(cards) - 1 and len(cards) % 2:
-                    grid.addWidget(card, i // 2, 0, 1, 2)
-                else:
-                    grid.addWidget(card, i // 2, i % 2)
-            self.lay.addLayout(grid)
+            card = SectionCard(section, rows)
+            first = rows[0][1][0].key
+            card.clicked.connect(lambda k=first: self.open_screen.emit(k, None))
+            grid.addWidget(card, cards // 2, cards % 2)
+            cards += 1
+        self.lay.addLayout(grid)
 
         note = QLabel(
             "المخزون بيتحسب باللوط: كل سطر شراء بيعمل لوط، والبيع بيختار اللوط. "

@@ -2,12 +2,12 @@
 
 from PySide6.QtCore import QDate, QSize, Qt, Signal
 from PySide6.QtGui import QFont
-from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QListWidget,
-                               QListWidgetItem, QMainWindow, QPushButton,
-                               QStackedWidget, QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMainWindow,
+                               QPushButton, QStackedWidget, QTreeWidget,
+                               QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from app.screens import (APP_NAME, APP_TAGLINE, BY_KEY, SCREENS,
-                         section_order)
+                         nav_sections)
 from app.services import context
 from app.ui.admin_screens import UsersAdminScreen
 from app.ui.code_screen import CodeWidget, ProductColorScreen, TreasuryWidget
@@ -96,7 +96,7 @@ class MainWindow(QMainWindow):
         self.pages[HOME_KEY] = self.home
         self.stack.addWidget(self.home)
         self.keys.append(HOME_KEY)
-        self.nav.setCurrentRow(0)
+        self.nav.setCurrentItem(self.key_items[HOME_KEY][0])
 
     # ---------- الهيدر ----------
     def build_header(self):
@@ -142,13 +142,16 @@ class MainWindow(QMainWindow):
     def build_sidebar(self):
         side = QFrame()
         side.setObjectName("Sidebar")
-        side.setFixedWidth(252)
+        side.setFixedWidth(258)
         v = QVBoxLayout(side)
         v.setContentsMargins(0, 12, 0, 10)
         v.setSpacing(8)
 
-        self.nav = QListWidget()
+        self.nav = QTreeWidget()
+        self.nav.setHeaderHidden(True)
         self.nav.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.nav.setIndentation(14)
+        self.nav.setExpandsOnDoubleClick(False)
         v.addWidget(self.nav, 1)
 
         foot = QLabel("المرحلة 1 — الأساس والأكواد")
@@ -156,39 +159,80 @@ class MainWindow(QMainWindow):
         foot.setAlignment(Qt.AlignmentFlag.AlignCenter)
         v.addWidget(foot)
 
-        self.row_key = {}
-        self.add_nav_item(HOME_KEY, "الرئيسية", header=False)
-        for section in section_order():
-            cards = [s for s in SCREENS
-                     if s.section == section and not s.hidden
-                     and self.session.can_view(s.key)]
-            if not cards:
+        self.key_items = {}
+        self.nav.addTopLevelItem(self._nav_home())
+
+        for section, rows in nav_sections():
+            shown = []
+            for group, screens in rows:
+                visible = [s for s in screens
+                           if not s.hidden and self.session.can_view(s.key)]
+                if visible:
+                    shown.append((group, visible))
+            if not shown:
                 continue
-            self.add_nav_item(None, section, header=True)
-            for s in cards:
-                self.add_nav_item(s.key, s.title, header=False)
-        self.nav.currentRowChanged.connect(self.open_row)
+            self.nav.addTopLevelItem(self._nav_section(section, shown))
+
+        self.nav.currentItemChanged.connect(self.on_nav)
         return side
 
-    def add_nav_item(self, key, text, header=False):
-        item = QListWidgetItem(text)
-        if header:
-            item.setFlags(Qt.ItemFlag.NoItemFlags)
-            f = QFont()
-            f.setPointSize(9)
-            f.setBold(True)
-            item.setFont(f)
-            item.setForeground(Qt.GlobalColor.gray)
-            item.setSizeHint(QSize(0, 24))
-        row = self.nav.count()
-        self.nav.addItem(item)
-        self.row_key[row] = key
+    def _nav_home(self):
+        item = QTreeWidgetItem(["الرئيسية"])
+        item.setData(0, Qt.ItemDataRole.UserRole, HOME_KEY)
+        f = QFont()
+        f.setBold(True)
+        item.setFont(0, f)
+        self.key_items[HOME_KEY] = [item]
+        return item
+
+    def _nav_section(self, section, rows):
+        """قسم في القايمة: بيفتح على شاشته الفرعية (مجموعات + شاشات)."""
+        top = QTreeWidgetItem([section])
+        top.setFlags(top.flags() & ~Qt.ItemFlag.ItemIsSelectable)
+        f = QFont()
+        f.setPointSize(10)
+        f.setBold(True)
+        top.setFont(0, f)
+        for group, screens in rows:
+            parent = top
+            if group:
+                g = QTreeWidgetItem([group])
+                g.setFlags(g.flags() & ~Qt.ItemFlag.ItemIsSelectable)
+                gf = QFont()
+                gf.setPointSize(9)
+                gf.setBold(True)
+                g.setFont(0, gf)
+                g.setForeground(0, Qt.GlobalColor.gray)
+                parent.addChild(g)
+                parent = g
+            for s in screens:
+                item = QTreeWidgetItem([s.title])
+                item.setData(0, Qt.ItemDataRole.UserRole, s.key)
+                parent.addChild(item)
+                self.key_items.setdefault(s.key, []).append(item)
+        top.setExpanded(False)
+        return top
+
+    def expand_section_of(self, key):
+        """بيفتح القسم اللي فيه الشاشة علشان المستخدم يشوف مكانه."""
+        for item in self.key_items.get(key, []):
+            parent = item.parent()
+            while parent is not None:
+                parent.setExpanded(True)
+                parent = parent.parent()
 
     # ---------- التنقل ----------
-    def open_row(self, row):
-        key = self.row_key.get(row)
-        if not key:
+    def on_nav(self, current, previous=None):
+        if current is None:
             return
+        key = current.data(0, Qt.ItemDataRole.UserRole)
+        if not key:
+            # ضغط على اسم قسم: يفتح/يقفل الفرع
+            current.setExpanded(not current.isExpanded())
+            return
+        self.show_key(key)
+
+    def show_key(self, key):
         if key not in self.pages:
             self.pages[key] = self.build(key)
             self.stack.addWidget(self.pages[key])
@@ -204,10 +248,13 @@ class MainWindow(QMainWindow):
             page.prefill_from_order(payload)
 
     def open_screen(self, key, tab=None):
-        for row, k in self.row_key.items():
-            if k == key:
-                self.nav.setCurrentRow(row)
-                break
+        items = self.key_items.get(key) or []
+        if items:
+            self.expand_section_of(key)
+            self.nav.setCurrentItem(items[0])
+            self.show_key(key)
+        else:
+            self.show_key(key)
         page = self.pages.get(key)
         if tab is not None and hasattr(page, "setCurrentIndex"):
             page.setCurrentIndex(tab)
