@@ -107,6 +107,22 @@ check("نهاية المدة بقت بعد أسبوع من دلوقتي",
       _st2["ends_at"].date() >= _dt.date(2026, 12, 30), _st2["ends_at"])
 trial.TRIAL_DAYS = _old_days
 
+# 7د) نسخة العميل: أول تشغيل على جهاز نضيف = عدد الأيام كامل
+_fresh = trial.Store(os.path.join(tmp, "client_fresh"))
+_old2 = trial.TRIAL_DAYS
+trial.TRIAL_DAYS = 6
+_now2 = _dt.datetime(2026, 12, 23, 9, 0, 0)
+_stf = trial.state(now=_now2, store=_fresh)
+check("أول تشغيل عند العميل = 6 أيام كاملة",
+      _stf["days_left"] == 6 and not _stf["expired"], _stf["days_left"])
+check("شريط العنوان بيقول «فاضل N يوم» من حالة العداد",
+      trial.banner().startswith("نسخة تجريبية")
+      and ("فاضل" in trial.banner() or "انتهت" in trial.banner()),
+      trial.banner())
+check("العداد بيبدأ من أول تشغيل عند العميل مش من تاريخ البناء",
+      _stf["first_run"] == _now2, _stf["first_run"])
+trial.TRIAL_DAYS = _old2
+
 # 8) نقل المجلد لجهاز تاني: العداد بيمشي مع النسخة
 import shutil
 
