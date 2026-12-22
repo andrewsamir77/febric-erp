@@ -54,12 +54,14 @@ transfers.create_warehouse_transfer("2026-12-13", WH, 2, "T-1", "",
 # ---------- 1) الوارد مفصل ----------
 rep = r2.incoming_detail(S, E)
 check("الوارد مفصل فيه سطرين وارد", len(rep["rows"]) == 2, len(rep["rows"]))
-check("الوارد مفصل بيوري الخام والجاهز",
-      {r[5] for r in rep["rows"]} == {"خام", "جاهز"}, [r[5] for r in rep["rows"]])
+check("الوارد مفصل بيوري المخزن والمصبغة",
+      any(str(r[4]).startswith("مصبغة") for r in rep["rows"])
+      and any(not str(r[4]).startswith("مصبغة") for r in rep["rows"]),
+      [r[4] for r in rep["rows"]])
 check("إجمالي الوارد 300 كيلو",
-      Decimal(str(rep["totals"][8]).replace(",", "")) == Decimal("300.00"),
-      rep["totals"][8])
-raw_row = [r for r in rep["rows"] if r[5] == "خام"][0]
+      Decimal(str(rep["totals"][7]).replace(",", "")) == Decimal("300.00"),
+      rep["totals"][7])
+raw_row = [r for r in rep["rows"] if str(r[4]).startswith("مصبغة")][0]
 check("الوارد الخام مكتوب عليه المصبغة", str(raw_row[4]).startswith("مصبغة"),
       raw_row[4])
 

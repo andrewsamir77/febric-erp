@@ -275,7 +275,7 @@ def _migrate_revaluation():
 
 
 def _migrate_extra_reports():
-    """التقارير الناقصة: بتتضاف لكل دور عنده شاشة تقارير أو بيع."""
+    """التقارير الإضافية: بتتضاف لكل دور عنده شاشة تقارير أو بيع."""
     for role_name in ("محاسب", "مبيعات", "أمين مخزن"):
         rows = db.query("SELECT id, is_admin FROM roles WHERE name = %s", (role_name,))
         if not rows or rows[0]["is_admin"]:

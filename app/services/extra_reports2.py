@@ -30,7 +30,7 @@ def incoming_detail(start, end):
         "WHERE p.status = 'posted' AND p.doc_date BETWEEN %s AND %s "
         "ORDER BY p.doc_date, p.id, l.id", (start, end))
     see = perm.can_see_prices()
-    headers = ["التاريخ", "الرقم", "رقم المورد", "المورد", "الجهة", "النوع",
+    headers = ["التاريخ", "الرقم", "رقم المورد", "المورد", "الجهة",
                "الصنف", "اللون", "كيلو", "عدد"] + _value_cols(see, "سعر الكيلو")
     if see:
         headers.append("القيمة")
@@ -40,15 +40,15 @@ def incoming_detail(start, end):
     tv = D(0)
     for r in rows:
         line = [r["doc_date"], r["sys_no"], r["serial"] or "—", r["supplier"],
-                r["dest"], "خام" if r["kind"] == "raw" else "جاهز",
-                r["product"], r["color"], qty(r["kilos"]), r["count_tops"]]
+                r["dest"], r["product"], r["color"], qty(r["kilos"]),
+                r["count_tops"]]
         if see:
             line += [qty(r["price"]), qty(r["value"])]
         out.append(line)
         tk += D(r["kilos"])
         tc += int(r["count_tops"] or 0)
         tv += D(r["value"] or 0)
-    totals = ["الإجمالي", "", "", "", "", "", "", "", qty(tk), tc]
+    totals = ["الإجمالي", "", "", "", "", "", "", qty(tk), tc]
     if see:
         totals += ["", qty(tv)]
     return {"headers": headers, "rows": out, "totals": totals}

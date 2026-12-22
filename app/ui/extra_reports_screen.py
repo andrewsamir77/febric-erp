@@ -1,9 +1,10 @@
-"""شاشة التقارير الناقصة (§11): 8 تقارير بفلتر تاريخ إجباري وتصدير Excel."""
+"""شاشة التقارير الإضافية (§11): 8 تقارير بفلتر تاريخ إجباري وتصدير Excel."""
 
 from datetime import date
 
 from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import (QComboBox, QDateEdit, QFileDialog, QHBoxLayout,
+                               QHeaderView,
                                QLabel, QLineEdit, QMessageBox, QPushButton,
                                QVBoxLayout, QWidget)
 
@@ -175,6 +176,14 @@ class ExtraReportsScreen(QWidget):
         self.grid.clear()
         self.grid.setColumnCount(len(headers))
         self.grid.setHorizontalHeaderLabels(headers)
+        # أسماء الأطراف واللوطات تاخد عرضها الطبيعي بدل ما تتقطع
+        # كل الأعمدة تاخد عرض محتواها، وآخر عمود (الإجمالي/القيمة) ياخد الباقي
+        # علشان مايتقطعش نص ولا رقم
+        last = len(headers) - 1
+        for i in range(len(headers)):
+            mode = (QHeaderView.ResizeMode.Stretch if i == last
+                    else QHeaderView.ResizeMode.ResizeToContents)
+            self.grid.horizontalHeader().setSectionResizeMode(i, mode)
         rows = data["rows"]
         self.grid.setRowCount(len(rows))
         for i, row in enumerate(rows):
