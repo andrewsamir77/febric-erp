@@ -52,6 +52,10 @@ def _maybe_console():
         return
     if os.name != "nt":
         return
+    # النسخة المجمّعة اللي بتتسلّم للعميل مابتعملش كونسول أبدًا — حتى لو المتغير
+    # اتحط بالغلط. الأداة دي للتطوير بس (تشغيل من السورس).
+    if getattr(sys, "frozen", False):
+        return
     try:
         import ctypes
         ctypes.windll.kernel32.AllocConsole()

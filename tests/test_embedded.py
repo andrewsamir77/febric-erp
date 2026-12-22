@@ -252,6 +252,25 @@ os.environ.pop(e.SPAWN_LOG_ENV, None)
 check("CREATE_NO_WINDOW مش بيتحط مع DETACHED_PROCESS",
       (e._detach_flags() & e._CREATE_NO_WINDOW) == 0, hex(e._detach_flags()))
 
+# أعلام السيرفر: الافتراضي CREATE_NO_WINDOW (مفيش نافذة، ومش مربوط بكونسول البرنامج)
+_sf = e._server_flags()
+_lg = e._server_flags(legacy=True)
+if os.name == "nt":
+    check("السيرفر افتراضيًا بـ CREATE_NO_WINDOW",
+          _sf & e._CREATE_NO_WINDOW, hex(_sf))
+    check("السيرفر مش شغّال DETACHED في الوضع الافتراضي",
+          not (_sf & e._DETACHED_PROCESS), hex(_sf))
+    check("السيرفر في مجموعة عمليات خاصة", _sf & e._CREATE_NEW_PROCESS_GROUP, hex(_sf))
+    check("الوضع القديم لسه موجود كخطة بديلة",
+          _lg == (e._DETACHED_PROCESS | e._CREATE_NEW_PROCESS_GROUP), hex(_lg))
+else:
+    check("على غير ويندوز مفيش أعلام", _sf == 0 and _lg == 0)
+check("فيه إعادة محاولة تلقائية بالأعلام القديمة", "legacy=True" in _src)
+check("النسخة المجمّعة مابتعملش كونسول تشخيص",
+      'getattr(sys, "frozen", False)' in open(
+          os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                       "app", "startup_log.py"), encoding="utf-8").read())
+
 print()
 print("FAILED: " + ", ".join(fails) if fails else "ALL PASSED")
 sys.exit(1 if fails else 0)

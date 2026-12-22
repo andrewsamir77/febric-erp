@@ -122,6 +122,28 @@ def _detach_flags():
     return _DETACHED_PROCESS | _CREATE_NEW_PROCESS_GROUP
 
 
+def _server_flags(legacy=False):
+    """أعلام تشغيل postgres.exe نفسه.
+
+    الافتراضي: CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP
+      • العملية بيكون ليها كونسول **غير مرئي** — فمفيش نافذة سودا.
+      • وبرضه مش مربوطة بكونسول البرنامج، فقفل البرنامج أو Ctrl+C مايقتلهاش.
+      • والكونسول الموجود (المخفي) بيمنع postgres من إنه يعمل AllocConsole،
+        فالطريق ده مقفول من أصله.
+
+    legacy=True: DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP (الوضع القديم)
+      • DETACHED معناه «مفيش كونسول خالص»، وتوثيق ويندوز بيقول إن العملية
+        «تقدر تنادي AllocConsole بعدين وتعمل كونسول» — واللي بيبان كنافذة سودا.
+      • سايبينه كخطة بديلة تلقائية: لو CREATE_NO_WINDOW ما اشتغلتش على جهاز،
+        بنعيد المحاولة بالأعلام القديمة بدل ما البرنامج يقف.
+    """
+    if os.name != "nt":
+        return 0
+    if legacy:
+        return _DETACHED_PROCESS | _CREATE_NEW_PROCESS_GROUP
+    return _CREATE_NO_WINDOW | _CREATE_NEW_PROCESS_GROUP
+
+
 def _startupinfo():
     """SW_HIDE — حزام أمان تاني: بيخفي النافذة حتى لو الأعلام ما اشتغلتش."""
     if os.name != "nt":
@@ -303,7 +325,7 @@ READY_TIMEOUT = 60
 _proc = None
 
 
-def _start_once(bindir, datadir, logpath):
+def _start_once(bindir, datadir, logpath, legacy=False):
     """بيشغّل postgres.exe مباشرة — من غير pg_ctl خالص.
 
     ليه؟ `pg_ctl -w start` بيفضل مستني إشارة من السيرفر، ولما السيرفر يبقى
@@ -315,7 +337,7 @@ def _start_once(bindir, datadir, logpath):
     exe = _exe(bindir, "postgres")
     kwargs = {"env": _child_env(), "stdin": subprocess.DEVNULL,
               "close_fds": True}
-    flags = _detach_flags()
+    flags = _server_flags(legacy)
     if flags:
         kwargs["creationflags"] = flags
     _hide(kwargs)
@@ -399,10 +421,11 @@ def _start(bindir, datadir, logpath):
     ready = _wait_ready(bindir, datadir, logpath)
 
     if not ready:
-        # «pre-existing shared memory block is still in use» أو بقايا postmaster
+        # «pre-existing shared memory block is still in use» أو بقايا postmaster،
+        # وأحيانًا أعلام تشغيل السيرفر نفسها على جهاز معيّن — فبنجرب الوضع القديم
         time.sleep(1.5)
         _clear_orphan(bindir, datadir)
-        res = _start_once(bindir, datadir, logpath)
+        res = _start_once(bindir, datadir, logpath, legacy=True)
         ready = _wait_ready(bindir, datadir, logpath)
 
     if not ready:
