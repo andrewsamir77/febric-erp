@@ -71,7 +71,7 @@ def add_costs(doc_date, receipt_id, notes, items):
         if doc is None:
             raise BusinessError("إذن الاستلام مش موجود.")
         if not doc["priced"]:
-            raise BusinessError("الإذن ده لسه ما اتسعّرش — سعّره الأول من شاشة تسعير المسابك.")
+            raise BusinessError("الإذن ده لسه ما اتسعّرش — سعّره الأول من شاشة تسعير المصابغ.")
         cur.execute(
             "SELECT l.*, lt.lot_no, "
             "COALESCE((SELECT pl.price FROM purchase_lines pl "

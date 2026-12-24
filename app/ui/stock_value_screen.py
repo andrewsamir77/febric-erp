@@ -27,10 +27,10 @@ class StockValueScreen(QWidget):
         lay.setContentsMargins(18, 14, 18, 14)
         lay.setSpacing(10)
 
-        label = {"ready": " — الجاهز", "raw": " — الخام"}.get(self.stage or "", "")
-        cap = QLabel("قيمة المخزون — كل لوط بتكلفته" + label)
-        cap.setObjectName("SectionTitle")
-        lay.addWidget(cap)
+        self.cap = QLabel("")
+        self.cap.setObjectName("PageTitle")
+        self._update_title()
+        lay.addWidget(self.cap)
         note = QLabel("اضغط على أي لوط تشوف حركة تكلفته: من فين جت — الشراء، "
                       "استلام المصبغة، أو إعادة التقييم.")
         note.setObjectName("Hint")
@@ -38,6 +38,14 @@ class StockValueScreen(QWidget):
         lay.addWidget(note)
 
         top = QHBoxLayout()
+        top.addWidget(QLabel("النوع"))
+        self.stage_combo = SearchCombo()
+        self.stage_combo.addItem("الكل", "")
+        self.stage_combo.addItem("الجاهز", "ready")
+        self.stage_combo.addItem("الخام", "raw")
+        self.stage_combo.setCurrentIndex(max(0, self.stage_combo.findData(self.stage or "")))
+        self.stage_combo.currentIndexChanged.connect(self._stage_changed)
+        top.addWidget(self.stage_combo)
         top.addWidget(QLabel("المخزن"))
         self.warehouse = SearchCombo()
         self.warehouse.setMinimumWidth(150)
@@ -55,10 +63,8 @@ class StockValueScreen(QWidget):
         lay.addLayout(top)
 
         split = QSplitter(Qt.Orientation.Vertical)
-        heads = ["اللوط", "الصنف", "الحالة", "المخزن", "كيلو", "عدد",
+        heads = ["اللوط", "الصنف", "اللون", "الحالة", "المخزن", "كيلو", "عدد",
                  "تكلفة الكيلو", "القيمة"]
-        if self.stage != "raw":
-            heads.insert(2, "اللون")
         self.grid = table(heads)
         self.grid.itemSelectionChanged.connect(self.show_movements)
         split.addWidget(self.grid)
@@ -81,7 +87,17 @@ class StockValueScreen(QWidget):
             self.total_lbl.setText("عرض الكميات بس (بدون أسعار)")
         self.refresh()
 
+    def _update_title(self):
+        label = {"ready": " — الجاهز", "raw": " — الخام"}.get(self.stage or "", "")
+        self.cap.setText("قيمة المخزون — كل لوط بتكلفته" + label)
+
+    def _stage_changed(self):
+        self.stage = self.stage_combo.currentData() or None
+        self._update_title()
+        self.refresh()
+
     def refresh(self):
+        self.grid.setColumnHidden(2, self.stage == "raw")
         wid = self.warehouse.currentData()
         try:
             self.rows = stock_value.lots_with_cost(wid, self.stage)
@@ -90,12 +106,10 @@ class StockValueScreen(QWidget):
             self.move_cap.setText(f"تعذر تحميل البيانات: {ex}")
         self.grid.setRowCount(len(self.rows))
         for i, r in enumerate(self.rows):
-            vals = [r["lot_no"], r["product"],
+            vals = [r["lot_no"], r["product"], r["color"] or "—",
                     STAGE_AR.get(r["stage"], r["stage"]),
                     r["warehouse"] or "—", qty(r["kilos"]), r["count_tops"] or 0,
                     money(r["cost_per_kg"]), money(r["value"])]
-            if self.stage != "raw":
-                vals.insert(2, r["color"] or "—")
             for j, v in enumerate(vals):
                 self.grid.setItem(i, j, self._item(v))
         if self.see_prices:

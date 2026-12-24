@@ -374,14 +374,20 @@ class MainWindow(QMainWindow):
             return PlanScreen(self.session, navigate=self.open_screen_with)
         if key == "stock_inquiry":
             return StockInquiryScreen(self.session)
-        if key in ("stock_lot_ready", "stock_lot_raw", "stock_total_ready",
+        if key in ("stock_lot", "stock_total", "stock_value",
+                   "stock_lot_ready", "stock_lot_raw", "stock_total_ready",
                    "stock_total_raw", "stock_value_ready", "stock_value_raw"):
             from app.ui.stock_screens import StockByLotScreen, StockTotalScreen
             from app.ui.stock_value_screen import StockValueScreen
-            stage = "raw" if key.endswith("_raw") else "ready"
-            if key.startswith("stock_lot_"):
+            if key.endswith("_raw"):
+                stage = "raw"
+            elif key.endswith("_ready"):
+                stage = "ready"
+            else:
+                stage = None
+            if key.startswith("stock_lot"):
                 return StockByLotScreen(self.session, stage)
-            if key.startswith("stock_total_"):
+            if key.startswith("stock_total"):
                 return StockTotalScreen(self.session, stage)
             return StockValueScreen(self.session, stage)
         if key == "treasuries":

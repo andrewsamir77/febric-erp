@@ -10,7 +10,7 @@ from app.services import dye, perm, purchases
 KINDS = {
     "raw": ("pricing_raw", "تسعير الخام"),
     "ready": ("pricing_ready", "تسعير الجاهز"),
-    "dye": ("pricing_dye", "تسعير المسابك"),
+    "dye": ("pricing_dye", "تسعير المصابغ"),
 }
 
 TITLES = {k: v[1] for k, v in KINDS.items()}

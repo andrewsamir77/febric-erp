@@ -97,7 +97,7 @@ def to_invoice(doc_id):
     lines = order_lines(doc_id)
     return {"order": order, "lines": lines,
             "hint": f"طلب {order['sys_no']} — {order['customer'] or 'بدون عميل'}: " +
-                    " + ".join(f"{l['product']} {l['color'] or ''} {qty(l['kilos'])} كجم"
+                    " + ".join(f"{l['product']} {l['color'] or ''} {qty(l['kilos'])} كيلو"
                                for l in lines)}
 
 

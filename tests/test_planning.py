@@ -69,7 +69,7 @@ check("بيانات الفاتورة فيها الأمر والسطور",
       payload["order"]["sys_no"] == res["sys_no"] and len(payload["lines"]) == 2)
 check("نص التلميح فيه اسم العميل والكيلو",
       "700.000" in payload["hint"] and "جميل" in payload["hint"] or
-      "كجم" in payload["hint"], payload["hint"][:60])
+      "كيلو" in payload["hint"], payload["hint"][:60])
 
 # ---------- 5) الملغي ما بيتحوّلش ----------
 planning.set_status(res["doc_id"], "cancelled")

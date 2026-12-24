@@ -1,4 +1,9 @@
-"""كل بند في القايمة بيفتح شاشته هو: تحويل المخازن ≠ تحويل المصابغ ≠ استكمال التجهيز."""
+"""كل بند في القايمة بيفتح شاشته هو — بنود التحويل والتسعير وكل الباقي.
+
+• كل بند ليه صفحة خاصة، ومفيش صفحتين بيتشاركوا نفس الكائن.
+• التحويلات: المخازن ≠ المصابغ ≠ استكمال التجهيز، وكل واحدة عنوانها عليها.
+• التسعير: الخام ≠ الجاهز ≠ المصابغ، وكل واحدة بتسعّر نوع مستندها.
+"""
 import os
 import sys
 
@@ -12,6 +17,7 @@ from PySide6.QtWidgets import QApplication, QLabel, QMessageBox
 from app import auth, db, demo_seed
 from app.ui import theme
 from app.ui.main_window import MainWindow
+from app.ui.pricing_screen import PricingScreen
 from app.ui.transfer_screens import DyeTransferScreen, WarehouseTransferScreen
 
 fails = []
@@ -37,14 +43,22 @@ QMessageBox.warning = staticmethod(lambda *a, **k: None)
 win = MainWindow(admin); win.resize(1280, 720); win.show(); qt.processEvents()
 
 
-def click(title):
-    for key, items in win.key_items.items():
-        for it in items:
-            if it.text(0) == title:
-                win.nav.setCurrentItem(it)
-                qt.processEvents(); qt.processEvents()
-                return key, win.pages.get(key)
-    return None, None
+def items():
+    """(اسم البند، المفتاح، عنصر الشجرة) لكل بند فعلي في القايمة."""
+    out = []
+    for key, lst in win.key_items.items():
+        for it in lst:
+            out.append((it.text(0), key, it))
+    return out
+
+
+def click(title, key):
+    for name, k, it in items():
+        if k == key and name == title:
+            win.nav.setCurrentItem(it)
+            qt.processEvents(); qt.processEvents()
+            return True
+    return False
 
 
 def page_titles(page):
@@ -52,25 +66,59 @@ def page_titles(page):
             if w.objectName() == "PageTitle"]
 
 
-key_wh, wh = click("تحويل بين المخازن")
-check("بند تحويل بين المخازن بيفتح مفتاحه الصح", key_wh == "transfer_wh", key_wh)
-check("وشاشته هي تحويل المخازن", isinstance(wh, WarehouseTransferScreen), type(wh).__name__)
-check("مش شاشة تحويل المصابغ", not isinstance(wh, DyeTransferScreen))
-check("وعنوانها مكتوب عليها", page_titles(wh) == ["تحويل بين المخازن"], page_titles(wh))
+# ---------- 1) كل بند بيفتح صفحته ----------
+seen = {}
+bad = []
+for name, key, it in items():
+    if key == "home":
+        continue
+    ok = click(name, key)
+    if not ok:
+        bad.append(f"{name}: مش موجود في القايمة")
+        continue
+    page = win.pages.get(key)
+    area = win.areas.get(key)
+    if page is None or area is None:
+        bad.append(f"{name}: مفيش صفحة")
+        continue
+    if win.stack.currentWidget() is not area:
+        bad.append(f"{name}: الضغط مفتحش صفحته")
+    if id(page) in seen and seen[id(page)] != key:
+        bad.append(f"{name}: بيشارك صفحة {seen[id(page)]}")
+    seen[id(page)] = key
+check(f"كل بنود القايمة ({len(items())} بند) بتفتح صفحاتها", not bad, " | ".join(bad[:6]))
 
-key_dye, dye = click("تحويل بين المصابغ")
-check("بند تحويل بين المصابغ بيفتح مفتاحه الصح", key_dye == "transfer_dye", key_dye)
-check("وشاشته تحويل المصابغ", isinstance(dye, DyeTransferScreen), type(dye).__name__)
-check("وعنوانها مكتوب عليها", page_titles(dye) == ["تحويل بين المصابغ"], page_titles(dye))
-
-key_fin, fin = click("تحويل الخام لاستكمال التجهيز")
-check("بند استكمال التجهيز بيفتح مفتاحه الصح", key_fin == "raw_finishing", key_fin)
-check("وليه صفحة لوحده مش نفس صفحة المصابغ", fin is not dye, fin is dye)
-check("وعنوانه مكتوب على الشاشة",
+# ---------- 2) التحويلات ----------
+key_wh, wh = click("تحويل بين المخازن", "transfer_wh"), win.pages.get("transfer_wh")
+check("تحويل بين المخازن = شاشة المخازن", isinstance(wh, WarehouseTransferScreen), type(wh).__name__)
+check("عنوانها عليها", page_titles(wh) == ["تحويل بين المخازن"], page_titles(wh))
+click("تحويل بين المصابغ", "transfer_dye"); dye = win.pages.get("transfer_dye")
+check("تحويل بين المصابغ = شاشة المصابغ", isinstance(dye, DyeTransferScreen), type(dye).__name__)
+check("عنوانها عليها", page_titles(dye) == ["تحويل بين المصابغ"], page_titles(dye))
+click("تحويل الخام لاستكمال التجهيز", "raw_finishing"); fin = win.pages.get("raw_finishing")
+check("استكمال التجهيز صفحة لوحده", fin is not dye)
+check("وعنوانه على الشاشة",
       page_titles(fin) == ["تحويل الخام لاستكمال التجهيز"], page_titles(fin))
+
+# ---------- 3) التسعير ----------
+want = [("تسعير الخام", "pricing_raw", "raw"),
+        ("تسعير الجاهز", "pricing_ready", "ready"),
+        ("تسعير المصابغ", "pricing_dye", "dye")]
+pages = []
+for title, key, kind in want:
+    click(title, key)
+    page = win.pages.get(key)
+    pages.append(page)
+    check(f"{title}: شاشة تسعير من نوعها", isinstance(page, PricingScreen) and page.kind == kind,
+          getattr(page, "kind", type(page).__name__))
+    check(f"{title}: عنوانها مكتوب عليها", page_titles(page) == [title], page_titles(page))
+    rows = page.rows
+    kinds = {r["doc_type"] for r in rows}
+    check(f"{title}: القايمة فيها مستندات نوعها بس", kinds <= {kind}, kinds)
+check("التلات شاشات تسعير مختلفة عن بعض", len({id(p) for p in pages}) == 3)
 
 print("")
 if fails:
     print(f"{len(fails)} فشل: " + ", ".join(fails))
     sys.exit(1)
-print("كل بنود التحويل بتفتح شاشاتها الصح.")
+print("كل البنود بتفتح شاشاتها الصح.")

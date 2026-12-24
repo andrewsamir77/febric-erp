@@ -14,7 +14,7 @@ from app.ui.search_combo import SearchCombo
 from app.services import stock_inquiry, stock_value
 from app.ui.doc_common import fill_combo, money, qty, table
 
-STAGE_LABEL = {"ready": "الجاهز", "raw": "الخام"}
+STAGE_LABEL = {"ready": "الجاهز", "raw": "الخام", None: "الكل"}
 
 
 def _item(value):
@@ -26,25 +26,36 @@ def _item(value):
 class _Base(QWidget):
     stage = "ready"
     title = ""
+    base_title = ""
 
-    def __init__(self, session):
+    def __init__(self, session, stage="ready"):
         super().__init__()
         self.session = session
+        self.stage = stage
         self.see_prices = bool(session.see_prices)
         self.rows = []
 
         lay = QVBoxLayout(self)
         lay.setContentsMargins(18, 14, 18, 14)
         lay.setSpacing(10)
-        cap = QLabel(self.title)
-        cap.setObjectName("SectionTitle")
-        lay.addWidget(cap)
+        self.cap = QLabel("")
+        self.cap.setObjectName("PageTitle")
+        lay.addWidget(self.cap)
+        self._update_title()
         note = QLabel(self.subtitle())
         note.setObjectName("Hint")
         note.setWordWrap(True)
         lay.addWidget(note)
 
         top = QHBoxLayout()
+        top.addWidget(QLabel("النوع"))
+        self.stage_combo = SearchCombo()
+        self.stage_combo.addItem("الكل", "")
+        self.stage_combo.addItem("الجاهز", "ready")
+        self.stage_combo.addItem("الخام", "raw")
+        self.stage_combo.setCurrentIndex(max(0, self.stage_combo.findData(self.stage or "")))
+        self.stage_combo.currentIndexChanged.connect(self._stage_changed)
+        top.addWidget(self.stage_combo)
         top.addWidget(QLabel("المخزن"))
         self.warehouse = SearchCombo()
         self.warehouse.setMinimumWidth(150)
@@ -69,6 +80,23 @@ class _Base(QWidget):
     def subtitle(self):
         return ""
 
+    def _update_title(self):
+        label = STAGE_LABEL.get(self.stage)
+        self.cap.setText(f"{self.base_title} — {label}" if self.stage else self.base_title)
+
+    def _stage_changed(self):
+        """تبديل النوع (كل/جاهز/خام): يحدّث العنوان والأعمدة والبيانات."""
+        self.stage = self.stage_combo.currentData() or None
+        self._update_title()
+        self.refresh()
+
+    def _apply_columns(self):
+        """عمود اللون بيتخفي في عرض الخام (الخام مالوش لون)."""
+        heads = [self.grid.horizontalHeaderItem(i).text()
+                 for i in range(self.grid.columnCount())]
+        if "اللون" in heads:
+            self.grid.setColumnHidden(heads.index("اللون"), self.stage == "raw")
+
     def build_body(self):
         raise NotImplementedError
 
@@ -80,6 +108,7 @@ class _Base(QWidget):
             self.rows = []
             self.total_lbl.setText(f"تعذر تحميل البيانات: {ex}")
             return
+        self._apply_columns()
         self.fill()
         t = stock_inquiry.totals(self.rows)
         txt = (f"{qty(t['kilos'])} كيلو — {t['count_tops']} توب — "
@@ -96,9 +125,8 @@ class StockByLotScreen(_Base):
     """رصيد المخزن باللوط."""
 
     def __init__(self, session, stage="ready"):
-        self.stage = stage
-        self.title = f"رصيد المخزن باللوط — {STAGE_LABEL[stage]}"
-        super().__init__(session)
+        self.base_title = "رصيد المخزن باللوط"
+        super().__init__(session, stage)
 
     def subtitle(self):
         if self.stage == "raw":
@@ -108,20 +136,17 @@ class StockByLotScreen(_Base):
 
     def build_body(self):
         # الخام مالوش لون، فعمود اللون بيتشال من تقاريره
-        heads = ["الصنف", "اللوط", "الموقع", "كيلو", "عدد", "تكلفة الكيلو", "القيمة"]
-        if self.stage != "raw":
-            heads.insert(1, "اللون")
+        heads = ["الصنف", "اللون", "اللوط", "الموقع", "كيلو", "عدد",
+                 "تكلفة الكيلو", "القيمة"]
         self.grid = table(heads)
         self.body.addWidget(self.grid, 1)
 
     def fill(self):
         self.grid.setRowCount(len(self.rows))
         for i, r in enumerate(self.rows):
-            vals = [r["product"], r["lot_no"], r["warehouse"],
+            vals = [r["product"], r["color"] or "—", r["lot_no"], r["warehouse"],
                     qty(r["kilos"]), r["count_tops"] or 0,
                     money(r["cost_per_kg"]), money(r["value"])]
-            if self.stage != "raw":
-                vals.insert(1, r["color"] or "—")
             for j, v in enumerate(vals):
                 self.grid.setItem(i, j, _item(v))
 
@@ -130,18 +155,15 @@ class StockTotalScreen(_Base):
     """رصيد المخزن مجمّع — صنف ولون من غير لوطات."""
 
     def __init__(self, session, stage="ready"):
-        self.stage = stage
-        self.title = f"رصيد المخزن مجمّع — {STAGE_LABEL[stage]}"
-        super().__init__(session)
+        self.base_title = "رصيد المخزن مجمّع"
+        super().__init__(session, stage)
 
     def subtitle(self):
         return ("إجمالي كل صنف/لون من غير تفصيل اللوطات: الكيلو والعدد والقيمة. "
                 "التفصيل باللوط في شاشة «رصيد المخزن باللوط».")
 
     def build_body(self):
-        heads = ["الصنف", "كيلو", "عدد", "عدد اللوطات", "القيمة"]
-        if self.stage != "raw":
-            heads.insert(1, "اللون")
+        heads = ["الصنف", "اللون", "كيلو", "عدد", "عدد اللوطات", "القيمة"]
         self.grid = table(heads)
         self.body.addWidget(self.grid, 1)
 
@@ -153,6 +175,7 @@ class StockTotalScreen(_Base):
             self.rows = []
             self.total_lbl.setText(f"تعذر تحميل البيانات: {ex}")
             return
+        self._apply_columns()
         self.fill()
         t = stock_inquiry.totals(self.rows)
         txt = f"{qty(t['kilos'])} كيلو — {t['count_tops']} توب"

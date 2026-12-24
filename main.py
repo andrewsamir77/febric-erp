@@ -56,8 +56,10 @@ def prepare_database():
         startup_log.step("5) تجهيز الجداول...")
         db.init_schema()
         startup_log.step("6) الجداول جاهزة")
-        if trial.is_trial():
-            from app import demo_seed
+        from app import demo_seed
+        # قاعدة جديدة (مفيش أصناف) بتتزرع بيانات الديمو، سواء النسخة تجريبية أو لأ —
+        # من غير كده النسخة اللي بتتسلّم للمراجعة كانت هتفتح فاضية.
+        if trial.is_trial() or not demo_seed.already_seeded():
             startup_log.step("7) البيانات التجريبية...")
             demo_seed.seed()
             startup_log.step("8) البيانات التجريبية جاهزة")

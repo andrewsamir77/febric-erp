@@ -18,7 +18,7 @@ from app.ui.purchase_screen import price_spin
 TITLES = {
     "raw": ("تسعير الخام", "أوامر شراء الخام اللي وصلت ولسه ما اتسعرتش."),
     "ready": ("تسعير الجاهز", "الجاهز اللي دخل المخزن ولسه ما اتسعرش."),
-    "dye": ("تسعير المسابك", "الشغل اللي رجع من المصبغة ولسه ما اتسعرش."),
+    "dye": ("تسعير المصابغ", "الشغل اللي رجع من المصبغة ولسه ما اتسعرش."),
 }
 
 
@@ -37,11 +37,11 @@ class PricingScreen(QWidget):
         lay.setSpacing(10)
 
         title, subtitle = TITLES[kind]
-        cap = QLabel(title + " — مستندات محفوظة بدون أسعار")
-        cap.setObjectName("SectionTitle")
+        cap = QLabel(title)
+        cap.setObjectName("PageTitle")
         lay.addWidget(cap)
-        note = QLabel("اختار المستند من القايمة اللي تحت، وحدد كمية كل لوط وسعره.\n"
-                      "المستند مش بيتسعّر غير لما تحفظ.")
+        note = QLabel(subtitle + " — اختار المستند من القايمة اللي تحت، وحدد كمية "
+                      "كل لوط وسعره. المستند مش بيتسعّر غير لما تحفظ.")
         note.setObjectName("Hint")
         note.setWordWrap(True)
         lay.addWidget(note)

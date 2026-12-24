@@ -2,7 +2,7 @@
 
 القاعدة اللي قررها العميل:
 • الموظف بيسجل الحقائق بس (الصنف، الكمية، رقم الإذن، المورد، المصبغة).
-• المحاسبة بتسعّر من شاشة مستقلة لكل نوع (خام / جاهز / مسابك) من أي جهاز.
+• المحاسبة بتسعّر من شاشة مستقلة لكل نوع (خام / جاهز / مصابغ) من أي جهاز.
 • لحد التسعير: مفيش حركة مخزون، واللوط مش في المخزن ولا في قايمة البيع،
   والمستند مش في كشف المورد.
 • التسعير بيرحّل الحركة المخزنية ويحدد تكلفة اللوط ويعلّم المستند مسعّر.
@@ -129,7 +129,7 @@ lot_raw = db.query("SELECT stage, received, cost_per_kg FROM lots WHERE id = %s"
 check("اللوط لسه خام في الدفاتر ومستلمش",
       lot_raw["stage"] == "raw" and lot_raw["received"] is False, dict(lot_raw))
 check("مفيش حركة مخزون من الاستلام غير المسعّر", ledger_count(raw_lot["id"]) == 0)
-check("الإذن ظاهر في شاشة تسعير المسابك",
+check("الإذن ظاهر في شاشة تسعير المصابغ",
       rec["doc_id"] in [r["doc_id"] for r in pricing.queue("dye")])
 msg = refused("تسعير الاستلام بيرفض قبل سعر الخام", dye.set_dye_prices,
               rec["doc_id"], {dye.lines_with_ids(rec["doc_id"])[0]["id"]:
@@ -156,7 +156,7 @@ check("تكلفة الكيلو المصبوغ اتحسبت صح", str(dyed["cost
       dyed["cost_per_kg"])
 check("الشغل المصبوغ دخل المخزن",
       str(stock_rows(raw_lot["id"])[0]["kilos"]) == "90.000", stock_rows(raw_lot["id"]))
-check("الإذن خرج من شاشة تسعير المسابك",
+check("الإذن خرج من شاشة تسعير المصابغ",
       rec["doc_id"] not in [r["doc_id"] for r in pricing.queue("dye")])
 
 # ---------- 6) الصلاحيات: المحاسبة بس اللي بتسعّر ----------
@@ -172,7 +172,7 @@ res3 = purchases.create_purchase("ready", "2026-12-15", SUP, WH, "P-NP2", "", [
     {"product_id": 1, "color_id": 1, "kilos": 50, "count_tops": 5}])
 check("أمين المخزن بيسجل الكميات من غير سعر", res3["priced"] is False, res3)
 refused("أمين المخزن ما يفتحش شاشة تسعير الجاهز", pricing.queue, "ready")
-refused("أمين المخزن ما يفتحش شاشة تسعير المسابك", pricing.queue, "dye")
+refused("أمين المخزن ما يفتحش شاشة تسعير المصابغ", pricing.queue, "dye")
 refused("أمين المخزن ما يقدرش يسعّر", purchases.set_prices,
         res3["doc_id"], {purchases.lines_with_ids(res3["doc_id"])[0]["id"]: "70"})
 

@@ -68,11 +68,33 @@ raw = {s.key for _g, screens in dict(nav_sections())[SECTION_RAW]
        for s in screens}
 check("مخزن الجاهز فيه أوامر شراء الجاهز", "po_ready" in ready)
 check("مخزن الجاهز فيه استلام المصبغة", "dye_receipt" in ready)
-check("مخزن الجاهز فيه تقارير رصيده",
-      {"stock_lot_ready", "stock_total_ready", "stock_value_ready"} <= ready)
+check("مخزن الجاهز مفيهوش تقارير رصيد (مكانها شجرة التقارير)",
+      not ({"stock_lot_ready", "stock_total_ready", "stock_value_ready"} & ready))
 check("مخزن الخام فيه أمر شراء خام", "po_raw" in raw)
-check("مخزن الخام فيه تقارير رصيده",
-      {"stock_lot_raw", "stock_total_raw", "stock_value_raw"} <= raw)
+check("مخزن الخام مفيهوش تقارير رصيد (مكانها شجرة التقارير)",
+      not ({"stock_lot_raw", "stock_total_raw", "stock_value_raw"} & raw))
+
+# ---------- 5ب) كل تقرير مرة واحدة، وكل شاشة مرة واحدة ----------
+rep = {s.key for _g, screens in dict(nav_sections())[SECTION_REPORTS]
+       for s in screens}
+check("تقارير المخزون التلاتة في شجرة التقارير",
+      {"stock_lot", "stock_total", "stock_value"} <= rep)
+check("مفيش تقارير رصيد مكررة في شجرة التقارير",
+      not ({"stock_lot_ready", "stock_lot_raw", "stock_total_ready",
+            "stock_total_raw", "stock_value_ready", "stock_value_raw"} & rep))
+
+flat = [k for _sec, rows in NAV for _g, keys in rows for k in keys]
+# شاشات الحركة اللي بتتكرر في المخزنين عن قصد (العميل ما طلبش شيلها)
+ALLOWED = {"sales_invoice", "ret_customer", "stock_adjustment",
+           "stock_revaluation", "transfer_wh"}
+dups = {k for k in flat if flat.count(k) > 1}
+check("مفيش تقرير متكرر في القايمة", not (dups - ALLOWED), sorted(dups - ALLOWED))
+check("التكرار المتبقي هو شاشات الحركة المعروفة بس", dups <= ALLOWED, sorted(dups))
+visible = [s.key for s in SCREENS if not s.hidden]
+missing = sorted(set(visible) - set(flat))
+check("كل شاشة ظاهرة موجودة في القايمة", not missing, missing)
+hidden_in_nav = sorted({s.key for s in SCREENS if s.hidden} & set(flat))
+check("الشاشات المخفية مش في القايمة", not hidden_in_nav, hidden_in_nav)
 check("البيع متاح من المخزنين", "sales_invoice" in ready and "sales_invoice" in raw)
 
 # ---------- 6) التسعير بقى جوه المخزن، مش قسم لوحده ----------
@@ -82,7 +104,7 @@ check("تسعير الخام جوه مخزن الخام", "pricing_raw" in raw)
 check("مفيش تسعير تصنيع ولا تشكيل", "mfg_pricing" not in raw
       and "shaping_pricing" not in ready)
 check("تسعير الجاهز جوه مخزن الجاهز", "pricing_ready" in ready)
-check("تسعير المسابك جوه مخزن الجاهز", "pricing_dye" in ready)
+check("تسعير المصابغ جوه مخزن الجاهز", "pricing_dye" in ready)
 
 # ---------- 7) الخيوط والتصنيع والتشكيل اتشالوا خلاص ----------
 gone = ("yarn_purchase", "yarn_issue", "yarn_return", "yarn_pricing",
