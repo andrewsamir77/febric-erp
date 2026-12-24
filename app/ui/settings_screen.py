@@ -25,7 +25,7 @@ class SettingsScreen(QWidget):
         lay.addWidget(cap)
         note = QLabel("القيم دي بتتسجل في سجل التغييرات، والوزن ثابت على 3 خانات "
                       "(كيلو وجرام) زي ما المواصفات بتقول.")
-        note.setObjectName("AppTagline")
+        note.setObjectName("Hint")
         note.setWordWrap(True)
         lay.addWidget(note)
 
@@ -39,7 +39,7 @@ class SettingsScreen(QWidget):
         self.bounced = QCheckBox("الشيك المرتجع يرجع الدين على العميل")
         self.lock_date = QLineEdit()
         self.lock_date.setPlaceholderText("yyyy-mm-dd — سيبها فاضية لو مفيش قفل")
-        self.lock_date.setFixedWidth(200)
+        self.lock_date.setMinimumWidth(280)
         self.decimals = QLabel("3 خانات (ثابتة)")
         form.addRow("اسم الشركة", self.company)
         form.addRow("العملة", self.currency)

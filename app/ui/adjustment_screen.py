@@ -64,7 +64,7 @@ class AdjustmentScreen(QWidget):
                       "بيروح على 5150 تسويات مخزون مدين / 1300 مخزون جاهز دائن، "
                       "والزيادة بالعكس وبتتقيّم بتكلفة اللوط نفسه. السبب إجباري، "
                       "والنقص مايزيدش عن المتاح.")
-        note.setObjectName("AppTagline")
+        note.setObjectName("Hint")
         note.setWordWrap(True)
         lay.addWidget(note)
 
@@ -94,11 +94,12 @@ class AdjustmentScreen(QWidget):
         head.addWidget(QLabel("تفاصيل السبب"))
         self.reason_text = QLineEdit()
         self.reason_text.setPlaceholderText("تفاصيل السبب (إجباري لو «أخرى»)")
-        self.reason_text.setMinimumWidth(150)
+        self.reason_text.setMinimumWidth(210)
         head.addWidget(self.reason_text)
         head.addWidget(QLabel("ملاحظات"))
         self.notes = QLineEdit()
-        self.notes.setMinimumWidth(150)
+        self.notes.setPlaceholderText("ملاحظات")
+        self.notes.setMinimumWidth(240)
         head.addWidget(self.notes)
         head.addStretch(1)
         lay.addLayout(head)

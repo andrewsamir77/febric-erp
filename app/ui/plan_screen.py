@@ -71,7 +71,7 @@ class PlanScreen(QWidget):
         lay.setSpacing(10)
         note = QLabel("أمر التخطيط تنظيمي بس: بيسجل المطلوب وتاريخ التسليم والحالة، "
                       "وما بيحجزش مخزون ولا بيكتب قيد. المخزون بيتحجز وقت البيع.")
-        note.setObjectName("AppTagline")
+        note.setObjectName("Hint")
         note.setWordWrap(True)
         lay.addWidget(note)
 

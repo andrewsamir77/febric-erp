@@ -30,7 +30,7 @@ class StockInquiryScreen(QWidget):
         note = QLabel("اختار الصنف أو اللون أو المخزن (أو سيبهم على «الكل») وشوف "
                       "الكيلو والعدد. مفيش جرد ولا تسوية فروق — بتقارن بنفسك، "
                       "وتقدر تصدّر Excel.")
-        note.setObjectName("AppTagline")
+        note.setObjectName("Hint")
         note.setWordWrap(True)
         lay.addWidget(note)
 

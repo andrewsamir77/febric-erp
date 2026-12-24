@@ -40,7 +40,7 @@ class _Base(QWidget):
         cap.setObjectName("SectionTitle")
         lay.addWidget(cap)
         note = QLabel(self.subtitle())
-        note.setObjectName("AppTagline")
+        note.setObjectName("Hint")
         note.setWordWrap(True)
         lay.addWidget(note)
 

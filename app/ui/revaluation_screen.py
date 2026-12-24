@@ -61,7 +61,7 @@ class RevaluationScreen(QWidget):
         note = QLabel("التقييم بيمسّ الرصيد الحالي بس (مفيش تغيير في الكميات). "
                       "اكتب التكلفة الجديدة في العمود الأخير، والفرق بيتحسب لوحده: "
                       "فرق موجب مدين 1300 / دائن 5160 فروق إعادة تقييم، والسالِب بالعكس.")
-        note.setObjectName("AppTagline")
+        note.setObjectName("Hint")
         note.setWordWrap(True)
         lay.addWidget(note)
 

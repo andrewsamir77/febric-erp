@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QComboBox, QDateEdit, QFileDialog, QHBoxLayout,
                                QVBoxLayout, QWidget)
 
 
+from app.ui.flow import FlowLayout
 from app.ui.search_combo import SearchCombo
 from app.ui.errors import show_error
 from app import erp, export
@@ -33,7 +34,7 @@ class ExtraReportsScreen(QWidget):
         lay.setContentsMargins(0, 12, 0, 0)
         lay.setSpacing(10)
 
-        top = QHBoxLayout()
+        top = FlowLayout()
         top.setSpacing(8)
         top.addWidget(QLabel("التقرير"))
         self.report = SearchCombo()
@@ -85,7 +86,6 @@ class ExtraReportsScreen(QWidget):
         exp.setMinimumHeight(34)
         exp.clicked.connect(self.export)
         top.addWidget(exp)
-        top.addStretch(1)
         lay.addLayout(top)
 
         self.summary = QLabel("")

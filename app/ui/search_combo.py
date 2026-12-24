@@ -53,10 +53,30 @@ class SearchCombo(QComboBox):
         self._completer.setMaxVisibleItems(20)
         self.setCompleter(self._completer)
         self._last_valid = -1
+        self._fit_width()
         self._completer.activated[QModelIndex].connect(self._pick)
         self.lineEdit().textEdited.connect(self._typed)
         self.lineEdit().editingFinished.connect(self._commit)
         self.currentIndexChanged.connect(self._remember)
+
+    # ---------- العرض ----------
+    def _fit_width(self):
+        """يوسّع الكومبو على قد أطول نص فيه، علشان مفيش نص يتقص."""
+        fm = self.fontMetrics()
+        need = fm.horizontalAdvance(self.lineEdit().placeholderText() or "") + 64
+        for i in range(self.count()):
+            need = max(need, fm.horizontalAdvance(self.itemText(i)) + 64)
+        need = min(need, 260)
+        if need > self.minimumWidth():
+            self.setMinimumWidth(need)
+
+    def addItem(self, *args, **kwargs):
+        super().addItem(*args, **kwargs)
+        self._fit_width()
+
+    def addItems(self, texts):
+        super().addItems(texts)
+        self._fit_width()
 
     # ---------- البحث ----------
     def _typed(self, text):
@@ -65,6 +85,7 @@ class SearchCombo(QComboBox):
     def _remember(self, idx):
         if idx >= 0:
             self._last_valid = idx
+        self._fit_width()
 
     def _find(self, text):
         """أول عنصر مطابق: الاسم بالظبط، وبعده الكود بالظبط، وبعده أي جزء من الاسم."""

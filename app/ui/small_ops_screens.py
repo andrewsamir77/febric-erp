@@ -58,7 +58,7 @@ class DyeUpdateScreen(QWidget):
         note = QLabel("التحديث بيضيف بنود تكلفة (تعبئة / إضافات / تجهيز) على استلام "
                       "مصبغة اتسعّر خلاص. القيد القديم بيتعكس ويتكتب قيد جديد بالتكلفة "
                       "المعدلة في نفس المعاملة، والتكلفة الجديدة بتتوزع على كيلو اللوط.")
-        note.setObjectName("AppTagline")
+        note.setObjectName("Hint")
         note.setWordWrap(True)
         lay.addWidget(note)
 
@@ -214,7 +214,7 @@ class LotEditScreen(QWidget):
         lay.setSpacing(10)
         note = QLabel("بتعدّل اللون والملاحظات والوصف الداخلي بس — الكميات والتكلفة "
                       "مش بتتغير من هنا، وكل تعديل بيتسجل في سجل التدقيق بالقديم والجديد.")
-        note.setObjectName("AppTagline")
+        note.setObjectName("Hint")
         note.setWordWrap(True)
         lay.addWidget(note)
 
