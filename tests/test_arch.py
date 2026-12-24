@@ -73,7 +73,8 @@ class _StubUser:
 
 context.set_user(_StubUser())
 erp.create_purchase("ready", "2026-12-01", SUP, WH1, "A-1", "", [
-    {"product_id": 1, "color_id": 1, "kilos": "100.500", "count_tops": 10, "price": "85"}])
+    {"product_id": 1, "color_id": 1, "kilos": "100.500", "count_tops": 10, "price": "85",
+     "sale_price": "130"}])
 lot = db.query("SELECT id, lot_no FROM lots WHERE lot_no = 'P0001/1'")[0]
 sale = erp.create_sale("2026-12-02", CUS, REP, "cash", "S-1", "", [
     {"lot_id": lot["id"], "kilos": "30.250", "count_tops": 3, "price": "130"}], warehouse_id=WH1)

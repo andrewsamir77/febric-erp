@@ -94,7 +94,8 @@ purchases.create_purchase("ready", "2026-12-23", 1, 1, "P-QC2", "", [
     {"product_id": 1, "color_id": 1, "kilos": 100, "count_tops": 10}])
 doc = db.query("SELECT id FROM purchases ORDER BY id DESC LIMIT 1")[0]["id"]
 lns = purchases.lines_with_ids(doc)
-purchases.set_prices(doc, {r["id"]: "80" for r in lns})
+purchases.set_prices(doc, {r["id"]: "80" for r in lns},
+                     sale_prices={r["id"]: "120" for r in lns})
 lot = db.query("SELECT id FROM lots WHERE lot_no LIKE 'P%' AND stage='ready' "
                "ORDER BY id DESC LIMIT 1")[0]["id"]
 res = sales.create_sale("2026-12-23", new_id, None, "cash", "S-QC2", "", [

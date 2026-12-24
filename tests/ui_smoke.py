@@ -90,7 +90,8 @@ for s in SCREENS:
 
 # 2) بيانات: شراء جاهز + بيع
 erp.create_purchase("ready", "2026-12-08", SUP, WH1, "A-1", "", [
-    {"product_id": 1, "color_id": 1, "kilos": 300, "count_tops": 30, "price": 85}])
+    {"product_id": 1, "color_id": 1, "kilos": 300, "count_tops": 30, "price": 85,
+     "sale_price": 130}])
 lot = db.query("SELECT id FROM lots WHERE lot_no = 'P0001/1'")[0]["id"]
 erp.create_sale("2026-12-09", CUS, REP, "cash", "S-1", "", [
     {"lot_id": lot, "kilos": 100, "count_tops": 10, "price": 130}], warehouse_id=WH1)

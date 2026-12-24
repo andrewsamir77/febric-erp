@@ -45,7 +45,8 @@ def ready_lot(price=None, kilos=100, tops=10):
     doc = db.query("SELECT id FROM purchases ORDER BY id DESC LIMIT 1")[0]["id"]
     if price is not None:
         lns = purchases.lines_with_ids(doc)
-        purchases.set_prices(doc, {r["id"]: price for r in lns})
+        purchases.set_prices(doc, {r["id"]: price for r in lns},
+                             sale_prices={r["id"]: price for r in lns})
     lot = db.query("SELECT id, lot_no, cost_per_kg FROM lots ORDER BY id DESC LIMIT 1")[0]
     return doc, lot
 

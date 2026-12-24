@@ -114,10 +114,13 @@ check("أساس الصباغة مش موجود في تعريف شاشة الأك
 
 # ---------- 2) بضاعة في مخزنين + لونين ----------
 p1 = purchases.create_purchase("ready", "2026-12-17", SUP, WH1, "P-INV", "", [
-    {"product_id": 1, "color_id": 1, "kilos": 100, "count_tops": 10, "price": "80"},
-    {"product_id": 2, "color_id": 2, "kilos": 50, "count_tops": 5, "price": "120"}])
+    {"product_id": 1, "color_id": 1, "kilos": 100, "count_tops": 10, "price": "80",
+     "sale_price": "150"},
+    {"product_id": 2, "color_id": 2, "kilos": 50, "count_tops": 5, "price": "120",
+     "sale_price": "180"}])
 p2 = purchases.create_purchase("ready", "2026-12-17", SUP, WH2, "P-INV2", "", [
-    {"product_id": 1, "color_id": 1, "kilos": 30, "count_tops": 3, "price": "80"}])
+    {"product_id": 1, "color_id": 1, "kilos": 30, "count_tops": 3, "price": "80",
+     "sale_price": "150"}])
 # بضاعة غير مسعّرة (لازم ما تظهرش)
 p3 = purchases.create_purchase("ready", "2026-12-17", SUP, WH1, "P-INV3", "", [
     {"product_id": 1, "color_id": 1, "kilos": 999, "count_tops": 99}])

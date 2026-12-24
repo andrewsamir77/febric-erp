@@ -27,7 +27,8 @@ admin = auth.login("admin", "admin")
 context.set_user(admin)
 
 purchases.create_purchase("ready", "2026-12-12", SUP, WH, "P-1", "", [
-    {"product_id": 1, "color_id": 1, "kilos": 100, "count_tops": 10, "price": 80}])
+    {"product_id": 1, "color_id": 1, "kilos": 100, "count_tops": 10, "price": 80,
+     "sale_price": 120}])
 lot_id = db.query("SELECT id FROM lots ORDER BY id DESC LIMIT 1")[0]["id"]
 sales.create_sale("2026-12-12", CUS, REP, "cash", "S-1", "", [
     {"lot_id": lot_id, "kilos": 10, "count_tops": 1, "price": 120}], warehouse_id=WH)

@@ -55,7 +55,8 @@ def create_warehouse_transfer(doc_date, from_wh, to_wh, serial, notes, lines):
                 new_lot_id = repo.insert_sublot(
                     cur, new_no, lot["product_id"], lot["color_id"], lot["stage"],
                     lot["supplier_id"], lot["dyehouse_id"], to_wh, kilos, count,
-                    lot["cost_per_kg"], lot["received"], lot["id"])
+                    lot["cost_per_kg"], lot["received"], lot["id"],
+                    lot.get("sale_price"))
                 stock.post(cur, "transfer_in", doc_id, new_lot_id, to_wh, kilos, count,
                            doc_line_id=new_lot_id)
                 stock.post(cur, "transfer_out", doc_id, lot["id"], from_wh, -kilos, -count,
@@ -118,7 +119,8 @@ def create_dye_transfer(doc_date, from_dh, to_dh, serial, notes, lines):
                 new_id = repo.insert_sublot(
                     cur, new_no, lot["product_id"], lot["color_id"], lot["stage"],
                     lot["supplier_id"], to_dh, lot["warehouse_id"], want, want_c,
-                    lot["cost_per_kg"], lot["received"], lot["id"])
+                    lot["cost_per_kg"], lot["received"], lot["id"],
+                    lot.get("sale_price"))
                 cur.execute("UPDATE lots SET kilos = kilos - %s, "
                             "kilos_available = kilos_available - %s, "
                             "count_tops = count_tops - %s, "

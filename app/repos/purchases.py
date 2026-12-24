@@ -51,13 +51,15 @@ def mark_priced(cur, doc_id, user_id):
 
 
 def insert_lot(cur, lot_no, product_id, color_id, stage, supplier_id, warehouse_id,
-               dyehouse_id, kilos, count_tops, kilos_available, count_available, price):
+               dyehouse_id, kilos, count_tops, kilos_available, count_available, price,
+               sale_price=None):
     cur.execute(
         "INSERT INTO lots(lot_no, product_id, color_id, stage, supplier_id, warehouse_id, "
-        "dyehouse_id, kilos, count_tops, kilos_available, count_available, cost_per_kg) "
-        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
+        "dyehouse_id, kilos, count_tops, kilos_available, count_available, cost_per_kg, "
+        "sale_price) "
+        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
         (lot_no, product_id, color_id, stage, supplier_id, warehouse_id, dyehouse_id,
-         kilos, count_tops, kilos_available, count_available, price))
+         kilos, count_tops, kilos_available, count_available, price, sale_price))
     return cur.fetchone()["id"]
 
 

@@ -38,8 +38,9 @@ SUP, CUS, REP, DH, WH = 1, 1, 1, 1, 1
 # ---------- بيانات: وارد جاهز + وارد خام + بيع + مرتجع + تحويل ----------
 p1 = purchases.create_purchase("ready", "2026-12-05", SUP, WH, "A-1", "", [
     {"product_id": 1, "color_id": 1, "kilos": 200, "count_tops": 20}])
-purchases.set_prices(p1["doc_id"],
-                     {r["id"]: "85" for r in purchases.lines_with_ids(p1["doc_id"])})
+_p1l = purchases.lines_with_ids(p1["doc_id"])
+purchases.set_prices(p1["doc_id"], {r["id"]: "85" for r in _p1l},
+                     sale_prices={r["id"]: "120" for r in _p1l})
 p2 = purchases.create_purchase("raw", "2026-12-06", SUP, DH, "R-1", "", [
     {"product_id": 1, "color_id": 1, "kilos": 100, "count_tops": 10}])
 purchases.set_prices(p2["doc_id"],

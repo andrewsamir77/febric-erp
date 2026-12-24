@@ -259,7 +259,7 @@ class SalesScreen(QWidget):
         lot = self.current_lot()
         if lot:
             color = f" / {lot['color']}" if lot.get("color") else ""
-            lot_price = lot.get("sale_price") or lot.get("cost_per_kg") or lot.get("cost_per_kg")
+            lot_price = lot.get("sale_price")
             price_txt = (f"سعر البيع {money(lot_price)} ج.م/كيلو"
                          if lot_price else "اللوط ده لسه ما اتسعرش — سعّره من تسعير الجاهز الأول")
             self.lot_hint.setText(
@@ -287,7 +287,7 @@ class SalesScreen(QWidget):
                 f"المتاح في اللوط {lot['lot_no']} هو {qty(avail)} كيلو، "
                 f"والمسموح زيادة {qty(erp.OVERSELL_KG)} كيلو بس")
             return
-        lot_price = lot.get("sale_price") or lot.get("cost_per_kg")
+        lot_price = lot.get("sale_price")
         if not lot_price or Decimal(str(lot_price)) <= 0:
             QMessageBox.warning(
                 self, "تنبيه",

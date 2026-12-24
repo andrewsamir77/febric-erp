@@ -32,7 +32,7 @@ S, E = date(2026, 12, 1), date(2026, 12, 31)
 # بيانات: شراء 300 كيلو × 80، بيع 100 كيلو × 150 نقدي، مرتجع 10 كيلو × 150
 purchases.create_purchase("ready", "2026-12-10", 1, 1, "P-1", "",
                           [{"product_id": 1, "color_id": 1, "kilos": 300,
-                            "count_tops": 30, "price": "80"}])
+                            "count_tops": 30, "price": "80", "sale_price": "120"}])
 lot = db.query("SELECT id FROM lots WHERE lot_no = 'P0001/1'")[0]
 sales.create_sale("2026-12-12", 1, 1, "cash", "S-1", "",
                   [{"lot_id": lot["id"], "kilos": 100, "count_tops": 10,

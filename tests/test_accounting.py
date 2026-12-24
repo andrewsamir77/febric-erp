@@ -176,6 +176,8 @@ check("الاستلام: دائن المصبغة 1020", str(l3[dye_code]["credit
       l3.get(dye_code))
 
 # ---------- 6) البيع: إيراد + تكلفة ----------
+from app.services import pricing
+pricing.set_lot_sale_price(raw_lot["id"], "150")
 sale = sales.create_sale("2026-12-16", CUS, REP, "credit", "S-ACC", "", [
     {"lot_id": raw_lot["id"], "kilos": 10, "count_tops": 1, "price": "150"}],
     warehouse_id=WH)

@@ -55,7 +55,8 @@ def err(fn, *a, **kw):
 
 # ---------- تجهيز: شراء جاهز يدخل المخزن الرئيسي ----------
 p1 = erp.create_purchase("ready", "2026-12-10", SUP, WH1, "INV-1", "", [
-    {"product_id": 1, "color_id": 1, "kilos": 100, "count_tops": 10, "price": 50}])
+    {"product_id": 1, "color_id": 1, "kilos": 100, "count_tops": 10, "price": 50,
+     "sale_price": 70}])
 lot_ready = db.query("SELECT id, lot_no FROM lots WHERE lot_no = 'P0001/1'")[0]
 check("شراء جاهز بيعمل سطر رصيد في المخزن", stock(lot_ready["id"]) == {WH1: (Decimal("100.000"), 10)},
       stock(lot_ready["id"]))

@@ -87,7 +87,7 @@ context.set_user(None)
 lot = allowed("شراء من غير مستخدم اشتغل", purchases.create_purchase,
               "ready", "2026-12-10", SUP, WH, "P-1", "", [
                   {"product_id": 1, "color_id": 1, "kilos": 100, "count_tops": 10,
-                   "price": 80}])
+                   "price": 80, "sale_price": 120}])
 lot_id = db.query("SELECT id FROM lots ORDER BY id DESC LIMIT 1")[0]["id"]
 sale = allowed("بيع من غير مستخدم اشتغل", sales.create_sale,
                "2026-12-11", CUS, REP, "cash", "S-1", "", [

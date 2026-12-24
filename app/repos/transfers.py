@@ -18,14 +18,19 @@ def insert_line(cur, doc_id, lot_id, new_lot_id, kilos, count_tops):
 
 
 def insert_sublot(cur, lot_no, product_id, color_id, stage, supplier_id, dyehouse_id,
-                  warehouse_id, kilos, count_tops, cost_per_kg, received, parent_lot_id):
+                  warehouse_id, kilos, count_tops, cost_per_kg, received, parent_lot_id,
+                  sale_price=None):
+    """لوط فرعي: بياخد سعر البيع بتاع اللوط الأصلي — من غيره الجزء المتحوّل
+    ما ينفعش يتباع."""
     cur.execute(
         "INSERT INTO lots(lot_no, product_id, color_id, stage, supplier_id, dyehouse_id, "
         "warehouse_id, kilos, count_tops, kilos_available, count_available, cost_per_kg, "
-        "received, parent_lot_id) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
+        "received, parent_lot_id, sale_price) "
+        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) "
         "RETURNING id",
         (lot_no, product_id, color_id, stage, supplier_id, dyehouse_id, warehouse_id,
-         kilos, count_tops, kilos, count_tops, cost_per_kg, received, parent_lot_id))
+         kilos, count_tops, kilos, count_tops, cost_per_kg, received, parent_lot_id,
+         sale_price))
     return cur.fetchone()["id"]
 
 

@@ -33,7 +33,8 @@ check("الفحص الذاتي سليم على قاعدة نظيفة", ok, probl
 
 # ---------- 2) حركة كاملة والفحص يفضل سليم ----------
 res = purchases.create_purchase("ready", "2026-12-10", 1, 1, "P-1", "", [
-    {"product_id": 1, "color_id": 1, "kilos": 100, "count_tops": 10, "price": "80"}])
+    {"product_id": 1, "color_id": 1, "kilos": 100, "count_tops": 10, "price": "80",
+     "sale_price": "120"}])
 lot_id = db.query("SELECT lot_id FROM purchase_lines WHERE doc_id = %s LIMIT 1",
                   (res["doc_id"],))[0]["lot_id"]
 db.query("UPDATE lots SET cost_per_kg = 80, received = TRUE WHERE id = %s", (lot_id,))

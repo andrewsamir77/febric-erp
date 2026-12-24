@@ -77,6 +77,8 @@ check("تكلفة الكيلو بعد الصباغة = (خام + صباغة + ت
 rem = db.query("SELECT * FROM lots WHERE parent_lot_id = %s", (lot["id"],))
 check("الباقي 200 كيلو لسه خام عند المصبغة",
       len(rem) == 1 and Decimal(str(rem[0]["kilos"])) == Decimal("200"), rem)
+from app.services import pricing
+pricing.set_lot_sale_price(lot["id"], 150)
 
 # البيع من المخزن
 inv = sales.create_sale("2026-12-13", CUS, REP, "credit", "S-1", "", [
@@ -109,7 +111,8 @@ check("حركة التكلفة فيها الشراء والصباغة",
 
 # ================= المسار التاني: شراء جاهز على طول =================
 ready = purchases.create_purchase("ready", "2026-12-14", SUP, WH, "A-1", "", [
-    {"product_id": 2, "color_id": 2, "kilos": 200, "count_tops": 20}])
+    {"product_id": 2, "color_id": 2, "kilos": 200, "count_tops": 20,
+     "sale_price": 130}])
 check("أمر شراء الجاهز اتحفظ", ready["doc_id"] is not None)
 check("الجاهز بيدخل من غير سعر كمان", ready["priced"] is False)
 purchases.set_prices(ready["doc_id"],

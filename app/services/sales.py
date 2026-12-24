@@ -73,7 +73,9 @@ def post_lines(cur, doc_id, lines, warehouse_id):
                 f"سطر {i}: اللوط {lot['lot_no']} خام ولسه ما اتصبغش، البيع للمنتج الجاهز بس")
         if lot["status"] != "active":
             raise BusinessError(f"سطر {i}: اللوط {lot['lot_no']} ملغي، مينفعش تبيع منه")
-        if lot["cost_per_kg"] is None and lot["sale_price"] is None:
+        if lot["sale_price"] is None or D(lot["sale_price"]) <= 0:
+            # قرار صاحب الشغل: اللوط اللي مالوش سعر بيع ما بيتباعش — ومينفعش
+            # يتمّن بسعر التكلفة بدل سعر البيع.
             raise BusinessError(
                 f"سطر {i}: اللوط {lot['lot_no']} لسه ما اتحددش سعره — "
                 f"سعّره من شاشة {pricing_screen_for(lot)} الأول.")
@@ -86,9 +88,8 @@ def post_lines(cur, doc_id, lines, warehouse_id):
                 raise BusinessError("اختار المخزن اللي البضاعة هتخرج منه")
         kilos = D(ln["kilos"])
         count = int(ln["count_tops"])
-        # السعر بييجي من سعر اللوط نفسه (تسعير الجاهز) — مش بيتكتب في الفاتورة
-        sale = lot["sale_price"] if lot["sale_price"] is not None else lot["cost_per_kg"]
-        price = price_of(ln.get("price") or sale)
+        # السعر بييجي من سعر البيع المسجّل على اللوط نفسه — مش من التكلفة
+        price = price_of(ln.get("price") or lot["sale_price"])
         if price <= 0:
             raise BusinessError(
                 f"سطر {i}: اللوط {lot['lot_no']} لسه ما اتحددش سعر بيعه — "
