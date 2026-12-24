@@ -84,8 +84,8 @@ ss.warehouse.setCurrentIndex(i); ss.load_lots(); qt.processEvents()
 ss.scan.setText(lot_u["lot_no"]); ss.scan_lot(); qt.processEvents()
 ss.kilos.setValue(5); ss.count.setValue(1)
 ss.add_line(); qt.processEvents()
-check("اللوط غير المسعّر مش ظاهر في قايمة البيع",
-      lot_u["lot_no"] not in [l["lot_no"] for l in ss.lots],
+check("اللوط غير المسعّر ظاهر في قايمة البيع (بس مينفعش تبيع منه)",
+      lot_u["lot_no"] in [l["lot_no"] for l in ss.lots],
       [l["lot_no"] for l in ss.lots])
 check("الفاتورة بترفض لوط مش مسعّر", len(ss.lines) == 0, len(ss.lines))
 

@@ -112,16 +112,21 @@ def names(rows):
     return [r["lot_no"] for r in rows]
 
 
-check("مرتجع المورد الجاهز مايظهرش فيه لوط غير مسعّر",
-      "UNPRICED/1" not in names(returns.lots_for_supplier_return("ready", 1)))
-check("مرتجع المورد الخام مايظهرش فيه لوط غير مسعّر",
-      "UNPRICED/1" not in names(returns.lots_for_supplier_return("raw", 1)))
-check("التحويل بين المخازن مايظهرش فيه لوط غير مسعّر",
-      "UNPRICED/1" not in names(transfers.lots_in_warehouse(WH)))
-check("تسوية المخزون مايظهرش فيها لوط غير مسعّر",
-      "UNPRICED/1" not in names(adjustment.lots_in_warehouse(WH)))
-check("قايمة البيع مايظهرش فيها لوط غير مسعّر",
-      "UNPRICED/1" not in names(sales.lots_for_sale(WH)))
+check("اللوط غير المسعّر ظاهر في قايمة البيع",
+      "UNPRICED/1" in names(sales.lots_for_sale(WH)))
+check("وظاهر في التحويل بين المخازن",
+      "UNPRICED/1" in names(transfers.lots_in_warehouse(WH)))
+check("وظاهر في تسوية المخزون",
+      "UNPRICED/1" in names(adjustment.lots_in_warehouse(WH)))
+check("وظاهر في مرتجع المورد الجاهز",
+      "UNPRICED/1" in names(returns.lots_for_supplier_return("ready", 1)))
+from app.errors import BusinessError
+try:
+    sales.create_sale(TODAY, 1, None, "cash", "", "", [
+        {"lot_id": unpriced_id, "kilos": 5, "count_tops": 1}], warehouse_id=WH)
+    check("البيع من لوط غير مسعّر بيترفض", False)
+except BusinessError as ex:
+    check("البيع من لوط غير مسعّر بيترفض", "ما اتحددش سعره" in str(ex), str(ex)[:70])
 
 t = table(["أ", "ب"])
 check("شريط الجدول الأفقي ظاهر دايمًا",

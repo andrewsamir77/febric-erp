@@ -12,6 +12,7 @@ from app.ui.search_combo import SearchCombo
 from app.ui.errors import show_error
 from app import erp
 from app.services import codes as codes_svc
+from app.services import sales as sales_svc
 from app.ui import print_flow
 from app.ui.doc_common import (HistoryPanel, code_field, date_edit, dec, fill_combo,
                                money, put_row, qty, table)
@@ -290,8 +291,8 @@ class SalesScreen(QWidget):
         if not lot_price or Decimal(str(lot_price)) <= 0:
             QMessageBox.warning(
                 self, "تنبيه",
-                f"اللوط {lot['lot_no']} لسه ما اتحددش سعر بيعه. حدده من تسعير الجاهز "
-                "الأول، وبعد كده ابيعة.")
+                f"اللوط {lot['lot_no']} لسه ما اتحددش سعر بيعه. سعّره من شاشة "
+                f"{sales_svc.pricing_screen_for(lot)} الأول، وبعد كده ابيعة.")
             return
         if c > lot["count_available"]:
             QMessageBox.warning(

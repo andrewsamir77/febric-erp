@@ -526,8 +526,8 @@ class CustomerReturnScreen(QWidget):
         if not lot_price or Decimal(str(lot_price)) <= 0:
             QMessageBox.warning(
                 self, "تنبيه",
-                f"اللوط {lot['lot_no']} لسه ما اتحددش سعر بيعه. حدده من تسعير "
-                "الجاهز الأول، وبعد كده اعمله مرتجع.")
+                f"اللوط {lot['lot_no']} لسه ما اتحددش سعر بيعه. سعّره من شاشة "
+                f"{sales_svc.pricing_screen_for(lot)} الأول، وبعد كده اعمله مرتجع.")
             return
         self.lines.append({
             "lot_id": lot["id"], "lot_no": lot["lot_no"],

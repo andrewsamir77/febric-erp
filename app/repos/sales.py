@@ -53,7 +53,7 @@ def lots_for_sale(warehouse_id):
         "LEFT JOIN colors c ON c.id = l.color_id "
         "JOIN warehouses w ON w.id = b.warehouse_id "
         "WHERE l.stage IN ('ready', 'dyed') AND l.status = 'active' "
-        "AND (l.sale_price IS NOT NULL OR l.cost_per_kg IS NOT NULL) "
+
         "AND b.warehouse_id = %s ORDER BY l.id", (warehouse_id,))
 
 

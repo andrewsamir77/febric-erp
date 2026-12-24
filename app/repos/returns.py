@@ -72,7 +72,6 @@ def lots_for_supplier_return(kind, supplier_id, place_id=None):
                "JOIN products p ON p.id = l.product_id "
                "LEFT JOIN colors c ON c.id = l.color_id "
                "WHERE l.supplier_id = %s AND l.stage = 'ready' AND l.status = 'active' "
-               "AND l.cost_per_kg IS NOT NULL "
                "AND (b.kilos > 0 OR b.count_tops > 0)")
         params = [supplier_id]
         if place_id:
@@ -87,8 +86,7 @@ def lots_for_supplier_return(kind, supplier_id, place_id=None):
            "LEFT JOIN (SELECT lot_id, SUM(kilos) AS k, SUM(count_tops) AS c "
            "           FROM return_supplier_lines GROUP BY lot_id) r ON r.lot_id = l.id "
            "WHERE l.supplier_id = %s AND l.stage = 'raw' AND l.received = FALSE "
-           "AND l.status = 'active' AND l.cost_per_kg IS NOT NULL "
-           "AND l.kilos - COALESCE(r.k, 0) > 0")
+           "AND l.status = 'active' AND l.kilos - COALESCE(r.k, 0) > 0")
     params = [supplier_id]
     if place_id:
         sql += " AND l.dyehouse_id = %s"

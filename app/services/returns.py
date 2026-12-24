@@ -151,6 +151,11 @@ def create_customer_return(doc_date, customer_id, sales_rep_id, serial, notes, l
             sale = lot.get("sale_price")
             if sale is None:
                 sale = lot.get("cost_per_kg")
+            if not ln.get("price") and not sale:
+                from app.services.sales import pricing_screen_for
+                raise BusinessError(
+                    f"سطر {i}: اللوط {lot['lot_no']} لسه ما اتحددش سعره — "
+                    f"سعّره من شاشة {pricing_screen_for(lot)} الأول.")
             price = D(ln.get("price") or sale)
             if kilos <= 0:
                 raise BusinessError(f"سطر {i}: الكيلو لازم يكون أكبر من صفر")

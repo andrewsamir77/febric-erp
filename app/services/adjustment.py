@@ -51,8 +51,8 @@ def lots_in_warehouse(warehouse_id):
         "JOIN stock_balances sb ON sb.lot_id = l.id "
         "JOIN products p ON p.id = l.product_id "
         "LEFT JOIN colors c ON c.id = l.color_id "
-        "WHERE sb.warehouse_id = %s AND sb.kilos > 0 AND l.cost_per_kg IS NOT NULL "
-        "ORDER BY l.lot_no", (warehouse_id,))
+        "WHERE sb.warehouse_id = %s AND sb.kilos > 0 ORDER BY l.lot_no",
+        (warehouse_id,))
     return perm.hide_money(rows)
 
 

@@ -10,6 +10,14 @@ from app.services import audit, lock, entries, perm, stock
 from app.services.purchases import CASH, CREDIT, OVERSELL_KG, _check_line
 
 
+
+def pricing_screen_for(lot):
+    """اسم شاشة التسعير اللي تتسعّر منها اللوط حسب حالته."""
+    if lot.get("stage") == "raw" and not lot.get("received"):
+        return "تسعير الخام"
+    return "تسعير الجاهز"
+
+
 def lots_for_sale(warehouse_id=None):
     return repo.lots_for_sale(warehouse_id)
 
@@ -68,7 +76,7 @@ def post_lines(cur, doc_id, lines, warehouse_id):
         if lot["cost_per_kg"] is None and lot["sale_price"] is None:
             raise BusinessError(
                 f"سطر {i}: اللوط {lot['lot_no']} لسه ما اتحددش سعره — "
-                "حدد التكلفة وسعر البيع من شاشة تسعير الجاهز الأول.")
+                f"سعّره من شاشة {pricing_screen_for(lot)} الأول.")
         wh = warehouse_id
         if not wh:
             have = stock.warehouses_of_lot(cur, lot["id"])
@@ -84,7 +92,7 @@ def post_lines(cur, doc_id, lines, warehouse_id):
         if price <= 0:
             raise BusinessError(
                 f"سطر {i}: اللوط {lot['lot_no']} لسه ما اتحددش سعر بيعه — "
-                "حدده من تسعير الجاهز الأول قبل البيع.")
+                f"حدده من شاشة {pricing_screen_for(lot)} الأول قبل البيع.")
         _check_line(i, kilos, count, price)
 
         stock.check_available(cur, lot["id"], wh, kilos, count, lot["lot_no"],
