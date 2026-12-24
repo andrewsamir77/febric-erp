@@ -122,6 +122,36 @@ count = sum(open(f, encoding="utf-8").read().count("SearchCombo(")
             for f in ui if os.path.basename(f) != "search_combo.py")
 check("عدد الاختيارات في البرنامج اتغطّى", count >= 68, count)
 
+# ---------- 8) اختيارات اللوط ----------
+LOTS = [(101, "R0038/1#1 — شيفون / أحمر — عند المصبغة 250 كيلو، 25 توب"),
+        (102, "R0039/1 — شيفون — عند المصبغة 1000 كيلو، 30 توب"),
+        (103, "R0040/1 — قطن بيضاء — عند المصبغة 80 كيلو، 8 توب")]
+lc = SearchCombo()
+lc.addItem("—", None)
+for lid, txt in LOTS:
+    lc.addItem(txt, lid)
+lc._typed("R0039")
+names = [lc._proxy.index(i, 0).data() for i in range(lc._proxy.rowCount())]
+check("كتابة رقم اللوط بتصفّي", names == ["R0039/1 — شيفون — عند المصبغة 1000 كيلو، 30 توب"],
+      names)
+lc._typed("قطن")
+names = [lc._proxy.index(i, 0).data() for i in range(lc._proxy.rowCount())]
+check("كتابة الصنف بتصفّي", len(names) == 1 and "قطن" in names[0], names)
+lc._typed("أحمر")
+names = [lc._proxy.index(i, 0).data() for i in range(lc._proxy.rowCount())]
+check("كتابة اللون بتصفّي", len(names) == 1 and "أحمر" in names[0], names)
+
+lot_pickers = []
+for f in ui:
+    if os.path.basename(f) == "search_combo.py":
+        continue
+    src_txt = open(f, encoding="utf-8").read()
+    for line in src_txt.split("\n"):
+        st = line.strip()
+        if st.startswith("self.lot = ") and "SearchCombo" not in st:
+            lot_pickers.append((os.path.basename(f), st))
+check("كل اختيارات اللوط في البرنامج كومبو بيدوّر", not lot_pickers, lot_pickers)
+
 print("")
 if fails:
     print(f"{len(fails)} فشل: " + ", ".join(fails))
