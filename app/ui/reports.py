@@ -12,7 +12,8 @@ from app.ui.doc_common import fill_combo, money, put_row, qty, table
 
 
 def _pay(payment):
-    return {"cash": "نقدي", "credit": "آجل", "return": "مرتجع"}.get(payment, payment)
+    return {"cash": "نقدي", "credit": "آجل", "return": "مرتجع",
+            "opening": "افتتاحي"}.get(payment, payment or "—")
 
 
 class _Statement(QWidget):
@@ -53,9 +54,9 @@ class _Statement(QWidget):
         self.summary.setWordWrap(True)
         self.lay.addWidget(self.summary)
 
-    def add_table(self, headers, stretch=1):
+    def add_table(self, headers, stretch=1, min_height=120):
         t = table(headers)
-        t.setMinimumHeight(120)
+        t.setMinimumHeight(min_height)
         self.lay.addWidget(t, stretch)
         self.tables.append(t)
         return t
@@ -100,15 +101,19 @@ class SuppliersTab(_Statement):
             return
         rows = erp.supplier_statement(sid)
         self.grid.setRowCount(len(rows))
-        total = Decimal("0")
+        bought = Decimal("0")
+        balance = Decimal("0")
         for i, r in enumerate(rows):
             amount = Decimal(str(r["amount"] or 0))
-            total += amount
+            if r["kind"] in ("شراء", "مرتجع للمورد"):
+                bought += amount
+            balance = Decimal(str(r["balance"] or 0))
             put_row(self.grid, i, [
                 r["doc_date"], r["sys_no"], r["serial"] or "—", r["kind"],
                 r["dest"] or "—", qty(r["kilos"]), r["count_tops"],
-                money(amount), money(total)])
-        self.summary.setText(f"إجمالي المشتريات: {money(total)} ج.م")
+                money(amount), money(balance)])
+        self.summary.setText(
+            f"إجمالي المشتريات: {money(bought)} ج.م — رصيد المورد: {money(balance)} ج.م")
 
 
 class DyehousesTab(_Statement):
@@ -119,19 +124,26 @@ class DyehousesTab(_Statement):
         self.lay.addWidget(cap1)
         self.sent = self.add_table(
             ["التاريخ", "الرقم الآلي", "رقم الفاتورة", "اللوط", "الصنف", "اللون",
-             "كيلو مرسل", "عدد", "الحالة"])
+             "كيلو مرسل", "عدد", "الحالة"], min_height=90)
         cap2 = QLabel("الاستلام والمصاريف")
         cap2.setObjectName("SectionTitle")
         self.lay.addWidget(cap2)
         self.recv = self.add_table(
             ["التاريخ", "الرقم الآلي", "اللوط", "الصنف", "كيلو خام", "كيلو نهائي",
-             "عدد", "صباغة", "تعبئة", "التكلفة", "سعر الكيلو", "المخزن"])
+             "عدد", "صباغة", "تعبئة", "التكلفة", "سعر الكيلو", "المخزن"],
+            min_height=90)
         cap3 = QLabel("تحويلات المصابغ")
         cap3.setObjectName("SectionTitle")
         self.lay.addWidget(cap3)
         self.trn = self.add_table(
             ["التاريخ", "الرقم الآلي", "من مصبغة", "إلى مصبغة", "اللوط", "الصنف",
-             "اللون", "كيلو", "عدد"])
+             "اللون", "كيلو", "عدد"], min_height=90)
+        cap4 = QLabel("حساب المصبغة (من القيود)")
+        cap4.setObjectName("SectionTitle")
+        self.lay.addWidget(cap4)
+        self.account = self.add_table(
+            ["التاريخ", "الرقم الآلي", "رقم المستند", "الحركة", "البيان",
+             "مدين", "دائن", "الرصيد"], min_height=90)
         self.finish()
         self.reload_parties()
         self.party.currentIndexChanged.connect(self.refresh)
@@ -175,10 +187,19 @@ class DyehousesTab(_Statement):
                                   r["to_dh"], r["lot_no"], r["product"],
                                   r["color"] or "—", qty(r["kilos"]),
                                   r["count_tops"]])
+        account = erp.dyehouse_account(did)
+        self.account.setRowCount(len(account))
+        balance = Decimal("0")
+        for i, r in enumerate(account):
+            balance = Decimal(str(r["balance"] or 0))
+            put_row(self.account, i, [r["doc_date"], r["sys_no"], r["serial"] or "—",
+                                      r["kind"], r["dest"], money(r["debit"]),
+                                      money(r["credit"]), money(balance)])
         p_k = sum(Decimal(str(r["kilos"] or 0)) for r in pending)
         p_t = sum(int(r["count_tops"] or 0) for r in pending)
         self.summary.setText(
             f"صباغة: {money(dye_total)} ج.م — إجمالي التكلفة: {money(total)} ج.م — "
+            f"رصيد المصبغة: {money(balance)} ج.م — "
             f"مستني استلام: {len(pending)} لوط ({qty(p_k)} كيلو، {p_t} توب)")
 
 
@@ -187,7 +208,7 @@ class CustomersTab(_Statement):
         super().__init__("العميل", erp.customers_list)
         self.grid = self.add_table(
             ["التاريخ", "الرقم الآلي", "رقم الفاتورة", "المندوب", "الدفع",
-             "كيلو", "عدد", "الإجمالي", "الرصيد الآجل"])
+             "كيلو", "عدد", "القيمة", "الرصيد"])
         self.finish()
         self.reload_parties()
         self.party.currentIndexChanged.connect(self.refresh)
@@ -203,18 +224,18 @@ class CustomersTab(_Statement):
         rows = erp.customer_statement(cid)
         self.grid.setRowCount(len(rows))
         total = Decimal("0")
-        credit = Decimal("0")
+        balance = Decimal("0")
         for i, r in enumerate(rows):
-            amount = Decimal(str(r["total"] or 0))
-            total += amount
-            if r["payment"] in ("credit", "return"):
-                credit += amount
+            amount = Decimal(str(r["amount"] or 0))
+            if r["kind"] == "فاتورة بيع":
+                total += amount
+            balance = Decimal(str(r["balance"] or 0))
             put_row(self.grid, i, [r["doc_date"], r["sys_no"], r["serial"] or "—",
                                    r["rep"], _pay(r["payment"]),
                                    qty(r["kilos"]), r["count_tops"], money(amount),
-                                   money(credit)])
+                                   money(balance)])
         self.summary.setText(
-            f"إجمالي المبيعات: {money(total)} ج.م — المستحق آجل: {money(credit)} ج.م")
+            f"إجمالي المبيعات: {money(total)} ج.م — رصيد العميل: {money(balance)} ج.م")
 
 
 class RepsTab(_Statement):

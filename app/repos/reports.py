@@ -159,3 +159,27 @@ def warehouse_movements(warehouse_id):
         ") m ORDER BY doc_date, ord, sys_no",
         (warehouse_id, warehouse_id, warehouse_id, warehouse_id, warehouse_id,
          warehouse_id, warehouse_id))
+
+
+# ================= كشف الحساب من القيود =================
+# الكشف القديم كان بيجمع المستندات (فواتير ومرتجعات) بس، فسندات التحصيل
+# والسداد والأرصدة الافتتاحية ما كانتش بتبان، وعميل سدد بالكامل كان يظهر مدينًا.
+# الكشف دلوقتي بيتقرا من قيود حساب الطرف نفسه — نفس مصدر دليل الحسابات.
+
+PARTY_PARENT = {"customer": "1200", "supplier": "2100", "dyehouse": "2200",
+                "partner": "3300"}
+
+
+def party_account_code(party_type, party_id):
+    return f"{PARTY_PARENT[party_type]}-{party_id}"
+
+
+def party_ledger(party_type, party_id):
+    """حركة حساب الطرف: كل سطر قيد لمس الحساب، بالمدين والدائن."""
+    return db.query(
+        "SELECT e.id AS entry_id, e.entry_date, e.description, e.source_type, "
+        "       e.source_id, e.reverses_id, l.debit, l.credit "
+        "FROM journal_lines l JOIN journal_entries e ON e.id = l.entry_id "
+        "JOIN accounts a ON a.id = l.account_id "
+        "WHERE a.code = %s AND e.status = 'posted' "
+        "ORDER BY e.entry_date, e.id, l.id", (party_account_code(party_type, party_id),))
