@@ -52,12 +52,11 @@ class SupplierReturnScreen(QWidget):
               ("kilos", "kilos", lambda v, r: qty(v)),
               ("count", "count_tops", lambda v, r: v),
               ("total", "total", lambda v, r: money(v))]),
-            ["اللوط", "الصنف", "اللون", "كيلو", "عدد", "تكلفة الكيلو", "القيمة"],
+            ["اللوط", "الصنف", "اللون", "كيلو", "عدد", "القيمة"],
             [("lot", "lot_no", None), ("product", "product", None),
              ("color", "color", lambda v, r: v or "—"),
              ("kilos", "kilos", lambda v, r: qty(v)),
              ("count", "count_tops", lambda v, r: v),
-             ("price", "price", lambda v, r: money(v)),
              ("total", "total", lambda v, r: money(v))],
             load_docs=lambda: returns.supplier_return_docs(kind),
             load_lines=returns.supplier_return_lines,
@@ -123,11 +122,6 @@ class SupplierReturnScreen(QWidget):
         line.addWidget(QLabel("عدد"))
         self.count = count_spin()
         line.addWidget(self.count)
-        line.addWidget(QLabel("تكلفة الكيلو"))
-        self.price = price_spin()
-        self.price.setReadOnly(True)
-        self.price.setEnabled(False)
-        line.addWidget(self.price)
         self.btn_add = QPushButton("إضافة سطر")
         self.btn_add.setObjectName("Primary")
         self.btn_add.clicked.connect(self.add_line)
@@ -139,8 +133,7 @@ class SupplierReturnScreen(QWidget):
         self.lot_hint.setObjectName("Hint")
         lay.addWidget(self.lot_hint)
 
-        self.grid = table(["#", "اللوط", "الصنف", "اللون", "كيلو", "عدد",
-                           "تكلفة الكيلو", "القيمة"])
+        self.grid = table(["#", "اللوط", "الصنف", "اللون", "كيلو", "عدد", "القيمة"])
         lay.addWidget(self.grid, 1)
 
         foot = QHBoxLayout()
@@ -232,7 +225,6 @@ class SupplierReturnScreen(QWidget):
     def show_lot(self):
         lot = self.current_lot()
         if lot:
-            self.price.setValue(float(lot["cost_per_kg"] or 0))
             avail = (f"متاح في المخزن ده {qty(lot['kilos_available'])} كيلو، "
                      f"{lot['count_available']} توب"
                      if self.kind == "ready" else
@@ -278,7 +270,7 @@ class SupplierReturnScreen(QWidget):
             total += line_total
             put_row(self.grid, i - 1, [i, ln["lot_no"], ln["product"], ln["color"] or "—",
                                        qty(ln["kilos"]), ln["count_tops"],
-                                       money(ln["price"]), money(line_total)])
+                                       money(line_total)])
         self.lbl = self.total_lbl
         self.total_lbl.setText(f"قيمة المرتجع: {money(total)} ج.م")
 
@@ -536,7 +528,7 @@ class CustomerReturnScreen(QWidget):
             total += line_total
             put_row(self.grid, i - 1, [i, ln["lot_no"], ln["product"], ln["color"] or "—",
                                        qty(ln["kilos"]), ln["count_tops"],
-                                       money(ln["price"]), money(line_total)])
+                                       money(line_total)])
         self.total_lbl.setText(f"قيمة المرتجع: {money(total)} ج.م")
 
     def save(self):
