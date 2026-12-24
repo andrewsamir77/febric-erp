@@ -180,7 +180,7 @@ def label_size_cm():
 
 
 def labels_pdf(path, lot_no, product, color, kilos, count, copies=None,
-               width_cm=None, height_cm=None):
+               width_cm=None, height_cm=None, price=None):
     """ملصق لكل توب (نفس الباركود واللوط). بيرجع (المسار, عدد الملصقات)."""
     w_cm, h_cm = label_size_cm()
     width_cm = width_cm or w_cm
@@ -215,6 +215,11 @@ def labels_pdf(path, lot_no, product, color, kilos, count, copies=None,
             painter.setFont(_font(8))
             painter.drawText(QRectF(0, h * 0.82, w, h * 0.12),
                              Qt.AlignmentFlag.AlignCenter, str(lot_no))
+            if price:
+                painter.setFont(_font(9, True))
+                painter.drawText(QRectF(0, h * 0.92, w, h * 0.08),
+                                 Qt.AlignmentFlag.AlignCenter,
+                                 f"{price} ج.م/كيلو")
     finally:
         painter.end()
     return str(path), copies

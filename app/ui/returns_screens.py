@@ -510,7 +510,7 @@ class CustomerReturnScreen(QWidget):
         self.lot_hint.setText(
             f"اللوط {lot['lot_no']}: الباقي للرجوع {qty(lot['left_kilos'])} كيلو، "
             f"{lot['left_count']} توب، سعر اللوط "
-            f"{money(lot['cost_per_kg']) if lot.get('cost_per_kg') else '— لسه ما اتسعرش'} ج.م/كيلو "
+            f"{money(lot.get('sale_price') or lot.get('cost_per_kg')) if (lot.get('sale_price') or lot.get('cost_per_kg')) else '— لسه ما اتحددش سعر بيعه'} ج.م/كيلو "
             f"— {where}، {landing}")
 
     def add_line(self):
@@ -522,12 +522,12 @@ class CustomerReturnScreen(QWidget):
         if k <= 0:
             QMessageBox.warning(self, "تنبيه", "اكتب الكيلو")
             return
-        lot_price = lot.get("cost_per_kg")
+        lot_price = lot.get("sale_price") or lot.get("cost_per_kg")
         if not lot_price or Decimal(str(lot_price)) <= 0:
             QMessageBox.warning(
                 self, "تنبيه",
-                f"اللوط {lot['lot_no']} لسه ما اتسعرش. سعّره من شاشة تسعير الجاهز "
-                "الأول، وبعد كده اعمله مرتجع.")
+                f"اللوط {lot['lot_no']} لسه ما اتحددش سعر بيعه. حدده من تسعير "
+                "الجاهز الأول، وبعد كده اعمله مرتجع.")
             return
         self.lines.append({
             "lot_id": lot["id"], "lot_no": lot["lot_no"],

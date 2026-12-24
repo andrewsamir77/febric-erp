@@ -106,7 +106,7 @@ def lines_with_ids(doc_id):
     return perm.hide_money(repo.lines_with_ids(doc_id))
 
 
-def set_prices(doc_id, prices):
+def set_prices(doc_id, prices, sale_prices=None):
     """تسعير أمر شراء محفوظ: بيدخل سعر الكيلو لكل سطر (أو بعض السطور).
 
     محتاج صلاحية الأسعار + صلاحية تعديل على شاشة أمر الشراء. بيحدّث سعر السطر
@@ -157,6 +157,15 @@ def set_prices(doc_id, prices):
                                doc["warehouse_id"], line_row["kilos"],
                                line_row["count_tops"], doc_line_id=row["lot_id"])
                     repo.mark_line_posted(cur, row["id"])
+        if sale_prices and doc["kind"] == "ready":
+            for row in rows:
+                value = sale_prices.get(row["id"])
+                if value in (None, ""):
+                    continue
+                if not _is_priced(value):
+                    raise BusinessError(
+                        f"سطر اللوط {row['lot_no']}: سعر البيع لازم يكون أكبر من صفر.")
+                repo.set_lot_sale_price(cur, row["lot_id"], price_of(value))
         left = int(db.query(
             "SELECT COUNT(*) AS n FROM purchase_lines WHERE doc_id = %s "
             "AND (price IS NULL OR price = 0)", (doc_id,))[0]["n"])

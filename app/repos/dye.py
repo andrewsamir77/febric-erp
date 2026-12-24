@@ -97,7 +97,8 @@ def raw_lots(dyehouse_id):
         "p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color "
         "FROM lots l JOIN products p ON p.id = l.product_id "
         "LEFT JOIN colors c ON c.id = l.color_id "
-        "WHERE l.stage = 'raw' AND l.received = FALSE AND l.dyehouse_id = %s "
+        "WHERE l.stage = 'raw' AND l.received = FALSE AND l.cost_per_kg IS NOT NULL "
+        "AND l.dyehouse_id = %s "
         "ORDER BY l.id", (dyehouse_id,))
 
 

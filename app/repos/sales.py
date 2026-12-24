@@ -46,13 +46,14 @@ def lots_for_sale(warehouse_id):
     return db.query(
         "SELECT l.id, l.lot_no, b.kilos AS kilos_available, "
         "b.count_tops AS count_available, l.kilos_available AS lot_total, "
-        "l.cost_per_kg, l.stage, b.warehouse_id, p.name AS product, "
+        "l.cost_per_kg, l.sale_price, l.stage, b.warehouse_id, p.name AS product, "
         "CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, w.name AS warehouse "
         "FROM stock_balances b JOIN lots l ON l.id = b.lot_id "
         "JOIN products p ON p.id = l.product_id "
         "LEFT JOIN colors c ON c.id = l.color_id "
         "JOIN warehouses w ON w.id = b.warehouse_id "
         "WHERE l.stage IN ('ready', 'dyed') AND l.status = 'active' "
+        "AND (l.sale_price IS NOT NULL OR l.cost_per_kg IS NOT NULL) "
         "AND b.warehouse_id = %s ORDER BY l.id", (warehouse_id,))
 
 

@@ -119,7 +119,10 @@ class PricingScreen(QWidget):
         is_dye = doc["doc_type"] == "dye"
         headers = (["الصنف", "اللوط", "كيلو خام", "كيلو نهائي", "عدد",
                     "أجر الصباغة", "أجر التعبئة"] if is_dye else
-                   ["الصنف", "اللوط", "كيلو", "عدد", "سعر الكيلو"])
+                   (["الصنف", "اللوط", "كيلو", "عدد", "التكلفة (محسوبة)",
+                     "سعر البيع (إنت اللي بتحدده)"]
+                    if doc["doc_type"] == "ready" else
+                    ["الصنف", "اللوط", "كيلو", "عدد", "التكلفة (محسوبة)"]))
         self.lines.setColumnCount(len(headers))
         self.lines.setHorizontalHeaderLabels(headers)
         self.lines.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
@@ -143,7 +146,14 @@ class PricingScreen(QWidget):
                 if r["price"] is not None:
                     ed.setValue(r["price"])
                 self.lines.setCellWidget(i, 4, ed)
-                self.editors.append((r["id"], {"price": ed}))
+                eds = {"price": ed}
+                if doc["doc_type"] == "ready":
+                    sale_ed = price_spin()
+                    if r.get("sale_price") is not None:
+                        sale_ed.setValue(r["sale_price"])
+                    self.lines.setCellWidget(i, 5, sale_ed)
+                    eds["sale_price"] = sale_ed
+                self.editors.append((r["id"], eds))
             for j, v in enumerate(vals):
                 it = QTableWidgetItem(str(v))
                 it.setFlags(Qt.ItemFlag.ItemIsEnabled)
@@ -156,8 +166,12 @@ class PricingScreen(QWidget):
         doc = self.current()
         if not doc or not self.can_price:
             return
-        prices = {}
+        prices, sale_prices = {}, {}
         for line_id, eds in self.editors:
+            if "sale_price" in eds:
+                sv = eds["sale_price"].value()
+                if sv and sv > 0:
+                    sale_prices[line_id] = sv
             if "price" in eds:
                 value = eds["price"].value()
                 if value and value > 0:
@@ -171,7 +185,8 @@ class PricingScreen(QWidget):
             QMessageBox.warning(self, "تنبيه", "اكتب الأسعار الأول")
             return
         try:
-            res = pricing.set_prices(doc["doc_type"], doc["doc_id"], prices)
+            res = pricing.set_prices(doc["doc_type"], doc["doc_id"], prices,
+                                     sale_prices or None)
         except Exception as ex:
             QMessageBox.warning(self, "تنبيه", str(ex))
             return

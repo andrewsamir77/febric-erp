@@ -44,7 +44,8 @@ def lots_in_warehouse(warehouse_id):
         "JOIN products p ON p.id = l.product_id "
         "LEFT JOIN colors c ON c.id = l.color_id "
         "WHERE b.warehouse_id = %s AND l.stage IN ('ready', 'dyed') "
-        "AND l.status = 'active' AND (b.kilos > 0 OR b.count_tops > 0) ORDER BY l.id",
+        "AND l.status = 'active' AND l.cost_per_kg IS NOT NULL "
+        "AND (b.kilos > 0 OR b.count_tops > 0) ORDER BY l.id",
         (warehouse_id,))
 
 
@@ -105,6 +106,8 @@ def raw_lots_at_dyehouse(dyehouse_id):
         "l.kilos, l.count_tops, l.cost_per_kg "
         "FROM lots l JOIN products p ON p.id = l.product_id "
         "LEFT JOIN colors c ON c.id = l.color_id "
+        # تحويل الخام بين المصابغ مسموح قبل التسعير: الحركة نفسها مش بتغيّر قيمة،
+        # ومن غير كده الغلط في المصبغة ما يتصلحش.
         "WHERE l.stage = 'raw' AND l.received = FALSE AND l.status = 'active' "
         "AND l.dyehouse_id = %s ORDER BY l.id", (dyehouse_id,))
 

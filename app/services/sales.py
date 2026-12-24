@@ -65,10 +65,10 @@ def post_lines(cur, doc_id, lines, warehouse_id):
                 f"سطر {i}: اللوط {lot['lot_no']} خام ولسه ما اتصبغش، البيع للمنتج الجاهز بس")
         if lot["status"] != "active":
             raise BusinessError(f"سطر {i}: اللوط {lot['lot_no']} ملغي، مينفعش تبيع منه")
-        if lot["cost_per_kg"] is None:
+        if lot["cost_per_kg"] is None and lot["sale_price"] is None:
             raise BusinessError(
-                f"سطر {i}: اللوط {lot['lot_no']} لسه ما اتسعرش في المخزن — "
-                "لازم تسعير أمر الشراء الأول قبل البيع.")
+                f"سطر {i}: اللوط {lot['lot_no']} لسه ما اتحددش سعره — "
+                "حدد التكلفة وسعر البيع من شاشة تسعير الجاهز الأول.")
         wh = warehouse_id
         if not wh:
             have = stock.warehouses_of_lot(cur, lot["id"])
@@ -79,11 +79,12 @@ def post_lines(cur, doc_id, lines, warehouse_id):
         kilos = D(ln["kilos"])
         count = int(ln["count_tops"])
         # السعر بييجي من سعر اللوط نفسه (تسعير الجاهز) — مش بيتكتب في الفاتورة
-        price = price_of(ln.get("price") or lot["cost_per_kg"])
+        sale = lot["sale_price"] if lot["sale_price"] is not None else lot["cost_per_kg"]
+        price = price_of(ln.get("price") or sale)
         if price <= 0:
             raise BusinessError(
-                f"سطر {i}: اللوط {lot['lot_no']} لسه ما اتسعرش — "
-                "لازم تسعير أمر الشراء الأول قبل البيع.")
+                f"سطر {i}: اللوط {lot['lot_no']} لسه ما اتحددش سعر بيعه — "
+                "حدده من تسعير الجاهز الأول قبل البيع.")
         _check_line(i, kilos, count, price)
 
         stock.check_available(cur, lot["id"], wh, kilos, count, lot["lot_no"],

@@ -106,7 +106,12 @@ check("اللوط بقى في قايمة البيع",
       lot["id"] in [r["id"] for r in sales.lots_for_sale(WH)])
 st2 = reports.supplier_statement(SUP)
 check("المستند بقى في كشف المورد", res["sys_no"] in [r["sys_no"] for r in st2])
-check("المستند خرج من شاشة التسعير",
+# الجاهز بيفضل في القايمة لحد ما سعر البيع يتحدد (تعديل 21)
+check("المستند لسه في شاشة تسعير الجاهز (سعر البيع لسه ما اتحددش)",
+      doc_id in [r["doc_id"] for r in pricing.queue("ready")])
+pricing.set_prices("ready", doc_id, {lines[0]["id"]: "85.5"},
+                   sale_prices={lines[0]["id"]: "120"})
+check("بعد تحديد سعر البيع المستند خرج من الشاشة",
       doc_id not in [r["doc_id"] for r in pricing.queue("ready")])
 check("نسخة قديمة للمستند اتحفظت",
       len(db.query("SELECT 1 FROM doc_versions WHERE entity = 'purchases' "

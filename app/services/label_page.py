@@ -83,6 +83,9 @@ def _label_html(item, logo_src):
         top_line = (f'<div class="lotno">توب {index} من {count} — {escape(lot_no)}</div>')
     else:
         top_line = f'<div class="lotno">{escape(lot_no)}</div>'
+    price = item.get("price")
+    price_line = (f'<div><span>سعر البيع :</span><b>{escape(str(price))} ج.م/كيلو</b></div>'
+                  if price else "")
     return f"""<section class="label">
   <div class="head">
     <div class="name"><b>{BRAND}</b><span>{LEGAL}</span></div>
@@ -92,6 +95,7 @@ def _label_html(item, logo_src):
     <div><span>نوع القماش :</span><b>{product}</b></div>
     <div><span>اللون :</span><b>{color}</b></div>
     <div><span>الباركود :</span><b>{escape(lot_no)}</b></div>
+    {price_line}
   </div>
   <div class="bc-wrap">{barcode_svg(lot_no, height_mm=11.0)}</div>
   {top_line}
@@ -121,7 +125,8 @@ def labels_for_lot(lot, tops):
     """ملصق لكل توب لنفس اللوط (نفس الباركود واللوط)."""
     tops = max(int(tops or 1), 1)
     return [{"lot_no": lot["lot_no"], "product": lot.get("product"),
-             "color": lot.get("color"), "index": i, "count": tops}
+             "color": lot.get("color"), "index": i, "count": tops,
+             "price": lot.get("sale_price")}
             for i in range(1, tops + 1)]
 
 

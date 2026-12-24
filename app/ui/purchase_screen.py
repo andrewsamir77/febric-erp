@@ -292,7 +292,8 @@ class PurchaseScreen(QWidget):
         for r in lots:
             labels += label_page.labels_for_lot(
                 {"lot_no": r["lot_no"], "product": r["product"],
-                 "color": r["color"] or ""}, r["count_tops"])
+                 "color": r["color"] or "",
+                 "sale_price": r.get("sale_price")}, r["count_tops"])
         try:
             label_page.open_page(labels)
         except Exception as ex:

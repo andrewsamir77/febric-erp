@@ -72,8 +72,9 @@ check("وعمود القيمة لسه في مرتجع العميل", "القيم
 # المستند غير المسعّر مش بيدخل مخزون أصلاً، فبنحاكي لوط موجود في المخزن وسعره اتشال
 doc_u, lot_u = ready_lot(150)
 with db.transaction() as cur:
-    cur.execute("UPDATE lots SET cost_per_kg = NULL WHERE id = %s", (lot_u["id"],))
-lot_u = db.query("SELECT id, lot_no, cost_per_kg FROM lots WHERE id = %s",
+    cur.execute("UPDATE lots SET cost_per_kg = NULL, sale_price = NULL WHERE id = %s",
+                    (lot_u["id"],))
+lot_u = db.query("SELECT id, lot_no, cost_per_kg, sale_price FROM lots WHERE id = %s",
                  (lot_u["id"],))[0]
 check("اللوط بقى من غير سعر", lot_u["cost_per_kg"] is None, lot_u["cost_per_kg"])
 
@@ -83,16 +84,17 @@ ss.warehouse.setCurrentIndex(i); ss.load_lots(); qt.processEvents()
 ss.scan.setText(lot_u["lot_no"]); ss.scan_lot(); qt.processEvents()
 ss.kilos.setValue(5); ss.count.setValue(1)
 ss.add_line(); qt.processEvents()
+check("اللوط غير المسعّر مش ظاهر في قايمة البيع",
+      lot_u["lot_no"] not in [l["lot_no"] for l in ss.lots],
+      [l["lot_no"] for l in ss.lots])
 check("الفاتورة بترفض لوط مش مسعّر", len(ss.lines) == 0, len(ss.lines))
-check("ورسالة الرفض بتقول يتسعر الأول",
-      bool(warns) and "ما اتسعرش" in warns[-1], warns[-1] if warns else "")
 
 try:
     sales.create_sale(TODAY, CUS, None, "cash", "", "", [
         {"lot_id": lot_u["id"], "kilos": 5, "count_tops": 1}], warehouse_id=WH)
     check("الخدمة بترفض بيع لوط مش مسعّر", False)
 except BusinessError as ex:
-    check("الخدمة بترفض بيع لوط مش مسعّر", "ما اتسعرش" in str(ex), str(ex)[:60])
+    check("الخدمة بترفض بيع لوط مش مسعّر", "ما اتحددش سعره" in str(ex), str(ex)[:60])
 
 # ---------- 3) بعد التسعير: السعر من اللوط ----------
 doc_p, lot_p = ready_lot(150)
@@ -138,7 +140,8 @@ if left is not None:
 cr.lines = []
 cr.lots = [{"id": lot_u["id"], "lot_no": lot_u["lot_no"], "product": "قطن",
             "color": None, "left_kilos": Decimal("10"), "left_count": 1,
-            "cost_per_kg": None, "warehouse": "المخزن", "warehouse_id": WH}]
+            "cost_per_kg": None, "sale_price": None, "warehouse": "المخزن",
+            "warehouse_id": WH}]
 cr.lot.clear(); cr.lot.addItem(lot_u["lot_no"], lot_u["id"])
 cr.lot.setCurrentIndex(0); qt.processEvents()
 warns.clear()
@@ -146,7 +149,7 @@ cr.kilos.setValue(5); cr.count.setValue(1)
 cr.add_line(); qt.processEvents()
 check("المرتجع بيرفض لوط مش مسعّر", len(cr.lines) == 0, cr.lines)
 check("ورسالة الرفض في المرتجع واضحة",
-      bool(warns) and "ما اتسعرش" in warns[-1], warns[-1] if warns else "")
+      bool(warns) and "سعر بيعه" in warns[-1], warns[-1] if warns else "")
 
 try:
     returns.create_customer_return(TODAY, CUS, None, "", "", [

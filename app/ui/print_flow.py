@@ -37,8 +37,10 @@ def build_documents(title, header_pairs, columns, rows, totals=None, labels=None
     paths = [doc_path]
     for lot in labels or []:
         lot_no, product, color, kilos, count = lot[:5]
+        price = lot[5] if len(lot) > 5 else None
         label_path = os.path.join(folder, f"labels_{str(lot_no).replace('/', '-')}.pdf")
-        printing.labels_pdf(label_path, lot_no, product, color, kilos, count)
+        printing.labels_pdf(label_path, lot_no, product, color, kilos, count,
+                            price=price)
         paths.append(label_path)
     return paths
 

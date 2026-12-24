@@ -72,6 +72,7 @@ def lots_for_supplier_return(kind, supplier_id, place_id=None):
                "JOIN products p ON p.id = l.product_id "
                "LEFT JOIN colors c ON c.id = l.color_id "
                "WHERE l.supplier_id = %s AND l.stage = 'ready' AND l.status = 'active' "
+               "AND l.cost_per_kg IS NOT NULL "
                "AND (b.kilos > 0 OR b.count_tops > 0)")
         params = [supplier_id]
         if place_id:
@@ -86,7 +87,8 @@ def lots_for_supplier_return(kind, supplier_id, place_id=None):
            "LEFT JOIN (SELECT lot_id, SUM(kilos) AS k, SUM(count_tops) AS c "
            "           FROM return_supplier_lines GROUP BY lot_id) r ON r.lot_id = l.id "
            "WHERE l.supplier_id = %s AND l.stage = 'raw' AND l.received = FALSE "
-           "AND l.status = 'active' AND l.kilos - COALESCE(r.k, 0) > 0")
+           "AND l.status = 'active' AND l.cost_per_kg IS NOT NULL "
+           "AND l.kilos - COALESCE(r.k, 0) > 0")
     params = [supplier_id]
     if place_id:
         sql += " AND l.dyehouse_id = %s"
@@ -99,7 +101,7 @@ def lots_for_customer_return(customer_id):
         return []
     rows = db.query(
         "SELECT l.id, l.lot_no, l.stage, p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, "
-        "l.cost_per_kg, w.name AS warehouse, "
+        "l.cost_per_kg, l.sale_price, w.name AS warehouse, "
         "SUM(sl.kilos) AS sold_kilos, SUM(sl.count_tops) AS sold_count, "
         "COALESCE((SELECT SUM(rl.kilos) FROM return_customer_lines rl "
         "          JOIN returns_customer rc ON rc.id = rl.doc_id "

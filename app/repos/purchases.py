@@ -24,7 +24,8 @@ def get_doc(cur, doc_id):
 def lines_with_ids(doc_id):
     return db.query(
         "SELECT pl.id, pl.lot_id, pl.kilos, pl.count_tops, pl.price, p.name AS product, "
-        "CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, l.lot_no FROM purchase_lines pl "
+        "CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, l.lot_no, "
+        "l.sale_price FROM purchase_lines pl "
         "JOIN products p ON p.id = pl.product_id "
         "LEFT JOIN colors c ON c.id = pl.color_id "
         "LEFT JOIN lots l ON l.id = pl.lot_id "
@@ -37,6 +38,11 @@ def set_line_price(cur, line_id, price):
 
 def set_lot_cost(cur, lot_id, price):
     cur.execute("UPDATE lots SET cost_per_kg = %s WHERE id = %s", (price, lot_id))
+
+
+def set_lot_sale_price(cur, lot_id, price):
+    """سعر البيع المنفصل عن التكلفة (بيتحدد في تسعير الجاهز)."""
+    cur.execute("UPDATE lots SET sale_price = %s WHERE id = %s", (price, lot_id))
 
 
 def mark_priced(cur, doc_id, user_id):
