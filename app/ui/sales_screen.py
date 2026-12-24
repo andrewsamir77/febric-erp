@@ -15,7 +15,7 @@ from app.services import codes as codes_svc
 from app.ui import print_flow
 from app.ui.doc_common import (HistoryPanel, code_field, date_edit, dec, fill_combo,
                                money, put_row, qty, table)
-from app.ui.purchase_screen import count_spin, kilos_spin, price_spin
+from app.ui.purchase_screen import count_spin, kilos_spin
 
 
 class SalesScreen(QWidget):
@@ -139,9 +139,6 @@ class SalesScreen(QWidget):
         line.addWidget(QLabel("عدد"))
         self.count = count_spin()
         line.addWidget(self.count)
-        line.addWidget(QLabel("سعر الكيلو"))
-        self.price = price_spin()
-        line.addWidget(self.price)
         self.btn_add = QPushButton("إضافة سطر")
         self.btn_add.setObjectName("Primary")
         self.btn_add.clicked.connect(self.add_line)
@@ -261,10 +258,13 @@ class SalesScreen(QWidget):
         lot = self.current_lot()
         if lot:
             color = f" / {lot['color']}" if lot.get("color") else ""
+            lot_price = lot.get("cost_per_kg")
+            price_txt = (f"سعر اللوط {money(lot_price)} ج.م/كيلو"
+                         if lot_price else "اللوط ده لسه ما اتسعرش — سعّره من تسعير الجاهز الأول")
             self.lot_hint.setText(
                 f"اللوط {lot['lot_no']} — {lot['product']}{color} — "
                 f"فاضل {qty(lot['kilos_available'])} كيلو، "
-                f"{lot['count_available']} توب")
+                f"{lot['count_available']} توب — {price_txt}")
 
     def add_line(self):
         lot = self.current_lot()
@@ -286,6 +286,13 @@ class SalesScreen(QWidget):
                 f"المتاح في اللوط {lot['lot_no']} هو {qty(avail)} كيلو، "
                 f"والمسموح زيادة {qty(erp.OVERSELL_KG)} كيلو بس")
             return
+        lot_price = lot.get("cost_per_kg")
+        if not lot_price or Decimal(str(lot_price)) <= 0:
+            QMessageBox.warning(
+                self, "تنبيه",
+                f"اللوط {lot['lot_no']} لسه ما اتسعرش. سعّره من شاشة تسعير الجاهز "
+                "الأول، وبعد كده ابيعة.")
+            return
         if c > lot["count_available"]:
             QMessageBox.warning(
                 self, "تنبيه",
@@ -296,7 +303,7 @@ class SalesScreen(QWidget):
             "warehouse_id": lot["warehouse_id"],
             "product": lot["product"], "color": lot["color"] or "",
             "kilos": Decimal(str(k)), "count_tops": c,
-            "price": Decimal(str(self.price.value())),
+            "price": Decimal(str(lot_price)),
         })
         self.kilos.setValue(0)
         self.count.setValue(0)

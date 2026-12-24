@@ -147,7 +147,8 @@ def create_customer_return(doc_date, customer_id, sales_rep_id, serial, notes, l
                 raise BusinessError(f"سطر {i}: اللوط {lot['lot_no']} مش منتج جاهز")
             kilos = D(ln["kilos"])
             count = int(ln["count_tops"])
-            price = D(ln["price"])
+            # السعر من سعر اللوط نفسه (تسعير الجاهز) — مش بيتكتب في المرتجع
+            price = D(ln.get("price") or lot["cost_per_kg"])
             if kilos <= 0:
                 raise BusinessError(f"سطر {i}: الكيلو لازم يكون أكبر من صفر")
             if count < 0 or price < 0:

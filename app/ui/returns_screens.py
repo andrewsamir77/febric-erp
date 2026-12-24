@@ -426,9 +426,6 @@ class CustomerReturnScreen(QWidget):
         line.addWidget(QLabel("عدد"))
         self.count = count_spin()
         line.addWidget(self.count)
-        line.addWidget(QLabel("سعر الكيلو"))
-        self.price = price_spin()
-        line.addWidget(self.price)
         self.btn_add = QPushButton("إضافة سطر")
         self.btn_add.setObjectName("Primary")
         self.btn_add.clicked.connect(self.add_line)
@@ -462,8 +459,8 @@ class CustomerReturnScreen(QWidget):
         hint = QLabel(
             "المرتجع بيرجع لنفس اللوط بنفس تكلفته، والكمية محدودة باللي اتباع من "
             "اللوط للعميل ده ناقص اللي رجع قبل كده. البضاعة بتتحسب في المخزن اللي "
-            "تختاره حتى لو غير المخزن اللي اللوط خرج منه. السعر بيتحط تلقائياً "
-            "بآخر سعر باع بيه للعميل وتقدر تعدله.")
+            "تختاره حتى لو غير المخزن اللي اللوط خرج منه. السعر بييجي من سعر "
+            "اللوط نفسه (اللي اتحدد في تسعير الجاهز)، مش بيتكتب هنا.")
         hint.setObjectName("Note")
         hint.setWordWrap(True)
         lay.addWidget(hint)
@@ -505,9 +502,6 @@ class CustomerReturnScreen(QWidget):
         lot = self.current_lot()
         if not lot:
             return
-        last = sales_svc.last_price(self.customer.currentData(), lot["id"])
-        if last:
-            self.price.setValue(float(last[0]["price"] or 0))
         wh = self.warehouse.currentData()
         wh_name = self.warehouse.currentText() if wh else ""
         where = (f"اللوط دلوقتي في {lot['warehouse']}" if lot["warehouse"] else "")
@@ -515,7 +509,8 @@ class CustomerReturnScreen(QWidget):
                    "واختار المخزن اللي هيرجع فيه")
         self.lot_hint.setText(
             f"اللوط {lot['lot_no']}: الباقي للرجوع {qty(lot['left_kilos'])} كيلو، "
-            f"{lot['left_count']} توب، تكلفة اللوط {money(lot['cost_per_kg'])} ج.م/كيلو "
+            f"{lot['left_count']} توب، سعر اللوط "
+            f"{money(lot['cost_per_kg']) if lot.get('cost_per_kg') else '— لسه ما اتسعرش'} ج.م/كيلو "
             f"— {where}، {landing}")
 
     def add_line(self):
@@ -527,11 +522,18 @@ class CustomerReturnScreen(QWidget):
         if k <= 0:
             QMessageBox.warning(self, "تنبيه", "اكتب الكيلو")
             return
+        lot_price = lot.get("cost_per_kg")
+        if not lot_price or Decimal(str(lot_price)) <= 0:
+            QMessageBox.warning(
+                self, "تنبيه",
+                f"اللوط {lot['lot_no']} لسه ما اتسعرش. سعّره من شاشة تسعير الجاهز "
+                "الأول، وبعد كده اعمله مرتجع.")
+            return
         self.lines.append({
             "lot_id": lot["id"], "lot_no": lot["lot_no"],
             "product": lot["product"], "color": lot["color"] or "",
             "kilos": Decimal(str(k)), "count_tops": c,
-            "price": Decimal(str(self.price.value())),
+            "price": Decimal(str(lot_price)),
         })
         self.kilos.setValue(0)
         self.count.setValue(0)

@@ -78,7 +78,12 @@ def post_lines(cur, doc_id, lines, warehouse_id):
                 raise BusinessError("اختار المخزن اللي البضاعة هتخرج منه")
         kilos = D(ln["kilos"])
         count = int(ln["count_tops"])
-        price = price_of(ln["price"])
+        # السعر بييجي من سعر اللوط نفسه (تسعير الجاهز) — مش بيتكتب في الفاتورة
+        price = price_of(ln.get("price") or lot["cost_per_kg"])
+        if price <= 0:
+            raise BusinessError(
+                f"سطر {i}: اللوط {lot['lot_no']} لسه ما اتسعرش — "
+                "لازم تسعير أمر الشراء الأول قبل البيع.")
         _check_line(i, kilos, count, price)
 
         stock.check_available(cur, lot["id"], wh, kilos, count, lot["lot_no"],

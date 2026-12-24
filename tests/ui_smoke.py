@@ -148,7 +148,6 @@ check("اللوط اتختار تاني بالكتابة بعد المسح",
       ss.current_lot_id == sub[0]["id"], ss.current_lot_id)
 ss.kilos.setValue(5)
 ss.count.setValue(0)
-ss.price.setValue(150)
 qt.processEvents()
 ss.add_line()
 check("البيع بيرفض عدد صفر", len(ss.lines) == 0)
