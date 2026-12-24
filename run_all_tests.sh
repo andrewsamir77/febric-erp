@@ -55,6 +55,7 @@ SUITES=(
   "test_atomicity.py:fabric_atom"
   "test_reverse.py:fabric_rev"
   "test_pricing_fixes.py:fabric_pfix"
+  "test_dye_raw_value.py:fabric_drv"
 )
 
 total_pass=0

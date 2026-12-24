@@ -74,7 +74,8 @@ def add_costs(doc_date, receipt_id, notes, items):
             raise BusinessError("الإذن ده لسه ما اتسعّرش — سعّره الأول من شاشة تسعير المصابغ.")
         cur.execute(
             "SELECT l.*, lt.lot_no, "
-            "COALESCE((SELECT pl.price FROM purchase_lines pl "
+            "COALESCE(l.raw_price, "
+            "         (SELECT pl.price FROM purchase_lines pl "
             "          WHERE pl.lot_id = l.lot_id ORDER BY pl.id LIMIT 1), 0) AS raw_price "
             "FROM dye_receipt_lines l JOIN lots lt ON lt.id = l.lot_id "
             "WHERE l.doc_id = %s ORDER BY l.id", (receipt_id,))

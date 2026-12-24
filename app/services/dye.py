@@ -130,14 +130,15 @@ def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines
                 remainder_id = transfers_repo.insert_sublot(
                     cur, new_no, lot["product_id"], None, "raw",
                     lot["supplier_id"], dyehouse_id, None, left_k, left_c,
-                    lot["cost_per_kg"], False, root_id)
+                    lot["cost_per_kg"], False, root_id, lot["sale_price"])
                 cur.execute("UPDATE lots SET kilos = %s, count_tops = %s WHERE id = %s",
                             (raw_k, count, lot["id"]))
             repo.insert_line(cur, doc_id, lot["id"], raw_k, fin_k, count, dye_p, pack_p,
                              total, cost_per_kg, stock_posted=priced,
                              sent_kilos=base_k, sent_count=base_c,
                              remainder_lot_id=remainder_id,
-                             color_id=ln.get("color_id"))
+                             color_id=ln.get("color_id"),
+                             raw_price=raw_price)
             # الرصيد بيتحدّث من دفتر المخزون تحت (stock.post)، مش هنا،
             # علشان مايتحسبش مرتين
             if priced:
@@ -214,7 +215,8 @@ def set_dye_prices(doc_id, prices):
             total = money(base_k * D(row["raw_price"]) + base_k * dye_p
                           + int(row["count_tops"]) * pack_p)
             cost_per_kg = (D(total) / fin_k).quantize(Decimal("0.0001"))
-            repo.set_line_prices(cur, row["id"], dye_p, pack_p, total, cost_per_kg)
+            repo.set_line_prices(cur, row["id"], dye_p, pack_p, total, cost_per_kg,
+                                 raw_price=D(row["raw_price"]))
             cur.execute("UPDATE lots SET cost_per_kg = %s WHERE id = %s",
                         (cost_per_kg, row["lot_id"]))
             if not row["stock_posted"]:
@@ -227,20 +229,28 @@ def set_dye_prices(doc_id, prices):
                            row["count_tops"], doc_line_id=row["lot_id"])
                 repo.mark_line_posted(cur, row["id"])
             priced_lines += 1
-        left = int(db.query(
+        cur.execute(
             "SELECT COUNT(*) AS n FROM dye_receipt_lines WHERE doc_id = %s "
-            "AND cost_per_kg IS NULL", (doc_id,))[0]["n"])
+            "AND cost_per_kg IS NULL", (doc_id,))
+        left = int(cur.fetchone()["n"])
         if left == 0:
             repo.mark_priced(cur, doc_id, context.user_id())
         docs_repo.bump_version(cur, "dye_receipts", doc_id)
         if left == 0:
-            entries.reverse_for(cur, "dye_receipts", doc_id, head["doc_date"],
-                                "إعادة تسعير")
-            dyehouse_id = db.query("SELECT dyehouse_id FROM dye_receipts WHERE id = %s",
-                                   (doc_id,))[0]["dyehouse_id"]
-            entries.dye_receipt(cur, doc_id, head["doc_date"], dyehouse_id,
-                                _entry_parts(repo.lines_with_ids(doc_id)),
-                                f"{head['sys_no']}/{head['serial']}")
+            parts = _entry_parts(repo.lines_with_ids(doc_id))
+            new_total = sum((money(t) for t, _r, _f in parts), D(0))
+            existing = entries.posted_total(cur, "dye_receipts", doc_id)
+            # نفس التكلفة = مفيش قيد جديد. التكلفة اللي اتغيرت = عكس القديم
+            # وترحيل الجديد مرة واحدة.
+            if existing == 0 or money(existing) != money(new_total):
+                if existing != 0:
+                    entries.reverse_for(cur, "dye_receipts", doc_id, head["doc_date"],
+                                        "إعادة تسعير")
+                cur.execute("SELECT dyehouse_id FROM dye_receipts WHERE id = %s",
+                            (doc_id,))
+                dyehouse_id = cur.fetchone()["dyehouse_id"]
+                entries.dye_receipt(cur, doc_id, head["doc_date"], dyehouse_id, parts,
+                                    f"{head['sys_no']}/{head['serial']}")
         audit.record(cur, "price", "dye_receipts", doc_id,
                      f"{head['sys_no']}/{head['serial']}",
                      f"تسعير {priced_lines} سطر" + ("" if left == 0 else f" — فاضل {left}"))
