@@ -1,0 +1,304 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
+@page { size: A4; margin: 18mm 16mm 18mm 16mm; }
+body { font-family: 'DejaVu Sans', 'Noto Sans Arabic', sans-serif; font-size: 10pt;
+       line-height: 1.45; color: #1c2b33; }
+h1 { font-size: 22pt; color: #143b49; margin: 0 0 4mm 0; }
+h2 { font-size: 14pt; color: #143b49; margin: 8mm 0 2mm 0;
+     border-bottom: 1.2pt solid #143b49; padding-bottom: 1mm; page-break-after: avoid; }
+h3 { font-size: 11.5pt; color: #1f5b6e; margin: 5mm 0 1.5mm 0; page-break-after: avoid; }
+p { margin: 0 0 2.2mm 0; text-align: justify; }
+ul, ol { margin: 0 0 2.5mm 6mm; padding: 0; }
+li { margin-bottom: 1.2mm; }
+table { border-collapse: collapse; width: 100%; margin: 2mm 0 4mm 0; font-size: 9pt; }
+th, td { border: 0.5pt solid #9fb3bd; padding: 1.3mm 2mm; vertical-align: top; text-align: left; }
+th { background: #e8eff2; font-weight: bold; }
+thead { display: table-header-group; }
+tr { page-break-inside: avoid; }
+tbody tr:first-child { page-break-before: avoid; }
+.ar { font-family: 'Noto Naskh Arabic', 'Noto Sans Arabic', sans-serif; unicode-bidi: isolate; }
+.cover { text-align: center; margin-top: 45mm; }
+.cover .sub { font-size: 12pt; color: #4a6572; margin-top: 4mm; }
+.cover .meta { margin-top: 30mm; font-size: 9.5pt; color: #4a6572; }
+.note { background: #f4f8fa; border-left: 3pt solid #1f5b6e; padding: 2.5mm 3mm; margin: 3mm 0; }
+.warn { background: #fdf3ec; border-left: 3pt solid #b5651d; padding: 2.5mm 3mm; margin: 3mm 0; }
+.toc li { margin-bottom: 1mm; }
+code { font-family: 'DejaVu Sans Mono', monospace; font-size: 8.5pt; background: #eef3f5;
+       padding: 0 1mm; }
+.newpage { page-break-before: always; }
+</style></head><body>
+<div class="cover">
+<div style="font-size:11pt;color:#4a6572">AlGehany Tex — fabric wholesale system</div>
+<h1>System Review Document</h1>
+<div class="sub">Screens, rules, stock effects, accounting entries, costing and reports</div>
+<div class="sub">Prepared for an accounting and operations review</div>
+<div class="meta">Repository <code>febric-erp</code> · branch <code>main</code> · commit <code>385a100</code><br>
+24 December 2026</div>
+</div>
+<div class="newpage"></div>
+<h2 style="margin-top:0">Contents</h2>
+<ol class="toc">
+<li>Purpose of this document</li><li>The business the system models</li>
+<li>Users, roles, permissions and price visibility</li><li>Document numbering, saving and the period lock</li>
+<li>Chart of accounts and posting rules</li><li>Stock effect of each document</li>
+<li>Pricing and costing, end to end</li><li>Screens, area by area</li>
+<li>Worked example 1 — a full cycle</li><li>Worked example 2 — cost accumulation and profit</li>
+<li>Validations and refusals</li><li>Open points, decisions and untested areas</li><li>Appendix</li></ol>
+<div class="newpage"></div>
+<h2>1. Purpose of this document</h2>
+<p>This document describes the behaviour of the fabric wholesale system delivered to AlGehany Tex, screen by screen and rule by rule, so that an accountant or an operations reviewer can check the logic without reading the source code. It states what the program accepts, what it refuses, what each document does to stock, which accounting entry each document posts, how cost and selling price are produced, and which reports exist.</p>
+<p>Every screen name and field label is given in English with the Arabic label exactly as it appears in the program in brackets, for example: Customer <span class="ar" dir="rtl" lang="ar">العميل</span>.</p>
+<div class="note"><b>Build described.</b> Repository <code>febric-erp</code>, branch <code>main</code>, commit <code>385a100</code> (24 December 2026). Test suite at that commit: 39 suites, 1,145 assertions, 0 failures, run against PostgreSQL 16. The runnable Windows package was assembled from the same commit.</div>
+<div class="warn"><b>What this document cannot claim.</b> The program has been executed and tested on Linux only. The Windows package has not been run on a Windows machine. Physical label printing and barcode scanning have not been tested with real hardware. Section 12 lists every open point and every untested area.</div>
+<h2>2. The business the system models</h2>
+<p>The company is a fabric wholesale trader. It buys fabric and sells it in kilos and in pieces (a piece is called a <span class="ar" dir="rtl" lang="ar">توب</span>, plural <span class="ar" dir="rtl" lang="ar">أتواب</span>). There are exactly two supply flows:</p>
+<ul><li><b>Raw then dyed.</b> Raw fabric is bought from a supplier, sent to a dyehouse, dyed and packed, received back into a warehouse as finished fabric, and sold.</li><li><b>Bought finished.</b> Finished fabric is bought directly from a supplier and sold.</li></ul>
+<p>There is no manufacturing, no yarn and no shaping. Colour is not a property of raw fabric: it is recorded when the lot comes back from the dyehouse. A raw lot has no colour anywhere in the program.</p>
+<h3>2.1 Vocabulary</h3>
+<table>
+<thead><tr><th>Term</th><th>Meaning in the system</th></tr></thead><tbody>
+<tr><td>Lot <span class="ar" dir="rtl" lang="ar">لوط</span></td><td>The unit of stock. Every kilo and every piece belongs to a lot. A lot has a number, a product, a stage, a cost per kilo and a selling price per kilo.</td></tr>
+<tr><td>Piece <span class="ar" dir="rtl" lang="ar">توب</span> / <span class="ar" dir="rtl" lang="ar">أتواب</span></td><td>The piece count of a lot, tracked beside the kilos.</td></tr>
+<tr><td>Stage <span class="ar" dir="rtl" lang="ar">المرحلة</span></td><td>Raw <span class="ar" dir="rtl" lang="ar">خام</span> (at a dyehouse or in a raw warehouse), ready <span class="ar" dir="rtl" lang="ar">جاهز</span>, or dyed <span class="ar" dir="rtl" lang="ar">مصبوغ</span>.</td></tr>
+<tr><td>Dyehouse <span class="ar" dir="rtl" lang="ar">مصبغة</span> / <span class="ar" dir="rtl" lang="ar">مصابغ</span></td><td>The third party that dyes and packs raw fabric.</td></tr>
+<tr><td>Cost per kilo <span class="ar" dir="rtl" lang="ar">تكلفة الكيلو</span></td><td>A computed number, never typed by the owner. Used by costing and profit.</td></tr>
+<tr><td>Selling price <span class="ar" dir="rtl" lang="ar">سعر البيع</span></td><td>A number the owner sets in ready pricing. Used by sales and customer returns.</td></tr>
+<tr><td>Pricing <span class="ar" dir="rtl" lang="ar">تسعير</span></td><td>Attaching money to an already saved document. One employee records facts; finance prices afterwards, possibly from another machine.</td></tr>
+</tbody></table>
+<h2>3. Users, roles, permissions and price visibility</h2>
+<p>Every user belongs to a role. A role carries, for each screen, four separate rights: view <span class="ar" dir="rtl" lang="ar">يشوف</span>, inquire <span class="ar" dir="rtl" lang="ar">يستعلم</span>, add <span class="ar" dir="rtl" lang="ar">يضيف</span>, edit <span class="ar" dir="rtl" lang="ar">يعدّل</span> and cancel <span class="ar" dir="rtl" lang="ar">يلغي</span>. A user without the view right does not see the screen in the navigation tree at all; a user with view but not add can open the screen and read, but save, add-line and delete are disabled.</p>
+<p>Two role-level flags exist beyond the per-screen rights:</p>
+<ul><li><b>Administrator</b> <span class="ar" dir="rtl" lang="ar">مدير</span>: sees every screen and every price.</li><li><b>Sees prices</b> <span class="ar" dir="rtl" lang="ar">يشوف الأسعار</span>: without it, prices are removed from grids, statements and totals while quantities stay visible. The removal happens in the data layer, so a price cannot leak through a total.</li></ul>
+<p>Pricing screens require both the add right on the pricing screen and the sees-prices flag; a storekeeper cannot open <span class="ar" dir="rtl" lang="ar">تسعير الخام</span> or <span class="ar" dir="rtl" lang="ar">تسعير الجاهز</span> even if he can open the purchase screen.</p>
+<div class="note">Two people can work at the same time on two machines against the same database: the person who records documents does not need to see prices, and the person who prices does not need to record documents.</div>
+<h2>4. Document numbering, saving and the period lock</h2>
+<ul><li><b>Automatic number</b> <span class="ar" dir="rtl" lang="ar">الرقم الآلي</span>: allocated from a database sequence per document type at saving time, so two users saving at the same instant cannot receive the same number.</li><li><b>External number</b> <span class="ar" dir="rtl" lang="ar">رقم الإذن</span> / <span class="ar" dir="rtl" lang="ar">رقم المستند</span>: free text for the supplier's or dyehouse's own reference. Not unique, not used for sequencing.</li><li><b>Posting</b>: saving a document posts its stock movement and its accounting entry inside one transaction. If any part fails, nothing is written.</li><li><b>Editing and cancelling</b>: an existing document is reversed and re-posted; the original entry is never overwritten. Every posting writes a version snapshot and an audit record (user, time, document, action).</li><li><b>Period lock</b> <span class="ar" dir="rtl" lang="ar">تاريخ القفل</span>: a date in settings. Any document dated on or before it is refused with a clear message. It is the only mechanism against back-dated postings; there is no month-end close beyond it.</li></ul>
+<h2>5. Chart of accounts and posting rules</h2>
+<p>The program posts double-entry journals automatically. Each entry is balanced by construction: if the two sides disagree the whole document rolls back. Party accounts are detail accounts under a parent, one per supplier, customer and dyehouse; the sum of the detail accounts must equal the parent.</p>
+<table>
+<thead><tr><th>Code</th><th>Account</th><th>Used by</th></tr></thead><tbody>
+<tr><td>1100</td><td>Treasury <span class="ar" dir="rtl" lang="ar">الخزينة</span></td><td>Cash receipts, cash sales, expenses, partner withdrawals</td></tr>
+<tr><td>1110</td><td>Bank <span class="ar" dir="rtl" lang="ar">البنك</span></td><td>Cheque collection into bank (outside the current flow)</td></tr>
+<tr><td>1120</td><td>Cheques under collection <span class="ar" dir="rtl" lang="ar">شيكات تحت التحصيل</span></td><td>Cheque screens only</td></tr>
+<tr><td>1200</td><td>Customers <span class="ar" dir="rtl" lang="ar">العملاء</span></td><td>Credit sales, customer returns, collections</td></tr>
+<tr><td>1300</td><td>Finished inventory <span class="ar" dir="rtl" lang="ar">مخزون جاهز</span></td><td>Ready purchases, dye receipts, cost of sales, returns, adjustments, revaluation</td></tr>
+<tr><td>1310</td><td>Raw at dyehouses <span class="ar" dir="rtl" lang="ar">خام عند المصابغ</span></td><td>Raw purchases, dye receipts, raw supplier returns</td></tr>
+<tr><td>2100</td><td>Suppliers <span class="ar" dir="rtl" lang="ar">الموردون</span></td><td>Purchases, supplier returns, supplier payments</td></tr>
+<tr><td>2200</td><td>Dyehouses <span class="ar" dir="rtl" lang="ar">المصابغ</span></td><td>Dye receipt fees, dyehouse payments</td></tr>
+<tr><td>3100</td><td>Capital <span class="ar" dir="rtl" lang="ar">رأس المال</span></td><td>Opening balances</td></tr>
+<tr><td>3300</td><td>Partners <span class="ar" dir="rtl" lang="ar">الشركاء</span></td><td>Partner capital and withdrawals</td></tr>
+<tr><td>4100</td><td>Sales revenue <span class="ar" dir="rtl" lang="ar">إيرادات البيع</span></td><td>Sales invoices</td></tr>
+<tr><td>4200</td><td>Sales returns <span class="ar" dir="rtl" lang="ar">مردودات مبيعات</span></td><td>Customer returns</td></tr>
+<tr><td>4300</td><td>Discount allowed <span class="ar" dir="rtl" lang="ar">خصم مسموح به</span></td><td>Reserved</td></tr>
+<tr><td>4400</td><td>Discount earned <span class="ar" dir="rtl" lang="ar">خصم مكتسب</span></td><td>Supplier discount payments</td></tr>
+<tr><td>5100</td><td>Cost of goods sold <span class="ar" dir="rtl" lang="ar">تكلفة المبيعات</span></td><td>Sales, customer returns</td></tr>
+<tr><td>5150</td><td>Stock adjustments <span class="ar" dir="rtl" lang="ar">تسويات مخزون</span></td><td>Stock adjustment documents</td></tr>
+<tr><td>5160</td><td>Inventory revaluation <span class="ar" dir="rtl" lang="ar">فروق إعادة التقييم</span></td><td>Revaluation documents</td></tr>
+<tr><td>5200</td><td>Cost difference <span class="ar" dir="rtl" lang="ar">فروق التكلفة</span></td><td>Reserved</td></tr>
+<tr><td>5300</td><td>Samples <span class="ar" dir="rtl" lang="ar">العينات</span></td><td>Sample issues</td></tr>
+<tr><td>5400</td><td>Expenses <span class="ar" dir="rtl" lang="ar">المصروفات</span></td><td>Expense documents, one account per expense type</td></tr>
+</tbody></table>
+<h3>5.1 Entry per document</h3>
+<table>
+<thead><tr><th>Document</th><th>Debit</th><th>Credit</th><th>Notes</th></tr></thead><tbody>
+<tr><td>Raw purchase <span class="ar" dir="rtl" lang="ar">أمر شراء خام</span></td><td>1310 — total</td><td>2100 supplier — total</td><td>Posted when priced, not when saved. An unpriced purchase posts nothing at all.</td></tr>
+<tr><td>Ready purchase <span class="ar" dir="rtl" lang="ar">أمر شراء منتج جاهز</span></td><td>1300 — total</td><td>2100 supplier — total</td><td>Stock enters the warehouse at pricing time.</td></tr>
+<tr><td>Dye receipt <span class="ar" dir="rtl" lang="ar">استلام من المصبغة</span></td><td>1300 — full lot cost</td><td>1310 — raw cost consumed; 2200 dyehouse — dyeing and packing</td><td>Cost = raw cost + dyeing + packing; cost per kilo = total ÷ finished kilos.</td></tr>
+<tr><td>Dye update <span class="ar" dir="rtl" lang="ar">تحديث الإضافات والتجهيز</span></td><td>1300 — added cost</td><td>2200 dyehouse — added cost</td><td>Reverses and re-posts the receipt with the new total.</td></tr>
+<tr><td>Sale <span class="ar" dir="rtl" lang="ar">فاتورة البيع</span></td><td>1100 (cash) or 1200 (credit) — total</td><td>4100 — total</td><td>Second entry: Dr 5100 / Cr 1300 at lot cost.</td></tr>
+<tr><td>Customer return <span class="ar" dir="rtl" lang="ar">مرتجع من العميل</span></td><td>4200 — total</td><td>1100 or 1200 — total</td><td>Second entry: Dr 1300 / Cr 5100 at lot cost.</td></tr>
+<tr><td>Supplier return, raw <span class="ar" dir="rtl" lang="ar">مرتجع للمورد — خام</span></td><td>2100 — value</td><td>1310 — value</td><td>Value = kilos × lot cost.</td></tr>
+<tr><td>Supplier return, ready <span class="ar" dir="rtl" lang="ar">مرتجع للمورد — جاهز</span></td><td>2100 — value</td><td>1300 — value</td><td>Value = kilos × lot cost.</td></tr>
+<tr><td>Adjustment, decrease <span class="ar" dir="rtl" lang="ar">تسوية نقص</span></td><td>5150 — value</td><td>1300 — value</td><td>Reason mandatory.</td></tr>
+<tr><td>Adjustment, increase <span class="ar" dir="rtl" lang="ar">تسوية زيادة</span></td><td>1300 — value</td><td>5150 — value</td><td>Reason mandatory.</td></tr>
+<tr><td>Revaluation <span class="ar" dir="rtl" lang="ar">إعادة تقييم المخزون</span></td><td>1300 (increase) or 5160 (decrease)</td><td>5160 (increase) or 1300 (decrease)</td><td>Difference between old and new cost × kilos.</td></tr>
+<tr><td>Sample <span class="ar" dir="rtl" lang="ar">عينة</span></td><td>5300 — cost</td><td>1300 — cost</td><td>Goods leave at cost.</td></tr>
+<tr><td>Opening balance <span class="ar" dir="rtl" lang="ar">رصيد افتتاحي</span></td><td>1300 / 1310 / treasury / customer — value</td><td>3100 capital (or 2100 / 2200 for liabilities)</td><td>One balanced entry per opening tab.</td></tr>
+<tr><td>Warehouse transfer <span class="ar" dir="rtl" lang="ar">تحويل بين المخازن</span></td><td>—</td><td>—</td><td>No accounting entry: value does not move between warehouses of the same company.</td></tr>
+<tr><td>Dyehouse transfer <span class="ar" dir="rtl" lang="ar">تحويل بين المصابغ</span></td><td>—</td><td>—</td><td>No accounting entry: the lot is still raw and at a dyehouse.</td></tr>
+<tr><td>Cash receipt <span class="ar" dir="rtl" lang="ar">سند قبض</span></td><td>1100 treasury (or 1120 for a cheque)</td><td>1200 customer</td><td>Cheque screens exist but are outside the current flow (section 12).</td></tr>
+<tr><td>Payment <span class="ar" dir="rtl" lang="ar">سند صرف</span></td><td>2100 / 2200 / 3300 — amount</td><td>1100 treasury</td><td>Supplier discount posts to 4400.</td></tr>
+<tr><td>Expense <span class="ar" dir="rtl" lang="ar">مصروف</span></td><td>5400 or the expense type account</td><td>1100 treasury</td><td>—</td></tr>
+</tbody></table>
+<h2>6. Stock effect of each document</h2>
+<p>Stock is a ledger, not a single number: every movement is a row with a type, a document, a lot, a warehouse, kilos and pieces. A lot's balance in a warehouse is the sum of its movements. Negative stock is allowed only where the table says so.</p>
+<table>
+<thead><tr><th>Document</th><th>Kilos and pieces</th><th>Where it leaves / arrives</th><th>Refusals</th></tr></thead><tbody>
+<tr><td>Raw purchase</td><td>+ kilos, + pieces on a new raw lot</td><td>Into the dyehouse named on the line; raw stock is held at the dyehouse, not in a warehouse</td><td>Product required, kilos > 0, dyehouse required</td></tr>
+<tr><td>Ready purchase</td><td>+ kilos, + pieces on a new ready lot</td><td>Into the warehouse chosen on the document</td><td>Product and colour required, kilos > 0</td></tr>
+<tr><td>Dye receipt</td><td>− raw kilos at the dyehouse, + finished kilos and pieces in the warehouse</td><td>The raw lot is consumed; the finished lot enters the chosen warehouse</td><td>Finished > 0, finished ≤ raw, raw lot must be priced</td></tr>
+<tr><td>Warehouse transfer</td><td>− from source, + to destination</td><td>Same lot, or a new sub-lot when part of it moves</td><td>Destination ≠ source, quantity ≤ available, lot must be priced</td></tr>
+<tr><td>Dyehouse transfer</td><td>No quantity change</td><td>The same raw lot is reassigned to another dyehouse</td><td>Source ≠ destination</td></tr>
+<tr><td>Sale</td><td>− kilos, − pieces</td><td>Out of the chosen warehouse</td><td>Lot must be ready or dyed, in that warehouse, with a selling price; overselling limited to 10 kg and drives the balance negative</td></tr>
+<tr><td>Customer return</td><td>+ kilos, + pieces</td><td>Back into the chosen warehouse, same lot and cost</td><td>Cannot exceed what that customer bought of that lot, less what he already returned</td></tr>
+<tr><td>Supplier return, raw</td><td>− kilos at the dyehouse</td><td>Out of the dyehouse</td><td>Cannot exceed what is still there</td></tr>
+<tr><td>Supplier return, ready</td><td>− kilos, − pieces</td><td>Out of the warehouse</td><td>Cannot exceed available</td></tr>
+<tr><td>Stock adjustment</td><td>± kilos and pieces</td><td>Chosen warehouse</td><td>Reason mandatory, decrease ≤ available</td></tr>
+<tr><td>Revaluation</td><td>No quantity change</td><td>—</td><td>Writes a new cost per kilo for the chosen lots</td></tr>
+<tr><td>Sample</td><td>− kilos, − pieces</td><td>Out of the warehouse</td><td>Cost posts to samples</td></tr>
+<tr><td>Opening balance</td><td>+ kilos, + pieces or a money balance</td><td>Chosen warehouse or the dyehouse tab</td><td>One document per tab</td></tr>
+</tbody></table>
+<h2>7. Pricing and costing, end to end</h2>
+<h3>7.1 Who prices what</h3>
+<table>
+<thead><tr><th>Pricing screen</th><th>What it prices</th><th>What it writes</th></tr></thead><tbody>
+<tr><td>Raw pricing <span class="ar" dir="rtl" lang="ar">تسعير الخام</span></td><td>Saved raw purchase documents with no price</td><td>The purchase line price and the raw lot's cost per kilo</td></tr>
+<tr><td>Ready pricing <span class="ar" dir="rtl" lang="ar">تسعير الجاهز</span></td><td>Saved ready purchase documents with no cost, and documents whose lots have no selling price yet</td><td>Two numbers per line: cost per kilo (read-only once set) and the selling price the owner types</td></tr>
+<tr><td>Dyehouse pricing <span class="ar" dir="rtl" lang="ar">تسعير المصابغ</span></td><td>Saved dye receipts with no dyeing or packing rate</td><td>Dyeing and packing rate per piece; the lot cost per kilo is recomputed</td></tr>
+</tbody></table>
+<p>An unpriced document posts nothing: no stock movement, no accounting entry, and the lot is not yet in the warehouse. The lot becomes visible when the document is priced.</p>
+<h3>7.2 How the cost per kilo accumulates</h3>
+<p>The cost per kilo is never typed by the owner. It is built from every cost the lot carries, divided by the finished kilos:</p>
+<ul><li>raw purchase cost = raw kilos × raw cost per kilo;</li><li>+ dyeing cost = pieces × dyeing rate per piece;</li><li>+ packing cost = pieces × packing rate per piece;</li><li>+ any further preparation or addition added later through <span class="ar" dir="rtl" lang="ar">تحديث الإضافات والتجهيز</span>;</li><li>÷ finished kilos after the dyehouse loss.</li></ul>
+<p>If a cost is added after the lot has entered the warehouse, the receipt is reversed and re-posted with the new total, and the lot's cost per kilo is updated. The cost never stays frozen at the receipt figure; an automated test asserts this.</p>
+<h3>7.3 Selling price and profit</h3>
+<p>The selling price per kilo is a second, separate number on the lot, set by the owner in ready pricing, and it is what the sales invoice and the customer return use. Profit on a sale is revenue at the selling price minus cost of goods sold at the cost per kilo, so a sale can show a margin.</p>
+<div class="note">Default for old data: when the feature was introduced, existing lots received a selling price equal to their cost, so no historical invoice changed. New lots receive a selling price only when the owner sets one; until then the lot stays in the ready pricing queue and cannot be sold.</div>
+<h2>8. Screens, area by area</h2>
+<p>The navigation tree has these areas: Main <span class="ar" dir="rtl" lang="ar">الرئيسية</span>, Opening balances <span class="ar" dir="rtl" lang="ar">الأرصدة الافتتاحية</span>, Codes <span class="ar" dir="rtl" lang="ar">التكويد</span>, Raw store <span class="ar" dir="rtl" lang="ar">مخزن الخام</span>, Ready store <span class="ar" dir="rtl" lang="ar">مخزن الجاهز</span>, Planning <span class="ar" dir="rtl" lang="ar">التخطيط</span>, Reports <span class="ar" dir="rtl" lang="ar">التقارير</span>, Settings <span class="ar" dir="rtl" lang="ar">الإعدادات</span>.</p>
+<h3>8.1 Codes <span class="ar" dir="rtl" lang="ar">التكويد</span></h3>
+<p>Ten maintenance screens: products and colours <span class="ar" dir="rtl" lang="ar">الأصناف والألوان</span>, suppliers <span class="ar" dir="rtl" lang="ar">الموردون</span>, customers <span class="ar" dir="rtl" lang="ar">العملاء</span>, warehouses <span class="ar" dir="rtl" lang="ar">المخازن</span>, dyehouses <span class="ar" dir="rtl" lang="ar">المصابغ</span>, branches <span class="ar" dir="rtl" lang="ar">الفروع</span>, sales representatives <span class="ar" dir="rtl" lang="ar">مناديب البيع</span>, treasuries <span class="ar" dir="rtl" lang="ar">الخزائن</span>, expense types <span class="ar" dir="rtl" lang="ar">أنواع المصروفات</span> and partners <span class="ar" dir="rtl" lang="ar">الشركاء</span>. Each is a list plus a form. A code may be typed or generated; a code already used is refused with a message naming the record that owns it. Customers and suppliers created on the fly from an invoice are created here too, with the typed code.</p>
+<h3>8.2 Raw store <span class="ar" dir="rtl" lang="ar">مخزن الخام</span></h3>
+<table>
+<thead><tr><th>Screen</th><th>Purpose and key fields</th><th>Refusals</th></tr></thead><tbody>
+<tr><td>Raw purchase <span class="ar" dir="rtl" lang="ar">أمر شراء خام</span></td><td>Records raw fabric bought and sent to a dyehouse. Date, supplier, dyehouse, external number, notes, lines of product / kilos / pieces. No prices here.</td><td>Product required, kilos > 0, dyehouse required</td></tr>
+<tr><td>Supplier return, raw <span class="ar" dir="rtl" lang="ar">مرتجع للمورد — خام</span></td><td>Sends raw fabric back from the dyehouse. Date, supplier, dyehouse, lot, kilos, pieces. Value computed from lot cost, never typed.</td><td>Quantity above what is still at the dyehouse; lot not yet received</td></tr>
+<tr><td>Raw finishing transfer <span class="ar" dir="rtl" lang="ar">تحويل الخام لاستكمال التجهيز</span></td><td>Moves a raw lot between dyehouses or to a finishing house before receipt.</td><td>Same dyehouse on both sides</td></tr>
+<tr><td>Stock adjustment <span class="ar" dir="rtl" lang="ar">تسوية المخزون</span></td><td>Corrects a counted difference. Date, warehouse, kind, reason (mandatory), reason detail, notes, lot, kilos, pieces, cost from the lot.</td><td>Reason required, detail required for 'other', decrease above available</td></tr>
+<tr><td>Warehouse transfer <span class="ar" dir="rtl" lang="ar">تحويل بين المخازن</span></td><td>Moves a lot, or part of it, between warehouses at the same cost; part of a lot becomes a sub-lot.</td><td>Same warehouse, quantity above available</td></tr>
+<tr><td>Sales invoice <span class="ar" dir="rtl" lang="ar">فاتورة البيع</span></td><td>Sells finished fabric. Date, customer (choose or type a new name), customer code, representative, payment (cash/credit), warehouse, invoice number, notes, lot, kilos, pieces. The price comes from the lot and is not typed.</td><td>Customer required, lot not in that warehouse, lot without selling price, pieces zero, overselling beyond 10 kg</td></tr>
+<tr><td>Customer return <span class="ar" dir="rtl" lang="ar">مرتجع من العميل</span></td><td>Takes goods back into the same lot at the same cost; the customer may be typed on the spot.</td><td>Quantity above what that customer bought, lot without selling price</td></tr>
+<tr><td>Stock revaluation <span class="ar" dir="rtl" lang="ar">إعادة تقييم المخزون</span></td><td>Rewrites the cost per kilo of chosen lots and posts the difference. Date, warehouse, notes, new cost per line.</td><td>Nothing to revalue</td></tr>
+<tr><td>Lot data update <span class="ar" dir="rtl" lang="ar">تحديث بيانات لوط</span></td><td>Edits notes, internal description and colour. On a raw lot the colour list is disabled with a note that colour is decided after the lot returns from the dyehouse.</td><td>Colour on a raw lot is refused by the database itself</td></tr>
+</tbody></table>
+<h3>8.3 Ready store <span class="ar" dir="rtl" lang="ar">مخزن الجاهز</span></h3>
+<p>The ready store repeats sales, customer return, adjustment, warehouse transfer and revaluation, and adds the dyeing screens:</p>
+<table>
+<thead><tr><th>Screen</th><th>Purpose and key fields</th><th>Refusals</th></tr></thead><tbody>
+<tr><td>Ready purchase <span class="ar" dir="rtl" lang="ar">أمر شراء منتج جاهز</span></td><td>Bought-finished fabric entering a warehouse. Date, supplier, warehouse, external number, notes, lines of product / colour / kilos / pieces.</td><td>Colour required, kilos > 0</td></tr>
+<tr><td>Supplier return, ready <span class="ar" dir="rtl" lang="ar">مرتجع للمورد — جاهز</span></td><td>Returns finished fabric to the supplier. The cost per kilo is shown read-only from the lot; value = kilos × that cost.</td><td>Quantity above available</td></tr>
+<tr><td>Dye receipt <span class="ar" dir="rtl" lang="ar">استلام من المصبغة</span></td><td>Receives a lot back from the dyehouse. Date, dyehouse, warehouse, external number, notes, lot, raw kilos, finished kilos, pieces, colour. Cost is computed.</td><td>Finished > raw, raw lot not priced, colour required</td></tr>
+<tr><td>Dye update <span class="ar" dir="rtl" lang="ar">تحديث الإضافات والتجهيز</span></td><td>Adds packing, additions or finishing cost to a priced receipt; reverses and re-posts the entry and updates the lot cost.</td><td>Receipt not priced, cost type required, amount > 0</td></tr>
+<tr><td>Dyehouse transfer <span class="ar" dir="rtl" lang="ar">تحويل بين المصابغ</span></td><td>Moves a raw lot between dyehouses before receipt.</td><td>Same dyehouse on both sides</td></tr>
+</tbody></table>
+<h3>8.4 Opening balances <span class="ar" dir="rtl" lang="ar">الأرصدة الافتتاحية</span></h3>
+<p>A separate area with eight tabs: finished stock in warehouses, raw in warehouses, raw at dyehouses, customer debt, supplier balances, dyehouse balances, treasury balances and partner balances. Stock tabs take product, colour (disabled for raw), warehouse, kilos, pieces and an optional cost; money tabs take a party and an amount. Each saved document posts one balanced opening entry against capital. The area also contains the Excel import <span class="ar" dir="rtl" lang="ar">الاستيراد من Excel</span>: a template per type, a preview with checks, then one confirming transaction.</p>
+<h3>8.5 Cash, cheques and expenses</h3>
+<p>Receipt <span class="ar" dir="rtl" lang="ar">سند قبض</span>, payment <span class="ar" dir="rtl" lang="ar">سند صرف</span>, expense <span class="ar" dir="rtl" lang="ar">مصروف</span>, partner withdrawal <span class="ar" dir="rtl" lang="ar">مسحوبات شريك</span> and cheques <span class="ar" dir="rtl" lang="ar">الشيكات</span>. The cheque screens are implemented and post through 1120, but they are outside the owner's current flow: he confirmed on 24 December 2026 that payment is cash and credit only for now and that cheques are revisited in a later update. Nothing was removed.</p>
+<h3>8.6 Planning <span class="ar" dir="rtl" lang="ar">التخطيط</span></h3>
+<p>Order planning <span class="ar" dir="rtl" lang="ar">تخطيط الأوامر</span> records a customer order with product, colour, kilos and pieces, and can prefill a sales invoice from the order. Samples <span class="ar" dir="rtl" lang="ar">العينات</span> issues fabric to a customer and posts its cost to 5300.</p>
+<h3>8.7 Reports <span class="ar" dir="rtl" lang="ar">التقارير</span></h3>
+<p>The stock and value reports live only here, once each, and each carries a filter for All <span class="ar" dir="rtl" lang="ar">الكل</span> / Ready <span class="ar" dir="rtl" lang="ar">الجاهز</span> / Raw <span class="ar" dir="rtl" lang="ar">الخام</span>:</p>
+<table>
+<thead><tr><th>Report</th><th>What it computes</th><th>Source</th></tr></thead><tbody>
+<tr><td>Stock by lot <span class="ar" dir="rtl" lang="ar">رصيد المخزن باللوط</span></td><td>Kilos, pieces, cost per kilo and value for every lot; for raw lots the location is the dyehouse</td><td>Stock movements + lot cost</td></tr>
+<tr><td>Stock by product <span class="ar" dir="rtl" lang="ar">رصيد المخزن مجمّع</span></td><td>The same totals grouped by product and colour, without lots</td><td>Stock movements + lot cost</td></tr>
+<tr><td>Stock value <span class="ar" dir="rtl" lang="ar">قيمة المخزن</span></td><td>Every lot at cost, with the movement history of that cost: purchase, dye receipt, revaluation</td><td>Lot cost + its source documents</td></tr>
+<tr><td>Lot card <span class="ar" dir="rtl" lang="ar">كارت اللوط</span></td><td>One lot's full history: purchases, transfers, dyeing, sales, returns, adjustments</td><td>All movements of the lot</td></tr>
+<tr><td>Financial statements <span class="ar" dir="rtl" lang="ar">القوائم المالية</span></td><td>Trial balance, income statement and balance sheet</td><td>Journal entries</td></tr>
+<tr><td>Account and warehouse statements <span class="ar" dir="rtl" lang="ar">كشوف الحساب والمخازن</span></td><td>Statement per customer, supplier, dyehouse, representative or warehouse</td><td>Documents + journal</td></tr>
+<tr><td>Extra reports <span class="ar" dir="rtl" lang="ar">التقارير الإضافية</span></td><td>27 reports listed in the appendix: profitability per customer, dyeing summary, waste, payment methods, order tracking, adjustments, material card, sales volume, shortages, incoming and outgoing detail and summaries, transfers, opening balances</td><td>Documents + movements</td></tr>
+</tbody></table>
+<h2>9. Worked example 1 — a full cycle</h2>
+<p>All figures in Egyptian pounds. One product, cotton, one dyehouse.</p>
+<table>
+<thead><tr><th>Step</th><th>Document</th><th>Quantity</th><th>Money</th><th>Stock effect</th><th>Entry</th></tr></thead><tbody>
+<tr><td>1</td><td>Raw purchase, supplier A</td><td>100 kg, 10 pieces</td><td>price not set yet</td><td>none (unpriced)</td><td>none</td></tr>
+<tr><td>2</td><td>Raw pricing</td><td>—</td><td>50.00/kg → 5,000.00</td><td>100 kg at dyehouse D</td><td>Dr 1310 5,000 / Cr 2100-A 5,000</td></tr>
+<tr><td>3</td><td>Dyehouse transfer</td><td>100 kg</td><td>—</td><td>lot reassigned to dyehouse D2</td><td>none</td></tr>
+<tr><td>4</td><td>Dye receipt, 90 kg finished, 9 pieces</td><td>−100 raw, +90 finished</td><td>5,000 + 9×20 dyeing 180 + 9×10 packing 90 = 5,270.00</td><td>90 kg and 9 pieces in warehouse 1</td><td>Dr 1300 5,270 / Cr 1310 5,000 / Cr 2200-D2 270</td></tr>
+<tr><td>5</td><td>Cost per kilo after receipt</td><td>—</td><td>5,270 ÷ 90 = 58.5556</td><td>—</td><td>—</td></tr>
+<tr><td>6</td><td>Dye update, finishing 900</td><td>—</td><td>6,170.00 → 68.5556/kg</td><td>no quantity change</td><td>receipt reversed and re-posted: Dr 1300 6,170 / Cr 1310 5,000 / Cr 2200-D2 1,170</td></tr>
+<tr><td>7</td><td>Ready pricing</td><td>—</td><td>cost 68.5556 computed, selling price typed 120.00</td><td>—</td><td>—</td></tr>
+<tr><td>8</td><td>Sale to customer B, credit</td><td>−30 kg, −3 pieces</td><td>revenue 30 × 120 = 3,600.00</td><td>warehouse 1 loses 30 kg</td><td>Dr 1200-B 3,600 / Cr 4100 3,600; Dr 5100 2,056.67 / Cr 1300 2,056.67</td></tr>
+<tr><td>9</td><td>Customer return, 5 kg</td><td>+5 kg, +1 piece</td><td>600.00 at the selling price</td><td>warehouse 1 gains 5 kg</td><td>Dr 4200 600 / Cr 1200-B 600; Dr 1300 342.78 / Cr 5100 342.78</td></tr>
+</tbody></table>
+<p>Result: the lot carries 65 kg and 7 pieces in warehouse 1 (90 − 30 + 5). Revenue on the invoice was 3,600.00 and cost of goods sold 2,056.67, a gross margin of 1,543.33 before the return; the return reduces revenue by 600.00 and cost by 342.78, so the net margin on the pair is 1,286.11.</p>
+<h2>10. Worked example 2 — cost accumulation and profit</h2>
+<h3>10.1 Accumulation</h3>
+<table>
+<thead><tr><th>Component</th><th>Calculation</th><th>Amount</th></tr></thead><tbody>
+<tr><td>Raw cost</td><td>100 kg × 50.00</td><td>5,000.00</td></tr>
+<tr><td>Dyeing</td><td>9 pieces × 20.00</td><td>180.00</td></tr>
+<tr><td>Packing</td><td>9 pieces × 10.00</td><td>90.00</td></tr>
+<tr><td>Receipt total</td><td>—</td><td>5,270.00</td></tr>
+<tr><td>Finished kilos</td><td>100 − 10 kg loss</td><td>90 kg</td></tr>
+<tr><td>Cost per kilo at receipt</td><td>5,270 ÷ 90</td><td>58.5556</td></tr>
+<tr><td>Finishing added later</td><td>one update line</td><td>900.00</td></tr>
+<tr><td>New total</td><td>5,270 + 900</td><td>6,170.00</td></tr>
+<tr><td>New cost per kilo</td><td>6,170 ÷ 90</td><td>68.5556</td></tr>
+</tbody></table>
+<h3>10.2 Profit</h3>
+<table>
+<thead><tr><th>Line</th><th>Calculation</th><th>Amount</th></tr></thead><tbody>
+<tr><td>Cost per kilo</td><td>computed</td><td>100.00</td></tr>
+<tr><td>Selling price per kilo</td><td>set by the owner</td><td>160.00</td></tr>
+<tr><td>Quantity sold</td><td>—</td><td>10 kg</td></tr>
+<tr><td>Revenue</td><td>10 × 160</td><td>1,600.00</td></tr>
+<tr><td>Cost of goods sold</td><td>10 × 100</td><td>1,000.00</td></tr>
+<tr><td>Gross profit</td><td>1,600 − 1,000</td><td>600.00</td></tr>
+</tbody></table>
+<div class="note">This is the exact case in the automated test <code>test_profit_split.py</code>: it asserts revenue 1,600.00, cost of goods sold 1,000.00 and profit 600.00, and it asserts that a later cost addition raises the lot cost from 78.7778 to 88.7778.</div>
+<h2>11. Validations and refusals in the reviewer's terms</h2>
+<table>
+<thead><tr><th>Situation</th><th>What the program does</th><th>Message (Arabic as shown)</th></tr></thead><tbody>
+<tr><td>Selling from a lot with no selling price</td><td>Refuses the line and names the pricing screen that applies to that lot (raw pricing for a raw lot not yet dyed, ready pricing otherwise)</td><td><span class="ar" dir="rtl" lang="ar">اللوط … لسه ما اتحددش سعر بيعه. سعّره من شاشة</span> + <span class="ar" dir="rtl" lang="ar">تسعير الخام</span> (raw lot never dyed) or <span class="ar" dir="rtl" lang="ar">تسعير الجاهز</span> (lot back from the dyehouse) + <span class="ar" dir="rtl" lang="ar">الأول، وبعد كده ابيعة</span></td></tr>
+<tr><td>Selling a raw lot</td><td>Refuses: raw fabric is never sold before dyeing</td><td><span class="ar" dir="rtl" lang="ar">اللوط … خام ولسه ما اتصبغش</span></td></tr>
+<tr><td>Selling a lot that is not in the chosen warehouse</td><td>Refuses</td><td><span class="ar" dir="rtl" lang="ar">اللوط مش في المخزن المختار</span></td></tr>
+<tr><td>Overselling</td><td>Allows up to 10 kg above availability and drives the balance negative; beyond that refuses</td><td><span class="ar" dir="rtl" lang="ar">المتاح في اللوط … والمسموح زيادة 10 كيلو بس</span></td></tr>
+<tr><td>Selling with pieces zero</td><td>Refuses</td><td><span class="ar" dir="rtl" lang="ar">اكتب العدد</span></td></tr>
+<tr><td>Pricing a line at zero</td><td>Refuses; a blank line is allowed, zero is not</td><td><span class="ar" dir="rtl" lang="ar">السعر لازم يكون أكبر من صفر</span></td></tr>
+<tr><td>Returning more than the customer bought</td><td>Refuses and states the remaining quantity</td><td><span class="ar" dir="rtl" lang="ar">اللي اتباع من اللوط … للعميل ده</span></td></tr>
+<tr><td>Returning a lot with no selling price</td><td>Refuses and names the pricing screen</td><td>as above</td></tr>
+<tr><td>Adjustment without a reason</td><td>Refuses</td><td><span class="ar" dir="rtl" lang="ar">اختار السبب</span></td></tr>
+<tr><td>Adjustment decrease above available</td><td>Refuses</td><td><span class="ar" dir="rtl" lang="ar">النقص أكبر من المتاح</span></td></tr>
+<tr><td>Colour on a raw lot</td><td>Refused by the screen and by a database constraint</td><td><span class="ar" dir="rtl" lang="ar">اللون بيتحدد بعد رجوع اللوط من المصبغة</span></td></tr>
+<tr><td>Two customers with the same code</td><td>Refuses and names the customer who owns the code</td><td><span class="ar" dir="rtl" lang="ar">الكود مستخدم قبل كده</span></td></tr>
+<tr><td>Duplicate customer name</td><td>Attaches to the existing customer instead of creating a second one</td><td>—</td></tr>
+<tr><td>Document dated inside the locked period</td><td>Refuses</td><td><span class="ar" dir="rtl" lang="ar">التاريخ مقفول</span></td></tr>
+<tr><td>User without the price flag opening a pricing screen</td><td>Refuses</td><td><span class="ar" dir="rtl" lang="ar">محتاج صلاحية «يشوف الأسعار»</span></td></tr>
+<tr><td>Cancelling a document</td><td>Reverses its entries; nothing is deleted</td><td>—</td></tr>
+</tbody></table>
+<h2>12. Open points, decisions and untested areas</h2>
+<p>Stated plainly, so the reviewer knows what to challenge:</p>
+<ul><li><b>Windows package not executed on Windows.</b> It was assembled from official Windows components (embedded Python 3.10, PySide6 wheels, PostgreSQL 16 binaries) on Linux. The first run on a Windows machine is its first real test; the program writes a startup log to %LOCALAPPDATA%\AlGehanyTex\startup.log.</li><li><b>Label printing not tested on hardware.</b> The 10 × 7 cm label needs a custom paper size of 100 × 70 mm with zero margins in the printer driver, otherwise the label is cropped. Barcode scanning was not tested with a real scanner.</li><li><b>Cheques.</b> Implemented but outside the current flow. Decision of 24 December 2026: cash and credit only for now.</li><li><b>Payment methods.</b> The invoice offers exactly two: cash <span class="ar" dir="rtl" lang="ar">نقدي</span> and credit <span class="ar" dir="rtl" lang="ar">آجل</span>.</li><li><b>Two transfer screens share one document log.</b> <span class="ar" dir="rtl" lang="ar">تحويل بين المصابغ</span> and <span class="ar" dir="rtl" lang="ar">تحويل الخام لاستكمال التجهيز</span> post the same document type; they differ in intent, not in record.</li><li><b>Duplicate menu entries are intentional.</b> Sales, customer return, adjustment, revaluation and warehouse transfer appear in both the raw and the ready tree. Decision of 24 December 2026: leave them in both.</li><li><b>Wide tables scroll horizontally.</b> Decision of 24 December 2026: readability wins over fitting everything on one screen, so columns are not dropped and the font is not reduced.</li><li><b>One specification point is not implemented.</b> Section 13.2(d) of the specification allows a sale with pieces zero and kilos above zero; the program refuses pieces zero. Not yet decided by the owner.</li><li><b>Cost source for bought-finished fabric.</b> For a ready purchase the price typed in ready pricing is the purchase cost; the selling price is a separate field. The reviewer should confirm this matches practice.</li><li><b>Unpriced lots are visible but cannot be sold.</b> Decision of 24 December 2026: a lot exists from the moment it is created; only selling waits for the price.</li><li><b>The raw dyehouse transfer allows an unpriced lot.</b> Deliberate: a lot sent to the wrong dyehouse must be correctable before pricing.</li><li><b>No month-end close.</b> Only a single lock date exists; there is no period-by-period close.</li></ul>
+<h2>13. Appendix — document tables and file layout</h2>
+<table>
+<thead><tr><th>Area</th><th>Database table</th><th>Sequence for the automatic number</th></tr></thead><tbody>
+<tr><td>Raw purchase</td><td>purchases (kind = raw)</td><td>purchases_sys_no_seq</td></tr>
+<tr><td>Ready purchase</td><td>purchases (kind = ready)</td><td>purchases_sys_no_seq</td></tr>
+<tr><td>Dye receipt</td><td>dye_receipts</td><td>dye_receipts_sys_no_seq</td></tr>
+<tr><td>Sale</td><td>sales_invoices</td><td>sales_invoices_sys_no_seq</td></tr>
+<tr><td>Customer return</td><td>returns_customer</td><td>returns_customer_sys_no_seq</td></tr>
+<tr><td>Supplier return</td><td>returns_supplier</td><td>returns_supplier_sys_no_seq</td></tr>
+<tr><td>Warehouse transfer</td><td>transfers</td><td>transfers_sys_no_seq</td></tr>
+<tr><td>Dyehouse transfer</td><td>dye_transfers</td><td>dye_transfers_sys_no_seq</td></tr>
+<tr><td>Adjustment</td><td>adjustments</td><td>adjustments_sys_no_seq</td></tr>
+<tr><td>Revaluation</td><td>revaluations</td><td>revaluations_sys_no_seq</td></tr>
+<tr><td>Sample</td><td>samples</td><td>samples_sys_no_seq</td></tr>
+<tr><td>Receipt / payment / expense</td><td>receipts / payments / expenses</td><td>their own sequences</td></tr>
+<tr><td>Opening balance</td><td>opening_docs</td><td>opening_docs_sys_no_seq</td></tr>
+</tbody></table>
+<p>For a reviewer who wants to check a rule against the code: <code>app/services/</code> holds the business rules and the accounting entries (<code>entries.py</code>), <code>app/repos/</code> the SQL, <code>app/ui/</code> the screens, <code>app/migrations/</code> the schema history, <code>tests/</code> the automated checks. The specification documents are in <code>docs/</code>.</p>
+<h3>13.1 Extra reports</h3>
+<table>
+<thead><tr><th>Report (Arabic as in the program)</th><th>What it shows</th></tr></thead><tbody>
+<tr><td><span class="ar" dir="rtl" lang="ar">أرباح كل عميل</span></td><td>Revenue, cost and margin per customer over a period</td></tr>
+<tr><td><span class="ar" dir="rtl" lang="ar">الصباغة والتجهيز مجمع - مصبغة</span></td><td>Dyeing and packing cost per dyehouse</td></tr>
+<tr><td><span class="ar" dir="rtl" lang="ar">الهالك</span></td><td>Weight lost at the dyehouse, in kilos and value</td></tr>
+<tr><td><span class="ar" dir="rtl" lang="ar">طرق الدفع</span></td><td>Sales split between cash and credit</td></tr>
+<tr><td><span class="ar" dir="rtl" lang="ar">متابعة الطلبات مفصل</span> / <span class="ar" dir="rtl" lang="ar">متابعة الطلبات مجمع - عميل</span></td><td>Order tracking, detailed and per customer</td></tr>
+<tr><td><span class="ar" dir="rtl" lang="ar">تسويات المخازن</span></td><td>All adjustment documents with reason and value</td></tr>
+<tr><td><span class="ar" dir="rtl" lang="ar">كارت الخامة</span></td><td>Movement history per product</td></tr>
+<tr><td><span class="ar" dir="rtl" lang="ar">حجم المبيعات</span></td><td>Sales volume in kilos, pieces and value</td></tr>
+<tr><td><span class="ar" dir="rtl" lang="ar">قيمة النواقص</span></td><td>Shortages and their value</td></tr>
+<tr><td><span class="ar" dir="rtl" lang="ar">الوارد مفصل (بالقيمة)</span></td><td>Purchases in detail and valued; the same data is also available grouped by supplier or warehouse</td></tr>
+<tr><td><span class="ar" dir="rtl" lang="ar">البيع مفصل - عميل</span> / <span class="ar" dir="rtl" lang="ar">البيع مجمع - عميل</span></td><td>Sales detail and net-of-return summaries</td></tr>
+<tr><td><span class="ar" dir="rtl" lang="ar">المرتجع مفصل - عميل</span> / <span class="ar" dir="rtl" lang="ar">المرتجع مجمع - عميل</span></td><td>Customer returns detail and summary</td></tr>
+<tr><td><span class="ar" dir="rtl" lang="ar">مرتجع للمورد (خام وجاهز)</span></td><td>Supplier returns of both kinds</td></tr>
+<tr><td><span class="ar" dir="rtl" lang="ar">النقل بين المخازن</span></td><td>Warehouse transfers</td></tr>
+<tr><td><span class="ar" dir="rtl" lang="ar">البيع مفصل - طرق دفع</span></td><td>Sales by payment method</td></tr>
+<tr><td><span class="ar" dir="rtl" lang="ar">التسوية مجمع - مخزن</span></td><td>Adjustments grouped by warehouse</td></tr>
+<tr><td><span class="ar" dir="rtl" lang="ar">الصباغة والتجهيز مفصل - مصبغة</span></td><td>Dyeing in detail per dyehouse</td></tr>
+<tr><td><span class="ar" dir="rtl" lang="ar">الرصيد الافتتاحي مفصل / مجمع</span></td><td>Opening balances in detail and grouped, for finished and raw stock</td></tr>
+</tbody></table>
+</body></html>
