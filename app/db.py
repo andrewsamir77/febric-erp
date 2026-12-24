@@ -96,10 +96,26 @@ def reset():
     except Exception:
         pass
     _local.conn = None
+    _local.tx_depth = 0
+
+
+def in_transaction():
+    """هل فيه معاملة مفتوحة على الاتصال الحالي؟"""
+    return getattr(_local, "tx_depth", 0) > 0
 
 
 def query(sql, params=None):
-    """ينفذ استعلام ويرجع صفوف كـ dict. يعيد الاتصال مرة لو السيرفر قطع."""
+    """ينفذ استعلام ويرجع صفوف كـ dict. يعيد الاتصال مرة لو السيرفر قطع.
+
+    جوه معاملة مفتوحة الاستعلام بيمشي على نفس الاتصال من غير commit: القرار
+    (الحفظ أو الرجوع) للمعاملة الخارجية بس. قبل كده كان بيحفظ في نص المعاملة،
+    فأي خطأ بعديه كان بيسيب المستند نصّ مرجّل.
+    """
+    if in_transaction():
+        c = conn()
+        with c.cursor(cursor_factory=RealDictCursor) as cur:
+            cur.execute(sql, params)
+            return cur.fetchall() if cur.description else []
     for attempt in (1, 2):
         c = None
         try:
@@ -122,15 +138,28 @@ def query(sql, params=None):
 
 @contextmanager
 def transaction():
-    """لعمليات متعددة الخطوات (فواتير، استلام): يا كلها تتحفظ يا ولا حاجة."""
+    """لعمليات متعددة الخطوات (فواتير، استلام): يا كلها تتحفظ يا ولا حاجة.
+
+    المعاملات بتتقبل بعضها: الداخلية ما بتحفظش، والحفظ والرجوع بيحصلوا على
+    الخارجية بس — فأي خطأ في أي مستوى بيرجّع المستند كله.
+    """
     c = conn()
+    depth = getattr(_local, "tx_depth", 0)
+    _local.tx_depth = depth + 1
     try:
         with c.cursor(cursor_factory=RealDictCursor) as cur:
             yield cur
-        c.commit()
+        if depth == 0:
+            c.commit()
     except Exception:
-        c.rollback()
+        if depth == 0:
+            try:
+                c.rollback()
+            except Exception:
+                reset()
         raise
+    finally:
+        _local.tx_depth = depth
 
 
 def migrations():
