@@ -56,6 +56,7 @@ SUITES=(
   "test_reverse.py:fabric_rev"
   "test_pricing_fixes.py:fabric_pfix"
   "test_dye_raw_value.py:fabric_drv"
+  "test_pricing_queue_lot.py:fabric_pql"
 )
 
 total_pass=0

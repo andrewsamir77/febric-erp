@@ -60,8 +60,9 @@ def seed():
                                         f"P-{100 + i}", "", [
             {"product_id": pid, "color_id": cid, "kilos": 300 + i * 50,
              "count_tops": 30, "price": 80 + i * 10}])
-        purchases.set_prices(res["doc_id"], {
-            r["id"]: str(80 + i * 10) for r in purchases.lines_with_ids(res["doc_id"])})
+        lines = purchases.lines_with_ids(res["doc_id"])
+        purchases.set_prices(res["doc_id"], {r["id"]: str(80 + i * 10) for r in lines},
+                             sale_prices={r["id"]: str(150 + i * 15) for r in lines})
         row = db.query("SELECT lot_id FROM purchase_lines WHERE doc_id = %s LIMIT 1",
                        (res["doc_id"],))[0]
         lots.append(row["lot_id"])
@@ -92,6 +93,9 @@ def seed():
     line = dye.lines_with_ids(rec["doc_id"])[0]
     dye.set_dye_prices(rec["doc_id"],
                        {line["id"]: {"dye_price": "5", "pack_price": "1"}})
+    # سعر بيع للوط المصبوغ — اللوط اللي مالوش سعر بيع ما بيتباعش
+    from app.services import pricing
+    pricing.set_lot_sale_price(raw_lot, 120)
 
     # تسوية مخزون وإعادة تقييم
     adjustment.create(_today(-5), wh1, "decrease", "stocktake", "جرد الشهر", "",

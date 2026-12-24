@@ -11,7 +11,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
 from app.services import pricing
-from app.ui.doc_common import qty, table
+from app.ui.doc_common import money, qty, table
 from app.ui.purchase_screen import price_spin
 
 
@@ -117,11 +117,12 @@ class PricingScreen(QWidget):
             return
         rows = pricing.lines(doc["doc_type"], doc["doc_id"])
         is_dye = doc["doc_type"] == "dye"
+        is_lot = doc["doc_type"] == "lot"
         headers = (["الصنف", "اللوط", "كيلو خام", "كيلو نهائي", "عدد",
                     "أجر الصباغة", "أجر التعبئة"] if is_dye else
                    (["الصنف", "اللوط", "كيلو", "عدد", "التكلفة (محسوبة)",
                      "سعر البيع (إنت اللي بتحدده)"]
-                    if doc["doc_type"] == "ready" else
+                    if doc["doc_type"] in ("ready", "lot") else
                     ["الصنف", "اللوط", "كيلو", "عدد", "التكلفة (محسوبة)"]))
         self.lines.setColumnCount(len(headers))
         self.lines.setHorizontalHeaderLabels(headers)
@@ -139,6 +140,16 @@ class PricingScreen(QWidget):
                 self.lines.setCellWidget(i, 5, dye_ed)
                 self.lines.setCellWidget(i, 6, pack_ed)
                 self.editors.append((r["id"], {"dye_price": dye_ed, "pack_price": pack_ed}))
+            elif is_lot:
+                # اللوط جاي من الصباغة أو من رصيد افتتاحي: التكلفة محسوبة خلاص،
+                # اللي ناقص هو سعر البيع بس.
+                vals = [r["product"], r["lot_no"], qty(r["kilos"]), r["count_tops"],
+                        money(r["cost_per_kg"] or 0)]
+                sale_ed = price_spin()
+                if r.get("sale_price") is not None:
+                    sale_ed.setValue(r["sale_price"])
+                self.lines.setCellWidget(i, 5, sale_ed)
+                self.editors.append((r["id"], {"sale_price": sale_ed}))
             else:
                 vals = [r["product"], r["lot_no"] or "—", qty(r["kilos"]),
                         r["count_tops"]]
@@ -181,7 +192,7 @@ class PricingScreen(QWidget):
                 pack_v = eds["pack_price"].value()
                 if (dye_v is not None) or (pack_v is not None):
                     prices[line_id] = {"dye_price": dye_v, "pack_price": pack_v}
-        if not prices:
+        if not prices and not sale_prices:
             QMessageBox.warning(self, "تنبيه", "اكتب الأسعار الأول")
             return
         try:
