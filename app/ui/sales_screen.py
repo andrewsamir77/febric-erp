@@ -3,14 +3,15 @@
 from decimal import Decimal
 
 from PySide6.QtCore import Qt
-from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit,
-                               QMessageBox, QPushButton, QTabWidget, QVBoxLayout,
-                               QWidget)
+from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFormLayout,
+                               QHBoxLayout, QLabel, QLineEdit, QMessageBox,
+                               QPushButton, QTabWidget, QVBoxLayout, QWidget)
 
 
 from app.ui.search_combo import SearchCombo
 from app.ui.errors import show_error
 from app import erp
+from app.services import codes as codes_svc
 from app.ui import print_flow
 from app.ui.doc_common import (HistoryPanel, code_field, date_edit, dec, fill_combo,
                                money, put_row, qty, table)
@@ -72,6 +73,12 @@ class SalesScreen(QWidget):
         fill_combo(self.customer, erp.customers_list(), lambda r: r["name"], keep_empty=True)
         self.customer.currentIndexChanged.connect(self.on_customer)
         head.addWidget(self.customer)
+        self.btn_new_customer = QPushButton("عميل جديد")
+        self.btn_new_customer.setToolTip(
+            "لو العميل مش متسجل: اكتب اسمه وتليفونه من هنا، وتكمل باقي بياناته "
+            "بعدين من شاشة العملاء.")
+        self.btn_new_customer.clicked.connect(self.new_customer)
+        head.addWidget(self.btn_new_customer)
         head.addWidget(QLabel("كود العميل"))
         self.customer_code = code_field()
         head.addWidget(self.customer_code)
@@ -186,6 +193,29 @@ class SalesScreen(QWidget):
     def on_customer(self):
         cid = self.customer.currentData()
         self.customer_code.setText(str(cid) if cid else "")
+
+    def new_customer(self):
+        """تسجيل عميل جديد من داخل الفاتورة: الاسم والتليفون بس."""
+        dlg = NewCustomerDialog(self)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        try:
+            cid = codes_svc.quick_customer(dlg.name.text(), dlg.phone.text())
+        except erp.BusinessError as ex:
+            QMessageBox.warning(self, "تنبيه", str(ex))
+            return
+        except Exception as ex:
+            show_error(self, "خطأ", ex)
+            return
+        fill_combo(self.customer, erp.customers_list(), lambda r: r["name"],
+                   keep_empty=True)
+        idx = self.customer.findData(cid)
+        if idx >= 0:
+            self.customer.setCurrentIndex(idx)
+        QMessageBox.information(
+            self, "تم تسجيل العميل",
+            f"اتسجل «{dlg.name.text().strip()}». تقدر تكمل بياناته (حد الائتمان "
+            "وغيره) من شاشة العملاء في أي وقت.")
 
     def load_lots(self):
         """بنجهّز لوطات المخزن في الذاكرة، والاختيار بقى بكتابة الرقم مش بقايمة."""
@@ -328,3 +358,39 @@ class SalesScreen(QWidget):
     def refresh(self):
         self.history.refresh()
         self.load_lots()
+
+
+class NewCustomerDialog(QDialog):
+    """عميل جديد: اسم وتليفون بس — الباقي من شاشة العملاء بعدين."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle("عميل جديد")
+        self.setLayoutDirection(Qt.LayoutDirection.RightToLeft)
+        self.setMinimumWidth(380)
+        lay = QVBoxLayout(self)
+        form = QFormLayout()
+        self.name = QLineEdit()
+        self.name.setPlaceholderText("اسم العميل")
+        self.phone = QLineEdit()
+        self.phone.setPlaceholderText("التليفون (اختياري)")
+        form.addRow("الاسم", self.name)
+        form.addRow("التليفون", self.phone)
+        lay.addLayout(form)
+        note = QLabel("بعد الحفظ هتلاقيه في شاشة العملاء وتقدر تعدّل بياناته.")
+        note.setObjectName("Note")
+        note.setWordWrap(True)
+        lay.addWidget(note)
+        btns = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok |
+                                QDialogButtonBox.StandardButton.Cancel)
+        btns.button(QDialogButtonBox.StandardButton.Ok).setText("حفظ")
+        btns.button(QDialogButtonBox.StandardButton.Cancel).setText("إلغاء")
+        btns.accepted.connect(self._ok)
+        btns.rejected.connect(self.reject)
+        lay.addWidget(btns)
+
+    def _ok(self):
+        if not self.name.text().strip():
+            QMessageBox.warning(self, "تنبيه", "اكتب اسم العميل.")
+            return
+        self.accept()

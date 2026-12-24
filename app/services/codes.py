@@ -59,6 +59,28 @@ def save(key, row_id, values):
     return new_id
 
 
+def quick_customer(name, phone="", screen="sales_invoice"):
+    """عميل جديد من داخل فاتورة البيع: اسم وتليفون بس، والباقي يتعدل بعدين
+    من شاشة العملاء.
+
+    الصلاحية المطلوبة هي صلاحية إضافة الفاتورة نفسها — الموظف اللي بيكتب
+    الفاتورة مش لازم يكون معاه صلاحية شاشة العملاء.
+    """
+    perm.require(screen, "add")
+    name = (name or "").strip()
+    if not name:
+        raise ValidationError("اكتب اسم العميل.")
+    if repo.name_exists("customers", name):
+        raise BusinessError(f"العميل «{name}» موجود قبل كده — اختاره من القايمة.")
+    with db.transaction() as cur:
+        new_id = repo.insert(cur, "customers", {"name": name,
+                                                "phone": (phone or "").strip(),
+                                                "credit_limit": None})
+        audit.record(cur, "create", "customers", new_id, name,
+                     "إضافة سريعة من فاتورة البيع")
+    return new_id
+
+
 # حقول اختيارية بتزيد على الأكواد: الحد الأدنى للصنف، وحد الائتمان
 
 
