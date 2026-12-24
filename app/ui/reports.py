@@ -31,7 +31,7 @@ class _Statement(QWidget):
         lab.setMinimumWidth(lab.fontMetrics().horizontalAdvance(party_label) + 12)
         top.addWidget(lab)
         self.party = SearchCombo()
-        self.party.setMinimumWidth(240)
+        self.party.setMinimumWidth(150)
         self.party.setMinimumHeight(34)
         top.addWidget(self.party)
         btn = QPushButton("عرض الكشف")

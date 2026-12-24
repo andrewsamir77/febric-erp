@@ -47,7 +47,7 @@ class _Base(QWidget):
         top = QHBoxLayout()
         top.addWidget(QLabel("المخزن"))
         self.warehouse = SearchCombo()
-        self.warehouse.setMinimumWidth(200)
+        self.warehouse.setMinimumWidth(150)
         fill_combo(self.warehouse, stock_inquiry.filters()["warehouses"],
                    lambda r: r["name"], keep_empty=True)
         self.warehouse.currentIndexChanged.connect(self.refresh)
@@ -107,16 +107,21 @@ class StockByLotScreen(_Base):
         return "كيلو وعدد كل لوط جاهز/مصبوغ في المخزن، لوط لوط."
 
     def build_body(self):
-        self.grid = table(["الصنف", "اللون", "اللوط", "الموقع",
-                           "كيلو", "عدد", "تكلفة الكيلو", "القيمة"])
+        # الخام مالوش لون، فعمود اللون بيتشال من تقاريره
+        heads = ["الصنف", "اللوط", "الموقع", "كيلو", "عدد", "تكلفة الكيلو", "القيمة"]
+        if self.stage != "raw":
+            heads.insert(1, "اللون")
+        self.grid = table(heads)
         self.body.addWidget(self.grid, 1)
 
     def fill(self):
         self.grid.setRowCount(len(self.rows))
         for i, r in enumerate(self.rows):
-            vals = [r["product"], r["color"], r["lot_no"], r["warehouse"],
+            vals = [r["product"], r["lot_no"], r["warehouse"],
                     qty(r["kilos"]), r["count_tops"] or 0,
                     money(r["cost_per_kg"]), money(r["value"])]
+            if self.stage != "raw":
+                vals.insert(1, r["color"] or "—")
             for j, v in enumerate(vals):
                 self.grid.setItem(i, j, _item(v))
 
@@ -134,7 +139,10 @@ class StockTotalScreen(_Base):
                 "التفصيل باللوط في شاشة «رصيد المخزن باللوط».")
 
     def build_body(self):
-        self.grid = table(["الصنف", "اللون", "كيلو", "عدد", "عدد اللوطات", "القيمة"])
+        heads = ["الصنف", "كيلو", "عدد", "عدد اللوطات", "القيمة"]
+        if self.stage != "raw":
+            heads.insert(1, "اللون")
+        self.grid = table(heads)
         self.body.addWidget(self.grid, 1)
 
     def refresh(self):

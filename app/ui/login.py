@@ -17,7 +17,7 @@ class ChangePasswordDialog(QDialog):
         self.session = session
         self.forced = forced
         self.setWindowTitle("تغيير كلمة المرور")
-        self.setMinimumWidth(380)
+        self.setMinimumWidth(150)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(22, 20, 22, 18)
         lay.setSpacing(10)
@@ -71,7 +71,7 @@ class LoginDialog(QDialog):
     def __init__(self):
         super().__init__()
         self.setWindowTitle("تسجيل الدخول")
-        self.setMinimumWidth(380)
+        self.setMinimumWidth(150)
         self.session = None
         lay = QVBoxLayout(self)
         lay.setContentsMargins(24, 22, 24, 20)

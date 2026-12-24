@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel,
                                QVBoxLayout, QWidget)
 
 
+from app.ui.flow import FlowLayout
 from app.ui.search_combo import SearchCombo
 from app.ui.errors import show_error
 from app import erp
@@ -20,7 +21,7 @@ from app.ui.doc_common import (DecimalEdit, date_edit, fill_combo, money, put_ro
 
 def _combo(rows):
     c = SearchCombo()
-    c.setMinimumWidth(170)
+    c.setMinimumWidth(150)
     fill_combo(c, rows, lambda r: r["name"], keep_empty=True)
     return c
 
@@ -34,16 +35,16 @@ class OpeningTab(QWidget):
         self.lines = []
         lay = QVBoxLayout(self)
         lay.setSpacing(10)
-        top = QHBoxLayout()
+        top = FlowLayout()
         top.addWidget(QLabel("تاريخ بدء التشغيل"))
         self.date = date_edit()
         top.addWidget(self.date)
         top.addStretch(1)
         lay.addLayout(top)
 
-        row = QHBoxLayout()
+        row = FlowLayout()
         self.inputs = {}
-        if kind in ("ready_stock", "raw_at_dyers"):
+        if kind in opening.STOCK_KINDS:
             row.addWidget(QLabel("رقم اللوط"))
             self.inputs["lot_no"] = QLineEdit()
             self.inputs["lot_no"].setFixedWidth(120)
@@ -53,8 +54,11 @@ class OpeningTab(QWidget):
             row.addWidget(self.inputs["product_id"])
             row.addWidget(QLabel("اللون"))
             self.inputs["color_id"] = _combo(erp.colors_list())
+            if kind == "raw_stock":
+                # الخام مالوش لون: بيتحدد بعد رجوعه من المصبغة
+                self.inputs["color_id"].setEnabled(False)
             row.addWidget(self.inputs["color_id"])
-            if kind == "ready_stock":
+            if kind != "raw_at_dyers":
                 row.addWidget(QLabel("المخزن"))
                 self.inputs["warehouse_id"] = _combo(erp.warehouses_list())
                 row.addWidget(self.inputs["warehouse_id"])
@@ -96,15 +100,16 @@ class OpeningTab(QWidget):
         row.addStretch(1)
         lay.addLayout(row)
 
-        if kind in ("ready_stock", "raw_at_dyers"):
-            headers = (["اللوط", "الصنف", "اللون", "المخزن" if kind == "ready_stock"
-                        else "المصبغة", "كيلو", "عدد", "تكلفة الكيلو", "القيمة"])
+        if kind in opening.STOCK_KINDS:
+            headers = (["اللوط", "الصنف", "اللون",
+                        "المصبغة" if kind == "raw_at_dyers" else "المخزن",
+                        "كيلو", "عدد", "تكلفة الكيلو", "القيمة"])
         else:
             headers = ["الطرف", "المبلغ"]
         self.grid = table(headers)
         lay.addWidget(self.grid, 1)
 
-        tail = QHBoxLayout()
+        tail = FlowLayout()
         rm = QPushButton("حذف السطر المحدد")
         rm.clicked.connect(self.del_line)
         tail.addWidget(rm)
@@ -143,17 +148,18 @@ class OpeningTab(QWidget):
                 return
             line = {"lot_no": lot_no,
                     "product_id": self.inputs["product_id"].currentData(),
-                    "color_id": self.inputs["color_id"].currentData(),
+                    "color_id": (None if self.kind in ("raw_stock", "raw_at_dyers")
+                                 else self.inputs["color_id"].currentData()),
                     "kilos": kilos,
                     "count_tops": int(self.inputs["count_tops"].value()),
                     "cost_per_kg": cost}
-            if self.kind == "ready_stock":
+            if self.kind != "raw_at_dyers":
                 line["warehouse_id"] = self.inputs["warehouse_id"].currentData()
             else:
                 line["dyehouse_id"] = self.inputs["dyehouse_id"].currentData()
             line["_text"] = [lot_no, self._label("product_id"), self._label("color_id"),
-                             self._label("warehouse_id" if self.kind == "ready_stock"
-                                         else "dyehouse_id"),
+                             self._label("dyehouse_id" if self.kind == "raw_at_dyers"
+                                         else "warehouse_id"),
                              qty(kilos), int(line["count_tops"]), money(cost),
                              money(kilos * cost)]
             self.inputs["lot_no"].clear()
@@ -254,12 +260,12 @@ class ImportScreen(QWidget):
         lay = QVBoxLayout(self)
         lay.setSpacing(10)
 
-        top = QHBoxLayout()
+        top = FlowLayout()
         top.addWidget(QLabel("نوع الاستيراد"))
         self.kind = SearchCombo()
         for key, label in importer.LABELS.items():
             self.kind.addItem(label, key)
-        self.kind.setMinimumWidth(260)
+        self.kind.setMinimumWidth(150)
         self.kind.currentIndexChanged.connect(self.reset)
         top.addWidget(self.kind)
         tpl = QPushButton("تنزيل القالب")
@@ -271,7 +277,7 @@ class ImportScreen(QWidget):
         top.addStretch(1)
         lay.addLayout(top)
 
-        mid = QHBoxLayout()
+        mid = FlowLayout()
         pick = QPushButton("اختار ملف Excel")
         pick.setObjectName("Primary")
         pick.clicked.connect(self.choose_file)
@@ -284,7 +290,7 @@ class ImportScreen(QWidget):
         self.preview_grid = table(["#", "السطر"])
         lay.addWidget(self.preview_grid, 1)
 
-        tail = QHBoxLayout()
+        tail = FlowLayout()
         self.status = QLabel("")
         self.status.setObjectName("Hint")
         tail.addWidget(self.status, 1)

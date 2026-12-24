@@ -72,7 +72,7 @@ class RevaluationScreen(QWidget):
         head.addWidget(self.date)
         head.addWidget(QLabel("المخزن"))
         self.warehouse = SearchCombo()
-        self.warehouse.setMinimumWidth(170)
+        self.warehouse.setMinimumWidth(150)
         fill_combo(self.warehouse, reports.warehouses_list(), lambda r: r["name"],
                    keep_empty=True)
         self.warehouse.setItemText(0, "كل المخازن")
@@ -80,7 +80,7 @@ class RevaluationScreen(QWidget):
         head.addWidget(self.warehouse)
         head.addWidget(QLabel("ملاحظات"))
         self.notes = QLineEdit()
-        self.notes.setMinimumWidth(260)
+        self.notes.setMinimumWidth(150)
         head.addWidget(self.notes)
         btn = QPushButton("تحديث القايمة")
         btn.clicked.connect(self.refresh_lots)

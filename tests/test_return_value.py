@@ -2,7 +2,8 @@
 
 • السعر اللي في السطر بيتجاهل، والقيمة = كيلو × تكلفة اللوط الأصلية.
 • لو أمر الشراء لسه ما اتسعرش، المرتجع بيترفض برسالة واضحة.
-• شاشة مرتجع المورد (خام وجاهز) مفيهاش خانة تكلفة كيلو ولا عمود تكلفة.
+• شاشة مرتجع المورد الخام مفيهاش خانة تكلفة كيلو ولا عمود تكلفة
+  (الجاهز لسه فيه الخانة والعمود، زي ما العميل طلب نسيبها).
 """
 import os
 import sys
@@ -68,15 +69,22 @@ except BusinessError as ex:
 
 # ---------- 3) الشاشة ----------
 app = QApplication.instance() or QApplication(sys.argv)
-for kind in ("raw", "ready"):
-    scr = SupplierReturnScreen(kind, auth.login("admin", "admin"))
-    check(f"شاشة مرتجع المورد ({kind}) مفيهاش خانة تكلفة كيلو",
-          not hasattr(scr, "price"))
-    heads = [scr.grid.horizontalHeaderItem(i).text()
-             for i in range(scr.grid.columnCount())]
-    check(f"وعمود الجدول ({kind}) مفيهوش تكلفة الكيلو",
-          "تكلفة الكيلو" not in heads, heads)
-    check(f"وعمود القيمة ({kind}) موجود", "القيمة" in heads, heads)
+scr = SupplierReturnScreen("raw", auth.login("admin", "admin"))
+check("شاشة مرتجع المورد الخام مفيهاش خانة تكلفة كيلو",
+      getattr(scr, "price", None) is None)
+heads = [scr.grid.horizontalHeaderItem(i).text()
+         for i in range(scr.grid.columnCount())]
+check("وعمود الجدول الخام مفيهوش تكلفة الكيلو",
+      "تكلفة الكيلو" not in heads, heads)
+check("وعمود القيمة الخام موجود", "القيمة" in heads, heads)
+
+scr = SupplierReturnScreen("ready", auth.login("admin", "admin"))
+check("شاشة مرتجع الجاهز لسه فيها خانة تكلفة كيلو",
+      getattr(scr, "price", None) is not None)
+heads = [scr.grid.horizontalHeaderItem(i).text()
+         for i in range(scr.grid.columnCount())]
+check("وعمود تكلفة الكيلو لسه في الجاهز", "تكلفة الكيلو" in heads, heads)
+check("وعمود القيمة الجاهز موجود", "القيمة" in heads, heads)
 
 print("")
 if fails:

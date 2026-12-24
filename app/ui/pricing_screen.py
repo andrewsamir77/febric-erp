@@ -40,10 +40,9 @@ class PricingScreen(QWidget):
         cap = QLabel(title + " — مستندات محفوظة بدون أسعار")
         cap.setObjectName("SectionTitle")
         lay.addWidget(cap)
-        note = QLabel(subtitle + " الموظف بيسجل الكميات ورقم الإذن والمورد والمصبغة، "
-                      "والسعر بيتحدد هنا. البضاعة ما بتدخلش المخزن ولا كشف المورد "
-                      "إلا بعد التسعير.")
-        note.setObjectName("AppTagline")
+        note = QLabel("اختار المستند من القايمة اللي تحت، وحدد كمية كل لوط وسعره.\n"
+                      "المستند مش بيتسعّر غير لما تحفظ.")
+        note.setObjectName("Hint")
         note.setWordWrap(True)
         lay.addWidget(note)
 

@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit,
                                QWidget)
 
 
+from app.ui.flow import FlowLayout
 from app.ui.search_combo import SearchCombo
 from app.ui.errors import show_error
 from app import erp
@@ -24,13 +25,13 @@ def money_edit(width=130):
 
 def treasury_combo():
     c = SearchCombo()
-    c.setMinimumWidth(170)
+    c.setMinimumWidth(150)
     fill_combo(c, codes_svc.active("treasuries"), lambda r: r["name"], keep_empty=True)
     return c
 
 
 def _row(lay):
-    row = QHBoxLayout()
+    row = FlowLayout()
     lay.addLayout(row)
     return row
 
@@ -49,7 +50,7 @@ class ReceiptScreen(QWidget):
         r1.addWidget(self.date)
         r1.addWidget(QLabel("العميل"))
         self.customer = SearchCombo()
-        self.customer.setMinimumWidth(220)
+        self.customer.setMinimumWidth(150)
         fill_combo(self.customer, erp.customers_list(), lambda r: r["name"], keep_empty=True)
         r1.addWidget(self.customer)
         r1.addWidget(QLabel("المبلغ"))
@@ -92,7 +93,7 @@ class ReceiptScreen(QWidget):
         r2.addWidget(self.cheque_box)
         r2.addWidget(QLabel("ملاحظات"))
         self.notes = QLineEdit()
-        self.notes.setMinimumWidth(240)
+        self.notes.setMinimumWidth(150)
         r2.addWidget(self.notes)
         r2.addStretch(1)
         self.toggle_cheque()
@@ -188,7 +189,7 @@ class PaymentScreen(QWidget):
         r1.addWidget(self.party_type)
         r1.addWidget(QLabel("الاسم"))
         self.party = SearchCombo()
-        self.party.setMinimumWidth(220)
+        self.party.setMinimumWidth(150)
         r1.addWidget(self.party)
         r1.addWidget(QLabel("المبلغ"))
         self.amount = money_edit()
@@ -203,7 +204,7 @@ class PaymentScreen(QWidget):
         r1.addWidget(self.treasury)
         r1.addWidget(QLabel("ملاحظات"))
         self.notes = QLineEdit()
-        self.notes.setMinimumWidth(200)
+        self.notes.setMinimumWidth(150)
         r1.addWidget(self.notes)
         r1.addStretch(1)
 
@@ -275,7 +276,7 @@ class ExpenseScreen(QWidget):
         r1.addWidget(self.date)
         r1.addWidget(QLabel("نوع المصروف"))
         self.kind = SearchCombo()
-        self.kind.setMinimumWidth(200)
+        self.kind.setMinimumWidth(150)
         fill_combo(self.kind, codes_svc.active("expense_types"), lambda r: r["name"],
                    keep_empty=True)
         r1.addWidget(self.kind)
@@ -287,7 +288,7 @@ class ExpenseScreen(QWidget):
         r1.addWidget(self.amount)
         r1.addWidget(QLabel("ملاحظات"))
         self.notes = QLineEdit()
-        self.notes.setMinimumWidth(240)
+        self.notes.setMinimumWidth(150)
         r1.addWidget(self.notes)
         r1.addStretch(1)
         btns = _row(lay)
@@ -345,7 +346,7 @@ class PartnerWithdrawalScreen(QWidget):
         r1.addWidget(self.date)
         r1.addWidget(QLabel("الشريك"))
         self.partner = SearchCombo()
-        self.partner.setMinimumWidth(200)
+        self.partner.setMinimumWidth(150)
         fill_combo(self.partner, codes_svc.active("partners"), lambda r: r["name"],
                    keep_empty=True)
         r1.addWidget(self.partner)
@@ -357,7 +358,7 @@ class PartnerWithdrawalScreen(QWidget):
         r1.addWidget(self.amount)
         r1.addWidget(QLabel("ملاحظات"))
         self.notes = QLineEdit()
-        self.notes.setMinimumWidth(240)
+        self.notes.setMinimumWidth(150)
         r1.addWidget(self.notes)
         r1.addStretch(1)
         btns = _row(lay)
@@ -425,7 +426,7 @@ class ChequesScreen(QWidget):
         r1.addWidget(self.treasury)
         r1.addWidget(QLabel("المورد للتظهير"))
         self.supplier = SearchCombo()
-        self.supplier.setMinimumWidth(200)
+        self.supplier.setMinimumWidth(150)
         fill_combo(self.supplier, erp.suppliers_list(), lambda r: r["name"], keep_empty=True)
         r1.addWidget(self.supplier)
         r1.addStretch(1)

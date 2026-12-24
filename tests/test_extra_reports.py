@@ -143,16 +143,27 @@ check("حجم المبيعات بالمندوب فيه صف", len(rep["rows"]) >
 
 # ---------- 9) قيمة النواقص ----------
 rep = rp.shortages(Decimal("300"))
-row = [r for r in rep["rows"] if r[0] == "قطن سادة"][0]
+# الخام مالهوش لون، فبيظهر في سطر لوحده «—» جنب سطور الألوان
+rows = [r for r in rep["rows"] if r[0] == "قطن سادة"]
+total = sum((Decimal(str(r[2])) for r in rows), Decimal("0"))
+short = sum((Decimal(str(r[4])) for r in rows), Decimal("0"))
 check("النواقص: قطن سادة رصيده 298 كيلو تحت 300",
-      Decimal(str(row[2])) == Decimal("298.000"), row)
-check("النقص 2 كيلو", Decimal(str(row[4])) == Decimal("2.000"), row)
-check("قيمة النقص = 2 × تكلفة الكيلو", Decimal(str(row[5])) > 0, row[5])
+      total == Decimal("298.000"), rows)
+# النقص بيتحسب لكل سطر لون لوحده: الخام (90) والأبيض (208)
+by_color = {r[1]: Decimal(str(r[4])) for r in rows}
+check("النقص لكل سطر: الخام 210 والأبيض 92",
+      by_color.get("—") == Decimal("210.000")
+      and by_color.get("أبيض") == Decimal("92.000"), by_color)
+check("قيمة النقص = 2 × تكلفة الكيلو",
+      sum((Decimal(str(r[5])) for r in rows), Decimal("0")) > 0, rows)
+check("سطر الخام من غير لون", any(r[1] == "—" for r in rows), rows)
 check("كل اللي بيظهر رصيده أقل من الرقم",
       all(Decimal(str(r[2])) < Decimal("300") for r in rep["rows"]), rep["rows"])
 rep2 = rp.shortages(Decimal("100"))
-check("لما الرقم 100 مفيش نواقص لقطن سادة",
-      all(r[0] != "قطن سادة" for r in rep2["rows"]), rep2["rows"])
+rows2 = [r for r in rep2["rows"] if r[0] == "قطن سادة"]
+check("لما الرقم 100 بيظهر الخام بس (90 كيلو)",
+      rows2 and all(r[1] == "—" and Decimal(str(r[2])) < Decimal("100") for r in rows2),
+      rows2)
 try:
     rp.shortages(Decimal("0"))
     check("رقم صفر بيترفض", False)

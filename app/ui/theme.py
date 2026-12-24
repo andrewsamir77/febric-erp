@@ -81,9 +81,9 @@ QLabel#StatCaption {{ font-size: 11px; color: {MUTED}; }}
 
 QLabel#PageTitle {{ font-size: 17px; font-weight: 700; }}
 QLabel#SectionTitle {{ font-size: 12px; font-weight: 700; color: {MUTED}; }}
-QLabel#Hint {{ font-size: 11px; color: {MUTED}; }}
+QLabel#Hint {{ font-size: 13px; color: {MUTED}; line-height: 150%; }}
 QLabel#Note {{ background: #f7fafb; border: 1px solid {LINE}; border-radius: 8px;
-               padding: 10px 12px; font-size: 11px; color: {MUTED}; }}
+               padding: 10px 12px; font-size: 13px; color: {MUTED}; }}
 
 /* ===== عناصر الإدخال ===== */
 QLineEdit, QComboBox, QDateEdit, QSpinBox, QDoubleSpinBox {{
@@ -109,8 +109,9 @@ QPushButton#Primary:hover {{ background: #2c6b7e; }}
 QTabWidget::pane {{ border: 1px solid {LINE}; border-radius: 8px; background: #ffffff;
                     top: -1px; }}
 QTabBar::tab {{ background: #eef2f4; border: 1px solid {LINE}; border-bottom: none;
-                padding: 7px 18px; margin-left: 2px;
+                padding: 6px 11px; margin-left: 2px; font-size: 12px;
                 border-top-right-radius: 8px; border-top-left-radius: 8px; }}
+QTabBar::scroller {{ width: 22px; }}
 QTabBar::tab:selected {{ background: #ffffff; font-weight: 700; }}
 
 QTableWidget {{ background: #ffffff; border: 1px solid {LINE}; border-radius: 8px;

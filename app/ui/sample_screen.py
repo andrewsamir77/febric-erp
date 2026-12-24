@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit,
                                QMessageBox, QPushButton, QVBoxLayout, QWidget)
 
 
+from app.ui.flow import FlowLayout
 from app.ui.search_combo import SearchCombo
 from app.ui.errors import show_error
 from app import erp
@@ -26,19 +27,19 @@ class SampleScreen(QWidget):
         lay = QVBoxLayout(self)
         lay.setSpacing(10)
 
-        head = QHBoxLayout()
+        head = FlowLayout()
         head.addWidget(QLabel("التاريخ"))
         self.date = date_edit()
         head.addWidget(self.date)
         head.addWidget(QLabel("المخزن اللي العينة هتخرج منه"))
         self.warehouse = SearchCombo()
-        self.warehouse.setMinimumWidth(180)
+        self.warehouse.setMinimumWidth(150)
         fill_combo(self.warehouse, erp.warehouses_list(), lambda r: r["name"], keep_empty=True)
         self.warehouse.currentIndexChanged.connect(self.load_lots)
         head.addWidget(self.warehouse)
         head.addWidget(QLabel("العميل اللي واخد العينة (اختياري)"))
         self.customer = SearchCombo()
-        self.customer.setMinimumWidth(180)
+        self.customer.setMinimumWidth(150)
         fill_combo(self.customer, erp.customers_list(), lambda r: r["name"], keep_empty=True)
         head.addWidget(self.customer)
         head.addWidget(QLabel("رقم الإذن"))
@@ -47,15 +48,15 @@ class SampleScreen(QWidget):
         head.addWidget(self.serial)
         head.addWidget(QLabel("ملاحظات"))
         self.notes = QLineEdit()
-        self.notes.setMinimumWidth(200)
+        self.notes.setMinimumWidth(150)
         head.addWidget(self.notes)
         head.addStretch(1)
         lay.addLayout(head)
 
-        line = QHBoxLayout()
+        line = FlowLayout()
         line.addWidget(QLabel("اللوط"))
         self.lot = SearchCombo()
-        self.lot.setMinimumWidth(400)
+        self.lot.setMinimumWidth(150)
         self.lot.currentIndexChanged.connect(self.show_lot)
         line.addWidget(self.lot)
         line.addWidget(QLabel("كيلو"))
@@ -78,7 +79,7 @@ class SampleScreen(QWidget):
         self.grid = table(["#", "اللوط", "الصنف", "اللون", "كيلو", "عدد", "التكلفة"])
         lay.addWidget(self.grid, 1)
 
-        tail = QHBoxLayout()
+        tail = FlowLayout()
         rm = QPushButton("حذف السطر المحدد")
         rm.clicked.connect(self.del_line)
         tail.addWidget(rm)

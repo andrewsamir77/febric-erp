@@ -50,7 +50,8 @@ def lot(no, stage, cost, kilos, tops, warehouse=WH, received=True, dyehouse=None
         "INSERT INTO lots (lot_no, product_id, color_id, stage, kilos, count_tops, "
         "cost_per_kg, received, dyehouse_id, status) "
         "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s,'active') RETURNING id",
-        (no, P, C, stage, kilos, tops, cost, received, dyehouse))[0]["id"]
+        (no, P, None if stage == "raw" else C, stage, kilos, tops, cost, received,
+         dyehouse))[0]["id"]
     if warehouse:
         db.query("INSERT INTO stock_balances (lot_id, warehouse_id, kilos, count_tops) "
                  "VALUES (%s,%s,%s,%s)", (lid, warehouse, kilos, tops))

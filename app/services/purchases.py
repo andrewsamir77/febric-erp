@@ -68,8 +68,10 @@ def create_purchase(kind, doc_date, supplier_id, dest_id, serial, notes, lines):
             lot_no = f"{prefix}{sys_no:04d}/{i}"
             kilos, count = D(ln["kilos"]), int(ln["count_tops"])
             price = _price_or_none(ln.get("price"))
+            # الخام مالوش لون: لونه بيتحدد وقت استلام المصبغة
+            lot_color = None if kind == "raw" else ln.get("color_id")
             lot_id = repo.insert_lot(
-                cur, lot_no, ln["product_id"], ln.get("color_id"), kind, supplier_id,
+                cur, lot_no, ln["product_id"], lot_color, kind, supplier_id,
                 dest_id if kind == "ready" else None,
                 dest_id if kind == "raw" else None,
                 kilos, count,
@@ -81,7 +83,7 @@ def create_purchase(kind, doc_date, supplier_id, dest_id, serial, notes, lines):
             if posted and kind == "ready":
                 stock.post(cur, "purchase_ready", doc_id, lot_id, dest_id, kilos, count,
                            doc_line_id=lot_id)
-            repo.insert_line(cur, doc_id, ln["product_id"], ln.get("color_id"), kilos,
+            repo.insert_line(cur, doc_id, ln["product_id"], lot_color, kilos,
                              count, price, lot_id, stock_posted=posted)
         if priced:
             total_p = sum((D(ln["kilos"]) * _price_or_none(ln.get("price"))
@@ -191,7 +193,7 @@ def lots_of_doc(doc_id):
     """لوطات أمر الشراء — للطباعة والملصقات (بدون أسعار)."""
     from app import db
     return db.query(
-        "SELECT l.lot_no, p.name AS product, c.name AS color, l.kilos, l.count_tops "
+        "SELECT l.lot_no, p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, l.kilos, l.count_tops "
         "FROM purchase_lines pl JOIN lots l ON l.id = pl.lot_id "
         "JOIN products p ON p.id = l.product_id "
         "LEFT JOIN colors c ON c.id = l.color_id "

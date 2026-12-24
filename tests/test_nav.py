@@ -29,11 +29,17 @@ db.init_schema()
 auth_screens = dict(auth.SCREENS)
 
 # ---------- 1) الأقسام السبعة ----------
-check("ستة أقسام بالترتيب",
+check("سبعة أقسام بالترتيب",
       SECTION_ORDER == [SECTION_SETTINGS, SECTION_CODES, SECTION_RAW,
-                        SECTION_READY, SECTION_PLAN, SECTION_REPORTS],
+                        SECTION_READY, "الأرصدة الافتتاحية",
+                        SECTION_PLAN, SECTION_REPORTS],
       SECTION_ORDER)
-check("القايمة فيها ستة أقسام", len(NAV) == 6, len(NAV))
+check("القايمة فيها سبعة أقسام", len(NAV) == 7, len(NAV))
+check("الأرصدة الافتتاحية قسم لوحدها مش تحت المخزن",
+      any(sec == "الأرصدة الافتتاحية"
+          and any("opening" in keys for _g, keys in groups)
+          for sec, groups in NAV),
+      [s for s, _g in NAV])
 
 # ---------- 2) كل شاشة ظاهرة موجودة في القايمة ----------
 nav_keys = [k for _sec, groups in NAV for _g, keys in groups for k in keys]

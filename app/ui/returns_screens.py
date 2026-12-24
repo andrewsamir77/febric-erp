@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit,
                                QWidget)
 
 
+from app.ui.flow import FlowLayout
 from app.ui.search_combo import SearchCombo
 from app.ui.errors import show_error
 from app import erp, returns
@@ -70,14 +71,14 @@ class SupplierReturnScreen(QWidget):
         lay.setContentsMargins(0, 12, 0, 0)
         lay.setSpacing(10)
 
-        head = QHBoxLayout()
+        head = FlowLayout()
         head.setSpacing(8)
         self.date = date_edit()
         head.addWidget(QLabel("التاريخ"))
         head.addWidget(self.date)
         head.addWidget(QLabel("المورد"))
         self.supplier = SearchCombo()
-        self.supplier.setMinimumWidth(200)
+        self.supplier.setMinimumWidth(150)
         fill_combo(self.supplier, erp.suppliers_list(), lambda r: r["name"], keep_empty=True)
         self.supplier.currentIndexChanged.connect(self.on_supplier)
         head.addWidget(self.supplier)
@@ -90,14 +91,14 @@ class SupplierReturnScreen(QWidget):
         if self.kind == "raw":
             head.addWidget(QLabel("المصبغة اللي راجع منها"))
             self.dyehouse = SearchCombo()
-            self.dyehouse.setMinimumWidth(180)
+            self.dyehouse.setMinimumWidth(150)
             fill_combo(self.dyehouse, [], lambda r: r["name"], keep_empty=True)
             self.dyehouse.currentIndexChanged.connect(self.load_lots)
             head.addWidget(self.dyehouse)
         else:
             head.addWidget(QLabel("المخزن اللي هتخرج منه"))
             self.warehouse = SearchCombo()
-            self.warehouse.setMinimumWidth(180)
+            self.warehouse.setMinimumWidth(150)
             fill_combo(self.warehouse, erp.warehouses_list(), lambda r: r["name"],
                        keep_empty=True)
             self.warehouse.currentIndexChanged.connect(self.load_lots)
@@ -109,11 +110,11 @@ class SupplierReturnScreen(QWidget):
         head.addStretch(1)
         lay.addLayout(head)
 
-        line = QHBoxLayout()
+        line = FlowLayout()
         line.setSpacing(8)
         line.addWidget(QLabel("اللوط"))
         self.lot = SearchCombo()
-        self.lot.setMinimumWidth(470)
+        self.lot.setMinimumWidth(150)
         self.lot.currentIndexChanged.connect(self.show_lot)
         line.addWidget(self.lot)
         line.addWidget(QLabel("كيلو"))
@@ -122,6 +123,14 @@ class SupplierReturnScreen(QWidget):
         line.addWidget(QLabel("عدد"))
         self.count = count_spin()
         line.addWidget(self.count)
+        # تكلفة الكيلو بتظهر في مرتجع الجاهز بس (الخام قيمته من تكلفة اللوط)
+        self.price = None
+        if self.kind == "ready":
+            line.addWidget(QLabel("تكلفة الكيلو"))
+            self.price = price_spin()
+            self.price.setReadOnly(True)
+            self.price.setEnabled(False)
+            line.addWidget(self.price)
         self.btn_add = QPushButton("إضافة سطر")
         self.btn_add.setObjectName("Primary")
         self.btn_add.clicked.connect(self.add_line)
@@ -133,10 +142,14 @@ class SupplierReturnScreen(QWidget):
         self.lot_hint.setObjectName("Hint")
         lay.addWidget(self.lot_hint)
 
-        self.grid = table(["#", "اللوط", "الصنف", "اللون", "كيلو", "عدد", "القيمة"])
+        heads = ["#", "اللوط", "الصنف", "اللون", "كيلو", "عدد"]
+        if self.kind == "ready":
+            heads.append("تكلفة الكيلو")
+        heads.append("القيمة")
+        self.grid = table(heads)
         lay.addWidget(self.grid, 1)
 
-        foot = QHBoxLayout()
+        foot = FlowLayout()
         self.btn_del = QPushButton("حذف السطر المحدد")
         self.btn_del.clicked.connect(self.del_line)
         foot.addWidget(self.btn_del)
@@ -225,6 +238,8 @@ class SupplierReturnScreen(QWidget):
     def show_lot(self):
         lot = self.current_lot()
         if lot:
+            if self.price is not None:
+                self.price.setValue(float(lot["cost_per_kg"] or 0))
             avail = (f"متاح في المخزن ده {qty(lot['kilos_available'])} كيلو، "
                      f"{lot['count_available']} توب"
                      if self.kind == "ready" else
@@ -268,9 +283,12 @@ class SupplierReturnScreen(QWidget):
         for i, ln in enumerate(self.lines, 1):
             line_total = dec(ln["kilos"]) * dec(ln["price"])
             total += line_total
-            put_row(self.grid, i - 1, [i, ln["lot_no"], ln["product"], ln["color"] or "—",
-                                       qty(ln["kilos"]), ln["count_tops"],
-                                       money(line_total)])
+            vals = [i, ln["lot_no"], ln["product"], ln["color"] or "—",
+                    qty(ln["kilos"]), ln["count_tops"]]
+            if self.kind == "ready":
+                vals.append(money(ln["price"]))
+            vals.append(money(line_total))
+            put_row(self.grid, i - 1, vals)
         self.lbl = self.total_lbl
         self.total_lbl.setText(f"قيمة المرتجع: {money(total)} ج.م")
 
@@ -351,7 +369,7 @@ class CustomerReturnScreen(QWidget):
         lay.setContentsMargins(0, 12, 0, 0)
         lay.setSpacing(10)
 
-        head = QHBoxLayout()
+        head = FlowLayout()
         head.setSpacing(8)
         self.date = date_edit()
         head.addWidget(QLabel("التاريخ"))
@@ -360,7 +378,7 @@ class CustomerReturnScreen(QWidget):
         # العميل: تختار من القايمة أو تكتب اسم جديد — الجديد بيتسجل وقت الحفظ
         self.customer = SearchCombo(allow_new=True,
                                     placeholder="اختار أو اكتب اسم عميل جديد")
-        self.customer.setMinimumWidth(190)
+        self.customer.setMinimumWidth(150)
         fill_combo(self.customer, erp.customers_list(), lambda r: r["name"], keep_empty=True)
         self.customer.currentIndexChanged.connect(self.on_customer)
         self.customer.lineEdit().textEdited.connect(self.on_customer_typed)
@@ -373,7 +391,7 @@ class CustomerReturnScreen(QWidget):
         # المرتجع بضاعة جاهزة بترجع لمخزن، فبيتختار المخزن اللي هتدخل فيه
         head.addWidget(QLabel("المخزن اللي هيرجع فيه"))
         self.warehouse = SearchCombo()
-        self.warehouse.setMinimumWidth(180)
+        self.warehouse.setMinimumWidth(150)
         fill_combo(self.warehouse, erp.warehouses_list(), lambda r: r["name"],
                    keep_empty=True)
         self.warehouse.currentIndexChanged.connect(self.load_lots)
@@ -381,11 +399,11 @@ class CustomerReturnScreen(QWidget):
         head.addStretch(1)
         lay.addLayout(head)
 
-        head2 = QHBoxLayout()
+        head2 = FlowLayout()
         head2.setSpacing(8)
         head2.addWidget(QLabel("المندوب"))
         self.rep = SearchCombo()
-        self.rep.setMinimumWidth(170)
+        self.rep.setMinimumWidth(150)
         fill_combo(self.rep, erp.reps_list(), lambda r: r["name"], keep_empty=True)
         head2.addWidget(self.rep)
         head2.addWidget(QLabel("رقم الإذن"))
@@ -395,11 +413,11 @@ class CustomerReturnScreen(QWidget):
         head2.addStretch(1)
         lay.addLayout(head2)
 
-        line = QHBoxLayout()
+        line = FlowLayout()
         line.setSpacing(8)
         line.addWidget(QLabel("اللوط"))
         self.lot = SearchCombo()
-        self.lot.setMinimumWidth(470)
+        self.lot.setMinimumWidth(150)
         self.lot.currentIndexChanged.connect(self.show_lot)
         line.addWidget(self.lot)
         line.addWidget(QLabel("كيلو"))
@@ -426,7 +444,7 @@ class CustomerReturnScreen(QWidget):
                            "السعر", "القيمة"])
         lay.addWidget(self.grid, 1)
 
-        foot = QHBoxLayout()
+        foot = FlowLayout()
         self.btn_del = QPushButton("حذف السطر المحدد")
         self.btn_del.clicked.connect(self.del_line)
         foot.addWidget(self.btn_del)

@@ -43,6 +43,7 @@ SUITES=(
   "test_color_stage.py:fabric_cs"
   "test_return_value.py:fabric_rv"
   "test_quick_customer.py:fabric_qc"
+  "test_layout.py:fabric_lay"
   "test_transfer_ui.py:fabric_tui"
   "test_search_combo.py:fabric_sc"
   "ui_smoke.py:fabric_ui"

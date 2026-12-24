@@ -101,7 +101,7 @@ def warehouses_of_lot(cur, lot_id):
 
 def warehouse_stock(warehouse_id):
     return db.query(
-        "SELECT l.lot_no, p.name AS product, c.name AS color, l.stage, "
+        "SELECT l.lot_no, p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, l.stage, "
         "b.kilos AS kilos_available, b.count_tops AS count_available, l.cost_per_kg, "
         "b.kilos * l.cost_per_kg AS value "
         "FROM stock_balances b JOIN lots l ON l.id = b.lot_id "

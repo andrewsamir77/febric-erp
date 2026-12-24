@@ -42,7 +42,7 @@ class StockInquiryScreen(QWidget):
         for label, combo in (("الصنف", self.product), ("اللون", self.color),
                              ("المخزن", self.warehouse)):
             top.addWidget(QLabel(label))
-            combo.setMinimumWidth(170)
+            combo.setMinimumWidth(150)
             top.addWidget(combo)
         top.addStretch(1)
         b_show = QPushButton("عرض")

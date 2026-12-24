@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit,
                                QWidget)
 
 
+from app.ui.flow import FlowLayout
 from app.ui.search_combo import SearchCombo
 from app.ui.errors import show_error
 from app.errors import BusinessError
@@ -67,14 +68,14 @@ class AdjustmentScreen(QWidget):
         note.setWordWrap(True)
         lay.addWidget(note)
 
-        head = QHBoxLayout()
+        head = FlowLayout()
         head.setSpacing(8)
         head.addWidget(QLabel("التاريخ"))
         self.date = date_edit()
         head.addWidget(self.date)
         head.addWidget(QLabel("المخزن"))
         self.warehouse = SearchCombo()
-        self.warehouse.setMinimumWidth(170)
+        self.warehouse.setMinimumWidth(150)
         fill_combo(self.warehouse, reports.warehouses_list(), lambda r: r["name"],
                    keep_empty=True)
         self.warehouse.currentIndexChanged.connect(self.reload_lots)
@@ -93,20 +94,20 @@ class AdjustmentScreen(QWidget):
         head.addWidget(QLabel("تفاصيل السبب"))
         self.reason_text = QLineEdit()
         self.reason_text.setPlaceholderText("تفاصيل السبب (إجباري لو «أخرى»)")
-        self.reason_text.setMinimumWidth(220)
+        self.reason_text.setMinimumWidth(150)
         head.addWidget(self.reason_text)
         head.addWidget(QLabel("ملاحظات"))
         self.notes = QLineEdit()
-        self.notes.setMinimumWidth(180)
+        self.notes.setMinimumWidth(150)
         head.addWidget(self.notes)
         head.addStretch(1)
         lay.addLayout(head)
 
-        line = QHBoxLayout()
+        line = FlowLayout()
         line.setSpacing(8)
         line.addWidget(QLabel("اللوط"))
         self.lot = SearchCombo()
-        self.lot.setMinimumWidth(360)
+        self.lot.setMinimumWidth(150)
         self.lot.currentIndexChanged.connect(self.lot_changed)
         line.addWidget(self.lot)
         line.addWidget(QLabel("كيلو"))
@@ -129,7 +130,7 @@ class AdjustmentScreen(QWidget):
                            "سعر الكيلو", "القيمة"])
         lay.addWidget(self.grid, 1)
 
-        tail = QHBoxLayout()
+        tail = FlowLayout()
         rm = QPushButton("حذف السطر المحدد")
         rm.clicked.connect(self.del_line)
         tail.addWidget(rm)

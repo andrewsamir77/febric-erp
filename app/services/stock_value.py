@@ -20,7 +20,7 @@ def lots_with_cost(warehouse_id=None, stage=None):
     if stage == "raw":
         return _raw_with_cost(warehouse_id)
     sql = (
-        "SELECT l.id, l.lot_no, p.name AS product, c.name AS color, l.stage, "
+        "SELECT l.id, l.lot_no, p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, l.stage, "
         "w.name AS warehouse, b.kilos, b.count_tops, l.cost_per_kg, "
         "(b.kilos * COALESCE(l.cost_per_kg, 0)) AS value "
         "FROM stock_balances b JOIN lots l ON l.id = b.lot_id "
@@ -41,7 +41,7 @@ def lots_with_cost(warehouse_id=None, stage=None):
 def _raw_with_cost(warehouse_id=None):
     """الخام: اللي في المخزن + اللي لسه عند المصبغة (بكيلوه عند المصبغة)."""
     sql = (
-        "SELECT l.id, l.lot_no, p.name AS product, c.name AS color, l.stage, "
+        "SELECT l.id, l.lot_no, p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, l.stage, "
         "w.name AS warehouse, b.kilos, b.count_tops, l.cost_per_kg, "
         "(b.kilos * COALESCE(l.cost_per_kg, 0)) AS value "
         "FROM stock_balances b JOIN lots l ON l.id = b.lot_id "
@@ -56,7 +56,7 @@ def _raw_with_cost(warehouse_id=None):
         params.append(warehouse_id)
     rows = list(db.query(sql, tuple(params)))
     dyeh = db.query(
-        "SELECT l.id, l.lot_no, p.name AS product, c.name AS color, l.stage, "
+        "SELECT l.id, l.lot_no, p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, l.stage, "
         "('مصبغة: ' || d.name) AS warehouse, l.kilos, l.count_tops, "
         "l.cost_per_kg, (l.kilos * COALESCE(l.cost_per_kg, 0)) AS value "
         "FROM lots l JOIN products p ON p.id = l.product_id "

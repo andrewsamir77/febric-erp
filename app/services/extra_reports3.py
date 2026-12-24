@@ -202,7 +202,7 @@ def dye_detail(start, end):
     _check(start, end)
     rows = db.query(
         "SELECT r.doc_date, r.sys_no, d.name AS dyehouse, lt.lot_no, "
-        "pr.name AS product, COALESCE(c.name, '—') AS color, "
+        "pr.name AS product, COALESCE(CASE WHEN lt.stage = 'raw' THEN NULL ELSE c.name END, '—') AS color, "
         "l.raw_kilos, l.finished_kilos, l.dye_price, l.pack_price, l.count_tops, "
         "l.total_cost "
         "FROM dye_receipts r JOIN dyehouses d ON d.id = r.dyehouse_id "
@@ -250,7 +250,7 @@ def opening_detail(start, end, stage=None):
         args.append(stage)
     rows = db.query(
         "SELECT d.doc_date, d.kind, COALESCE(w.name, '—') AS warehouse, lt.lot_no, "
-        "lt.stage, pr.name AS product, COALESCE(c.name, '—') AS color, "
+        "lt.stage, pr.name AS product, COALESCE(CASE WHEN lt.stage = 'raw' THEN NULL ELSE c.name END, '—') AS color, "
         "l.kilos, l.count_tops, l.cost_per_kg, "
         "(COALESCE(l.kilos, 0) * COALESCE(l.cost_per_kg, 0)) AS value "
         "FROM opening_docs d JOIN opening_lines l ON l.doc_id = d.id "

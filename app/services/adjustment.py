@@ -46,7 +46,7 @@ def lots_in_warehouse(warehouse_id):
     if not warehouse_id:
         return []
     rows = db.query(
-        "SELECT l.id, l.lot_no, p.name AS product, c.name AS color, sb.kilos, "
+        "SELECT l.id, l.lot_no, p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, sb.kilos, "
         "sb.count_tops, l.cost_per_kg FROM lots l "
         "JOIN stock_balances sb ON sb.lot_id = l.id "
         "JOIN products p ON p.id = l.product_id "
@@ -167,7 +167,7 @@ def documents(limit=200):
 
 def lines(doc_id):
     return perm.hide_money(db.query(
-        "SELECT l.id, lt.lot_no, p.name AS product, c.name AS color, l.kilos, "
+        "SELECT l.id, lt.lot_no, p.name AS product, CASE WHEN lt.stage = 'raw' THEN NULL ELSE c.name END AS color, l.kilos, "
         "l.count_tops, l.cost_per_kg, l.value FROM adjustment_lines l "
         "JOIN lots lt ON lt.id = l.lot_id JOIN products p ON p.id = lt.product_id "
         "LEFT JOIN colors c ON c.id = lt.color_id WHERE l.doc_id = %s ORDER BY l.id",

@@ -33,7 +33,7 @@ def docs(limit=200):
 
 def lines(doc_id):
     return db.query(
-        "SELECT sl.lot_id, l.lot_no, p.name AS product, c.name AS color, "
+        "SELECT sl.lot_id, l.lot_no, p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, "
         "sl.kilos, sl.count_tops, l.cost_per_kg "
         "FROM sample_lines sl JOIN lots l ON l.id = sl.lot_id "
         "JOIN products p ON p.id = l.product_id "
@@ -45,7 +45,7 @@ def lots_for_sample(warehouse_id):
     if not warehouse_id:
         return []
     return db.query(
-        "SELECT l.id, l.lot_no, l.stage, p.name AS product, c.name AS color, "
+        "SELECT l.id, l.lot_no, l.stage, p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, "
         "b.kilos AS kilos_available, b.count_tops AS count_available, l.cost_per_kg "
         "FROM stock_balances b JOIN lots l ON l.id = b.lot_id "
         "JOIN products p ON p.id = l.product_id "

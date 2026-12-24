@@ -13,6 +13,7 @@ from app.services import audit, lock, context, entries, perm, stock
 
 KINDS = {
     "ready_stock": "مخزون جاهز في المخازن",
+    "raw_stock": "خام في المخازن",
     "raw_at_dyers": "خام داخل المصابغ",
     "customers": "مديونية العملاء (فلوس لينا)",
     "suppliers": "مستحقات الموردين (فلوس علينا)",
@@ -37,6 +38,9 @@ def existing(kind):
     return _existing(kind)
 
 
+STOCK_KINDS = ("ready_stock", "raw_stock", "raw_at_dyers")
+
+
 def save_opening(kind, doc_date, lines, notes=""):
     """تسجيل رصيد افتتاحي لنوع واحد. التعديل بعد كده للأدمن بس وبيتسجل في التدقيق."""
     if kind not in KINDS:
@@ -47,7 +51,7 @@ def save_opening(kind, doc_date, lines, notes=""):
     user = context.current_user()
     if old and not getattr(user, "is_admin", False):
         raise BusinessError("الرصيد الافتتاحي للنوع ده اتسجل قبل كده — التعديل للأدمن بس.")
-    if old and kind in ("ready_stock", "raw_at_dyers"):
+    if old and kind in STOCK_KINDS:
         raise BusinessError(
             "أرصدة المخزون الافتتاحية مالهاش تعديل بعد التسجيل — "
             "سجّل تسوية مخزون بدل التعديل.")
@@ -78,7 +82,7 @@ def save_opening(kind, doc_date, lines, notes=""):
 def _save_lines(cur, kind, doc_id, doc_date, lines):
     """بيرجع إجمالي الطرف (مدين للعملاء، دائن للموردين/المصابغ/الشركاء)."""
     total = D(0)
-    if kind in ("ready_stock", "raw_at_dyers"):
+    if kind in STOCK_KINDS:
         for i, ln in enumerate(lines, 1):
             lot_no = str(ln.get("lot_no") or "").strip()
             if not lot_no:
@@ -96,7 +100,7 @@ def _save_lines(cur, kind, doc_id, doc_date, lines):
             stage = "ready" if kind == "ready_stock" else "raw"
             warehouse = ln.get("warehouse_id") or None
             dyehouse = ln.get("dyehouse_id") or None
-            if kind == "ready_stock" and not warehouse:
+            if kind in ("ready_stock", "raw_stock") and not warehouse:
                 raise BusinessError(f"سطر {i}: اختار المخزن.")
             if kind == "raw_at_dyers" and not dyehouse:
                 raise BusinessError(f"سطر {i}: اختار المصبغة.")
@@ -105,10 +109,11 @@ def _save_lines(cur, kind, doc_id, doc_date, lines):
                 "dyehouse_id, warehouse_id, kilos, count_tops, kilos_available, "
                 "count_available, cost_per_kg, received) "
                 "VALUES (%s,%s,%s,%s,NULL,%s,%s,%s,%s,%s,%s,%s,TRUE) RETURNING id",
-                (lot_no, ln.get("product_id"), ln.get("color_id") or None, stage,
+                (lot_no, ln.get("product_id"),
+                 None if stage == "raw" else (ln.get("color_id") or None), stage,
                  dyehouse, warehouse, kilos, count, kilos, count, cost))
             lot_id = cur.fetchone()["id"]
-            if kind == "ready_stock":
+            if kind in ("ready_stock", "raw_stock"):
                 stock.post(cur, "opening", doc_id, lot_id, warehouse, kilos, count,
                            doc_line_id=lot_id)
             # الخام عند المصبغة بيتعرف من اللوط نفسه (stage = raw + dyehouse_id)
@@ -140,9 +145,10 @@ def _post_entry(cur, kind, doc_id, doc_date, lines, total):
         return None
     capital = acc.account(acc.CAPITAL)["id"]
     title = f"رصيد افتتاحي — {KINDS[kind]}"
-    if kind == "ready_stock":
+    if kind in ("ready_stock", "raw_stock"):
+        label = "مخزون جاهز افتتاحي" if kind == "ready_stock" else "خام افتتاحي في المخزن"
         return acc.post_entry(cur, doc_date, title, [
-            (acc.account(acc.INVENTORY)["id"], total, 0, "مخزون جاهز افتتاحي"),
+            (acc.account(acc.INVENTORY)["id"], total, 0, label),
             (capital, 0, total, "رصيد افتتاحي"),
         ], source_type="opening", source_id=doc_id)
     if kind == "raw_at_dyers":

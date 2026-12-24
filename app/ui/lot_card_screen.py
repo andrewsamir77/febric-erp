@@ -23,7 +23,7 @@ class LotCardScreen(QWidget):
         top.setSpacing(8)
         top.addWidget(QLabel("اللوط"))
         self.lot = SearchCombo()
-        self.lot.setMinimumWidth(430)
+        self.lot.setMinimumWidth(150)
         self.lot.setMinimumHeight(34)
         self.lot.currentIndexChanged.connect(self.load_card)
         top.addWidget(self.lot)

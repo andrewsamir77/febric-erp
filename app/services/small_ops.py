@@ -151,7 +151,7 @@ def update_items(doc_id):
 
 # ================= 36: تحديث بيانات لوط =================
 def lots_for_edit(search="", limit=300):
-    sql = ("SELECT l.id, l.lot_no, p.name AS product, c.name AS color, l.color_id, "
+    sql = ("SELECT l.id, l.lot_no, p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, l.color_id, "
            "l.notes, l.internal_desc, l.stage, l.status FROM lots l "
            "JOIN products p ON p.id = l.product_id "
            "LEFT JOIN colors c ON c.id = l.color_id WHERE l.status = 'active'")

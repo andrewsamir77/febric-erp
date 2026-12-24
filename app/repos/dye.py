@@ -94,7 +94,7 @@ def unposted_lines(doc_id):
 def raw_lots(dyehouse_id):
     return db.query(
         "SELECT l.id, l.lot_no, l.kilos, l.count_tops, l.cost_per_kg, "
-        "p.name AS product, c.name AS color "
+        "p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color "
         "FROM lots l JOIN products p ON p.id = l.product_id "
         "LEFT JOIN colors c ON c.id = l.color_id "
         "WHERE l.stage = 'raw' AND l.received = FALSE AND l.dyehouse_id = %s "

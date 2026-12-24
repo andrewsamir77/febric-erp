@@ -137,7 +137,7 @@ WHERE tl.lot_id = %s AND tl.lot_id = tl.new_lot_id
 
 def lots_list():
     return db.query(
-        "SELECT l.id, l.lot_no, p.name AS product, c.name AS color, l.stage, "
+        "SELECT l.id, l.lot_no, p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, l.stage, "
         "l.kilos_available, l.count_available "
         "FROM lots l JOIN products p ON p.id = l.product_id "
         "LEFT JOIN colors c ON c.id = l.color_id WHERE l.status = 'active' "
@@ -148,7 +148,7 @@ def lot_facts(lot_id):
     rows = db.query(
         "SELECT l.id, l.lot_no, l.stage, l.kilos, l.count_tops, l.kilos_available, "
         "l.count_available, l.cost_per_kg, l.received, l.created_at, l.status, "
-        "p.name AS product, c.name AS color, s.name AS supplier, "
+        "p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, s.name AS supplier, "
         "d.name AS dyehouse, w.name AS warehouse, pl.lot_no AS parent_lot "
         "FROM lots l JOIN products p ON p.id = l.product_id "
         "LEFT JOIN colors c ON c.id = l.color_id "

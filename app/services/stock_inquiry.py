@@ -11,7 +11,7 @@ from app.money import D
 from app.services import perm
 
 BASE_SQL = (
-    "SELECT p.name AS product, COALESCE(c.name, '—') AS color, l.lot_no, "
+    "SELECT p.name AS product, COALESCE(CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END, '—') AS color, l.lot_no, "
     "w.name AS warehouse, b.kilos, b.count_tops, l.cost_per_kg, "
     "b.kilos * l.cost_per_kg AS value "
     "FROM stock_balances b JOIN lots l ON l.id = b.lot_id "
@@ -54,7 +54,7 @@ def filters():
     }
 
 RAW_AT_DYEH = (
-    "SELECT p.name AS product, COALESCE(c.name, '—') AS color, l.lot_no, "
+    "SELECT p.name AS product, COALESCE(CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END, '—') AS color, l.lot_no, "
     "'مصبغة: ' || d.name AS warehouse, l.kilos, l.count_tops, l.cost_per_kg, "
     "l.kilos * COALESCE(l.cost_per_kg, 0) AS value "
     "FROM lots l JOIN products p ON p.id = l.product_id "

@@ -24,7 +24,7 @@ def get_doc(cur, doc_id):
 def lines_with_ids(doc_id):
     return db.query(
         "SELECT pl.id, pl.lot_id, pl.kilos, pl.count_tops, pl.price, p.name AS product, "
-        "c.name AS color, l.lot_no FROM purchase_lines pl "
+        "CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, l.lot_no FROM purchase_lines pl "
         "JOIN products p ON p.id = pl.product_id "
         "LEFT JOIN colors c ON c.id = pl.color_id "
         "LEFT JOIN lots l ON l.id = pl.lot_id "
@@ -107,7 +107,7 @@ def unpriced(kind, limit=200):
 def lines(doc_id):
     return db.query(
         "SELECT pl.kilos, pl.count_tops, pl.price, pl.kilos * pl.price AS total, "
-        "p.name AS product, c.name AS color, l.lot_no "
+        "p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, l.lot_no "
         "FROM purchase_lines pl JOIN products p ON p.id = pl.product_id "
         "LEFT JOIN colors c ON c.id = pl.color_id "
         "LEFT JOIN lots l ON l.id = pl.lot_id "

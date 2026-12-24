@@ -93,7 +93,7 @@ class PurchaseScreen(QWidget):
 
         head.addWidget(QLabel("المورد"))
         self.supplier = SearchCombo()
-        self.supplier.setMinimumWidth(210)
+        self.supplier.setMinimumWidth(150)
         fill_combo(self.supplier, erp.suppliers_list(), lambda r: r["name"], keep_empty=True)
         head.addWidget(self.supplier)
         head.addWidget(QLabel("كود المورد"))
@@ -104,7 +104,7 @@ class PurchaseScreen(QWidget):
         head.addWidget(QLabel("المخزن اللي هتدخل فيه" if self.kind == "ready"
                              else "المصبغة اللي هيروح لها"))
         self.dest = SearchCombo()
-        self.dest.setMinimumWidth(180)
+        self.dest.setMinimumWidth(150)
         rows = erp.warehouses_list() if self.kind == "ready" else erp.dyehouses_list()
         fill_combo(self.dest, rows, lambda r: r["name"], keep_empty=True)
         head.addWidget(self.dest)
@@ -119,7 +119,7 @@ class PurchaseScreen(QWidget):
         head2.addWidget(self.serial)
         head2.addWidget(QLabel("ملاحظات"))
         self.notes = QLineEdit()
-        self.notes.setMinimumWidth(260)
+        self.notes.setMinimumWidth(150)
         head2.addWidget(self.notes)
         head2.addStretch(1)
         lay.addLayout(head2)
@@ -129,7 +129,7 @@ class PurchaseScreen(QWidget):
         line.setSpacing(8)
         line.addWidget(QLabel("الصنف"))
         self.product = SearchCombo()
-        self.product.setMinimumWidth(160)
+        self.product.setMinimumWidth(150)
         fill_combo(self.product, codes_svc.active("products"),
                    lambda r: r["name"], keep_empty=True)
         line.addWidget(self.product)
@@ -309,14 +309,14 @@ class PricingDialog(QDialog):
         super().__init__(parent)
         self.kind = kind
         self.setWindowTitle("تسعير أمر شراء")
-        self.setMinimumWidth(760)
+        self.setMinimumWidth(150)
         lay = QVBoxLayout(self)
         lay.setSpacing(10)
 
         top = QHBoxLayout()
         top.addWidget(QLabel("المستند"))
         self.doc = SearchCombo()
-        self.doc.setMinimumWidth(440)
+        self.doc.setMinimumWidth(150)
         for d in docs:
             label = (f"{d['sys_no']} / {d['serial'] or '—'} — {d['party']} — "
                      f"{qty(d['kilos'])} كيلو / {d['count_tops']} توب")

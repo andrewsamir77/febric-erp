@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel,
                                QTabWidget, QVBoxLayout, QWidget)
 
 
+from app.ui.flow import FlowLayout
 from app.ui.search_combo import SearchCombo
 from app.ui.errors import show_error
 from app import erp
@@ -64,7 +65,7 @@ class DyeReceiptScreen(QWidget):
         lay.setContentsMargins(0, 12, 0, 0)
         lay.setSpacing(10)
 
-        head = QHBoxLayout()
+        head = FlowLayout()
         head.setSpacing(8)
         self.date = date_edit()
         head.addWidget(QLabel("التاريخ"))
@@ -72,14 +73,14 @@ class DyeReceiptScreen(QWidget):
 
         head.addWidget(QLabel("المصبغة"))
         self.dyehouse = SearchCombo()
-        self.dyehouse.setMinimumWidth(190)
+        self.dyehouse.setMinimumWidth(150)
         fill_combo(self.dyehouse, erp.dyehouses_list(), lambda r: r["name"], keep_empty=True)
         self.dyehouse.currentIndexChanged.connect(self.load_lots)
         head.addWidget(self.dyehouse)
 
         head.addWidget(QLabel("المخزن"))
         self.warehouse = SearchCombo()
-        self.warehouse.setMinimumWidth(170)
+        self.warehouse.setMinimumWidth(150)
         fill_combo(self.warehouse, erp.warehouses_list(), lambda r: r["name"], keep_empty=True)
         head.addWidget(self.warehouse)
 
@@ -97,11 +98,11 @@ class DyeReceiptScreen(QWidget):
         head.addStretch(1)
         lay.addLayout(head)
 
-        line = QHBoxLayout()
+        line = FlowLayout()
         line.setSpacing(8)
         line.addWidget(QLabel("اللوط"))
         self.lot = SearchCombo()
-        self.lot.setMinimumWidth(320)
+        self.lot.setMinimumWidth(150)
         self.lot.currentIndexChanged.connect(self.show_lot)
         line.addWidget(self.lot)
         line.addWidget(QLabel("اللون بعد الصباغة"))
@@ -123,7 +124,7 @@ class DyeReceiptScreen(QWidget):
         line.addStretch(1)
         lay.addLayout(line)
 
-        line2 = QHBoxLayout()
+        line2 = FlowLayout()
         line2.setSpacing(8)
         line2.addWidget(QLabel("صباغة/كيلو"))
         self.dye_price = price_spin()
@@ -146,7 +147,7 @@ class DyeReceiptScreen(QWidget):
                            "صباغة/كيلو", "تعبئة/توب", "التكلفة", "سعر الكيلو"])
         lay.addWidget(self.grid, 1)
 
-        foot = QHBoxLayout()
+        foot = FlowLayout()
         self.btn_del = QPushButton("حذف السطر المحدد")
         self.btn_del.clicked.connect(self.del_line)
         foot.addWidget(self.btn_del)

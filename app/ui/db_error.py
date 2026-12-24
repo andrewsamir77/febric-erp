@@ -22,7 +22,7 @@ class StartupErrorDialog(QDialog):
         super().__init__(parent)
         self.detail = detail
         self.setWindowTitle(title)
-        self.setMinimumWidth(660)
+        self.setMinimumWidth(150)
         lay = QVBoxLayout(self)
         lay.setContentsMargins(24, 20, 24, 18)
         lay.setSpacing(10)

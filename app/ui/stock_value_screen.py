@@ -40,7 +40,7 @@ class StockValueScreen(QWidget):
         top = QHBoxLayout()
         top.addWidget(QLabel("المخزن"))
         self.warehouse = SearchCombo()
-        self.warehouse.setMinimumWidth(200)
+        self.warehouse.setMinimumWidth(150)
         fill_combo(self.warehouse, stock_value.warehouses(), lambda r: r["name"],
                    keep_empty=True)
         self.warehouse.currentIndexChanged.connect(self.refresh)
@@ -55,8 +55,11 @@ class StockValueScreen(QWidget):
         lay.addLayout(top)
 
         split = QSplitter(Qt.Orientation.Vertical)
-        self.grid = table(["اللوط", "الصنف", "اللون", "الحالة", "المخزن",
-                           "كيلو", "عدد", "تكلفة الكيلو", "القيمة"])
+        heads = ["اللوط", "الصنف", "الحالة", "المخزن", "كيلو", "عدد",
+                 "تكلفة الكيلو", "القيمة"]
+        if self.stage != "raw":
+            heads.insert(2, "اللون")
+        self.grid = table(heads)
         self.grid.itemSelectionChanged.connect(self.show_movements)
         split.addWidget(self.grid)
 
@@ -87,10 +90,12 @@ class StockValueScreen(QWidget):
             self.move_cap.setText(f"تعذر تحميل البيانات: {ex}")
         self.grid.setRowCount(len(self.rows))
         for i, r in enumerate(self.rows):
-            vals = [r["lot_no"], r["product"], r["color"] or "—",
+            vals = [r["lot_no"], r["product"],
                     STAGE_AR.get(r["stage"], r["stage"]),
                     r["warehouse"] or "—", qty(r["kilos"]), r["count_tops"] or 0,
                     money(r["cost_per_kg"]), money(r["value"])]
+            if self.stage != "raw":
+                vals.insert(2, r["color"] or "—")
             for j, v in enumerate(vals):
                 self.grid.setItem(i, j, self._item(v))
         if self.see_prices:

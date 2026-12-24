@@ -99,7 +99,7 @@ def sales_detail_by_customer(start, end):
     rows = db.query(
         "SELECT i.doc_date, i.sys_no, i.serial, cu.name AS customer, "
         "COALESCE(r.name, '—') AS rep, pr.name AS product, "
-        "COALESCE(c.name, '—') AS color, l.lot_no, sl.kilos, sl.count_tops, "
+        "COALESCE(CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END, '—') AS color, l.lot_no, sl.kilos, sl.count_tops, "
         "sl.price, (sl.kilos * sl.price) AS total "
         "FROM sales_invoices i JOIN sales_invoice_lines sl ON sl.doc_id = i.id "
         "JOIN customers cu ON cu.id = i.customer_id "
@@ -187,7 +187,7 @@ def sales_summary_by_customer(start, end, net=True):
 def customer_returns(start, end):
     rows = db.query(
         "SELECT rc.doc_date, rc.sys_no, rc.serial, cu.name AS customer, "
-        "w.name AS warehouse, pr.name AS product, COALESCE(c.name, '—') AS color, "
+        "w.name AS warehouse, pr.name AS product, COALESCE(CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END, '—') AS color, "
         "l.lot_no, rl.kilos, rl.count_tops, rl.price, rl.total "
         "FROM returns_customer rc JOIN return_customer_lines rl ON rl.doc_id = rc.id "
         "JOIN customers cu ON cu.id = rc.customer_id "
@@ -257,7 +257,7 @@ def supplier_returns(start, end, kind=None):
     rows = db.query(
         "SELECT rs.doc_date, rs.sys_no, rs.serial, rs.kind, s.name AS supplier, "
         "COALESCE(w.name, 'مصبغة: ' || d.name, '—') AS place, "
-        "pr.name AS product, COALESCE(c.name, '—') AS color, l.lot_no, "
+        "pr.name AS product, COALESCE(CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END, '—') AS color, l.lot_no, "
         "rl.kilos, rl.count_tops, rl.price, rl.total "
         "FROM returns_supplier rs "
         "JOIN return_supplier_lines rl ON rl.doc_id = rs.id "

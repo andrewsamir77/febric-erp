@@ -71,7 +71,7 @@ class SalesScreen(QWidget):
         # العميل: تختار من القايمة أو تكتب اسم جديد — الجديد بيتسجل وقت الحفظ
         self.customer = SearchCombo(allow_new=True,
                                     placeholder="اختار أو اكتب اسم عميل جديد")
-        self.customer.setMinimumWidth(220)
+        self.customer.setMinimumWidth(150)
         self.customer.setToolTip(
             "اكتب اسم العميل. لو مش متسجل بيتسجل أوتوماتيك بكوده وقت الحفظ، "
             "وتقدر تكمل بياناته بعدين من شاشة العملاء.")
@@ -106,7 +106,7 @@ class SalesScreen(QWidget):
         head2.setSpacing(8)
         head2.addWidget(QLabel("المخزن اللي هتخرج منه"))
         self.warehouse = SearchCombo()
-        self.warehouse.setMinimumWidth(190)
+        self.warehouse.setMinimumWidth(150)
         fill_combo(self.warehouse, erp.warehouses_list(), lambda r: r["name"],
                    keep_empty=True)
         self.warehouse.currentIndexChanged.connect(self.load_lots)
@@ -117,7 +117,7 @@ class SalesScreen(QWidget):
         head2.addWidget(self.serial)
         head2.addWidget(QLabel("ملاحظات"))
         self.notes = QLineEdit()
-        self.notes.setMinimumWidth(240)
+        self.notes.setMinimumWidth(150)
         head2.addWidget(self.notes)
         head2.addStretch(1)
         lay.addLayout(head2)

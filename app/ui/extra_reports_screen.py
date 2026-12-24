@@ -37,7 +37,7 @@ class ExtraReportsScreen(QWidget):
         top.setSpacing(8)
         top.addWidget(QLabel("التقرير"))
         self.report = SearchCombo()
-        self.report.setMinimumWidth(220)
+        self.report.setMinimumWidth(150)
         for key, title, _fn in (list(rp.REPORTS) + list(rp2.REPORTS2)
                                 + list(rp3.REPORTS3)):
             self.report.addItem(title, key)
@@ -73,7 +73,7 @@ class ExtraReportsScreen(QWidget):
         self.filter_label = QLabel("")
         top.addWidget(self.filter_label)
         self.filter = SearchCombo()
-        self.filter.setMinimumWidth(200)
+        self.filter.setMinimumWidth(150)
         top.addWidget(self.filter)
 
         btn = QPushButton("عرض التقرير")

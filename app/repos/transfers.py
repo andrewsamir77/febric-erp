@@ -38,7 +38,7 @@ def lots_in_warehouse(warehouse_id):
     if not warehouse_id:
         return []
     return db.query(
-        "SELECT l.id, l.lot_no, l.stage, p.name AS product, c.name AS color, "
+        "SELECT l.id, l.lot_no, l.stage, p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, "
         "b.kilos AS kilos_available, b.count_tops AS count_available, l.cost_per_kg "
         "FROM stock_balances b JOIN lots l ON l.id = b.lot_id "
         "JOIN products p ON p.id = l.product_id "
@@ -72,7 +72,7 @@ def docs(limit=200):
 def lines(doc_id):
     return db.query(
         "SELECT sl.lot_no AS lot_from, nl.lot_no AS lot_to, p.name AS product, "
-        "c.name AS color, tl.kilos, tl.count_tops, nl.cost_per_kg "
+        "CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, tl.kilos, tl.count_tops, nl.cost_per_kg "
         "FROM transfer_lines tl JOIN lots sl ON sl.id = tl.lot_id "
         "JOIN lots nl ON nl.id = tl.new_lot_id JOIN products p ON p.id = sl.product_id "
         "LEFT JOIN colors c ON c.id = sl.color_id WHERE tl.doc_id = %s ORDER BY tl.id",
@@ -101,7 +101,7 @@ def raw_lots_at_dyehouse(dyehouse_id):
     if not dyehouse_id:
         return []
     return db.query(
-        "SELECT l.id, l.lot_no, p.name AS product, c.name AS color, "
+        "SELECT l.id, l.lot_no, p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, "
         "l.kilos, l.count_tops, l.cost_per_kg "
         "FROM lots l JOIN products p ON p.id = l.product_id "
         "LEFT JOIN colors c ON c.id = l.color_id "
@@ -122,7 +122,7 @@ def dye_docs(limit=200):
 
 def dye_lines(doc_id):
     return db.query(
-        "SELECT l.lot_no, p.name AS product, c.name AS color, tl.kilos, tl.count_tops "
+        "SELECT l.lot_no, p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, tl.kilos, tl.count_tops "
         "FROM dye_transfer_lines tl JOIN lots l ON l.id = tl.lot_id "
         "JOIN products p ON p.id = l.product_id "
         "LEFT JOIN colors c ON c.id = l.color_id WHERE tl.doc_id = %s ORDER BY tl.id",
@@ -132,7 +132,7 @@ def dye_lines(doc_id):
 def dye_transfers_for(dyehouse_id):
     return db.query(
         "SELECT t.doc_date, t.sys_no, t.serial, df.name AS from_dh, dt.name AS to_dh, "
-        "l.lot_no, p.name AS product, c.name AS color, tl.kilos, tl.count_tops "
+        "l.lot_no, p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, tl.kilos, tl.count_tops "
         "FROM dye_transfers t JOIN dye_transfer_lines tl ON tl.doc_id = t.id "
         "JOIN dyehouses df ON df.id = t.from_dyehouse_id "
         "JOIN dyehouses dt ON dt.id = t.to_dyehouse_id "

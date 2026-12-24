@@ -19,7 +19,7 @@ ACCT_REVALUATION = "5160"
 
 def lots_for_revaluation(warehouse_id=None):
     """اللوطات اللي ليها رصيد حالي (اختياري: في مخزن معيّن) بتكلفتها الحالية."""
-    sql = ("SELECT l.id, l.lot_no, p.name AS product, c.name AS color, "
+    sql = ("SELECT l.id, l.lot_no, p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, "
            "l.cost_per_kg, COALESCE(sum(sb.kilos), 0) AS kilos "
            "FROM lots l JOIN products p ON p.id = l.product_id "
            "LEFT JOIN colors c ON c.id = l.color_id "

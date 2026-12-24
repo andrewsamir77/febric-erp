@@ -19,9 +19,10 @@ SECTION_RAW = "مخزن الخام"
 SECTION_READY = "مخزن الجاهز"
 SECTION_PLAN = "التخطيط"
 SECTION_REPORTS = "التقارير"
+SECTION_OPENING = "الأرصدة الافتتاحية"
 
 SECTION_ORDER = [SECTION_SETTINGS, SECTION_CODES, SECTION_RAW,
-                 SECTION_READY, SECTION_PLAN, SECTION_REPORTS]
+                 SECTION_READY, SECTION_OPENING, SECTION_PLAN, SECTION_REPORTS]
 
 # وصف كل قسم في الشاشة الرئيسية
 SECTION_INFO = {
@@ -29,6 +30,7 @@ SECTION_INFO = {
     SECTION_CODES: "كل التكويد من هنا: أصناف وألوان، عملاء، موردين، مخازن، مصابغ، فروع، مناديب، خزائن، شركاء.",
     SECTION_RAW: "الخام: أمر الشراء، المرتجع، التحويل، التسوية، إعادة التقييم، البيع، وتقارير رصيده.",
     SECTION_READY: "الجاهز: أمر الشراء، استلام المصبغة، تحديث التجهيز، البيع، وتقارير رصيده.",
+    SECTION_OPENING: "أرصدة أول المدة: مخزون جاهز وخام، ومديونيات العملاء والموردين والمصابغ والخزائن والشركاء.",
     SECTION_PLAN: "تخطيط الأوامر والعينات.",
     SECTION_REPORTS: "القوائم المالية والكشوف وتقارير المخزون.",
 }
@@ -78,7 +80,7 @@ SCREENS = [
     Screen('cheques', 'الشيكات', SECTION_SETTINGS, None, True,
            'متابعة الشيكات: تحصيل / تظهير لمورد / ارتداد، وتنبيه الاستحقاق',
            ),
-    Screen('opening', 'الأرصدة الافتتاحية', SECTION_SETTINGS, None, True,
+    Screen('opening', 'الأرصدة الافتتاحية', SECTION_OPENING, None, True,
            'مخزون جاهز وخام عند المصابغ وأرصدة العملاء والموردين والمصابغ والخزائن',
            ),
     Screen('products_colors', 'المنتجات والألوان', SECTION_CODES, 1, True,
@@ -218,7 +220,9 @@ NAV = [
         ("", ["settings", "users_admin", "import"]),
         ("الخزينة والمصروفات", ["receipts", "payments", "expenses",
                                 "partner_withdrawals", "cheques"]),
-        ("الأرصدة الافتتاحية", ["opening"]),
+    ]),
+    (SECTION_OPENING, [
+        ("", ["opening"]),
     ]),
     (SECTION_CODES, [
         ("الأصناف والأطراف", ["products_colors", "suppliers", "customers",
@@ -230,7 +234,7 @@ NAV = [
         ("الحركة", ["po_raw", "ret_supplier_raw", "raw_finishing",
                     "stock_adjustment",
                     "transfer_wh", "sales_invoice", "ret_customer",
-                    "stock_revaluation", "lot_edit", "opening"]),
+                    "stock_revaluation", "lot_edit"]),
         ("التسعير", ["pricing_raw"]),
         ("الرصيد والتقارير", ["stock_lot_raw", "stock_total_raw",
                              "stock_value_raw"]),
@@ -239,7 +243,7 @@ NAV = [
         ("الحركة", ["po_ready", "ret_supplier_ready", "dye_receipt",
                     "dye_update", "sales_invoice",
                     "ret_customer", "stock_adjustment", "transfer_wh",
-                    "transfer_dye", "stock_revaluation", "opening"]),
+                    "transfer_dye", "stock_revaluation"]),
         ("التسعير", ["pricing_ready", "pricing_dye"]),
         ("الرصيد والتقارير", ["stock_lot_ready", "stock_total_ready",
                              "stock_value_ready"]),

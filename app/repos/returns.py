@@ -65,7 +65,7 @@ def lots_for_supplier_return(kind, supplier_id, place_id=None):
         return []
     if kind == "ready":
         sql = ("SELECT l.id, l.lot_no, l.stage, b.warehouse_id, p.name AS product, "
-               "c.name AS color, b.kilos AS kilos_available, "
+               "CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, b.kilos AS kilos_available, "
                "b.count_tops AS count_available, l.kilos_available AS lot_total, "
                "l.cost_per_kg "
                "FROM lots l JOIN stock_balances b ON b.lot_id = l.id "
@@ -79,7 +79,7 @@ def lots_for_supplier_return(kind, supplier_id, place_id=None):
             params.append(place_id)
         return db.query(sql + " ORDER BY l.id", tuple(params))
     sql = ("SELECT l.id, l.lot_no, l.stage, l.dyehouse_id, p.name AS product, "
-           "c.name AS color, l.kilos - COALESCE(r.k, 0) AS sent_kilos, "
+           "CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, l.kilos - COALESCE(r.k, 0) AS sent_kilos, "
            "l.count_tops - COALESCE(r.c, 0) AS sent_count, l.cost_per_kg "
            "FROM lots l JOIN products p ON p.id = l.product_id "
            "LEFT JOIN colors c ON c.id = l.color_id "
@@ -98,7 +98,7 @@ def lots_for_customer_return(customer_id):
     if not customer_id:
         return []
     rows = db.query(
-        "SELECT l.id, l.lot_no, l.stage, p.name AS product, c.name AS color, "
+        "SELECT l.id, l.lot_no, l.stage, p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, "
         "l.cost_per_kg, w.name AS warehouse, "
         "SUM(sl.kilos) AS sold_kilos, SUM(sl.count_tops) AS sold_count, "
         "COALESCE((SELECT SUM(rl.kilos) FROM return_customer_lines rl "
@@ -160,7 +160,7 @@ def supplier_docs(kind, limit=200):
 
 def supplier_lines(doc_id):
     return db.query(
-        "SELECT l.lot_no, p.name AS product, c.name AS color, rl.kilos, rl.count_tops, "
+        "SELECT l.lot_no, p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, rl.kilos, rl.count_tops, "
         "rl.price, rl.total FROM return_supplier_lines rl "
         "JOIN lots l ON l.id = rl.lot_id JOIN products p ON p.id = l.product_id "
         "LEFT JOIN colors c ON c.id = l.color_id WHERE rl.doc_id = %s ORDER BY rl.id",
@@ -183,7 +183,7 @@ def customer_docs(limit=200):
 
 def customer_lines(doc_id):
     return db.query(
-        "SELECT l.lot_no, p.name AS product, c.name AS color, rl.kilos, rl.count_tops, "
+        "SELECT l.lot_no, p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, rl.kilos, rl.count_tops, "
         "rl.price, rl.total FROM return_customer_lines rl "
         "JOIN lots l ON l.id = rl.lot_id JOIN products p ON p.id = l.product_id "
         "LEFT JOIN colors c ON c.id = l.color_id WHERE rl.doc_id = %s ORDER BY rl.id",

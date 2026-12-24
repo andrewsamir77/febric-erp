@@ -32,7 +32,7 @@ def dyehouse_statement(dyehouse_id):
     sent = db.query(
         "SELECT * FROM ("
         "  SELECT p.doc_date, p.sys_no, p.serial, l.lot_no, pr.name AS product, "
-        "         c.name AS color, l.kilos, l.count_tops, l.stage, l.received, "
+        "         CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, l.kilos, l.count_tops, l.stage, l.received, "
         "         l.dyehouse_id AS cur_dh, p.status, 1 AS ord "
         "  FROM purchases p JOIN purchase_lines pl ON pl.doc_id = p.id "
         "  JOIN lots l ON l.id = pl.lot_id JOIN products pr ON pr.id = l.product_id "
@@ -48,7 +48,7 @@ def dyehouse_statement(dyehouse_id):
         ") t ORDER BY doc_date, ord, sys_no, lot_no", (dyehouse_id, dyehouse_id))
     received = db.query(
         "SELECT r.doc_date, r.sys_no, r.serial, l.lot_no, pr.name AS product, "
-        "c.name AS color, rl.raw_kilos, rl.finished_kilos, rl.count_tops, "
+        "CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, rl.raw_kilos, rl.finished_kilos, rl.count_tops, "
         "rl.dye_price, rl.pack_price, rl.total_cost, rl.cost_per_kg, w.name AS warehouse, "
         "r.status "
         "FROM dye_receipts r JOIN dye_receipt_lines rl ON rl.doc_id = r.id "
@@ -57,7 +57,7 @@ def dyehouse_statement(dyehouse_id):
         "WHERE r.dyehouse_id = %s AND r.priced = TRUE "
         "ORDER BY r.doc_date, r.sys_no, rl.id", (dyehouse_id,))
     pending = db.query(
-        "SELECT l.lot_no, pr.name AS product, c.name AS color, l.kilos, l.count_tops "
+        "SELECT l.lot_no, pr.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, l.kilos, l.count_tops "
         "FROM lots l JOIN products pr ON pr.id = l.product_id "
         "LEFT JOIN colors c ON c.id = l.color_id "
         "WHERE l.dyehouse_id = %s AND l.stage = 'raw' AND l.status = 'active' "
@@ -107,7 +107,7 @@ def warehouse_movements(warehouse_id):
     return db.query(
         "SELECT * FROM ("
         "  SELECT p.doc_date AS doc_date, 'شراء جاهز' AS kind, p.sys_no AS sys_no, "
-        "         l.lot_no, pr.name AS product, c.name AS color, p.status, "
+        "         l.lot_no, pr.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, p.status, "
         "         pl.kilos AS k_in, 0::numeric AS k_out, pl.count_tops AS t_in, "
         "         0 AS t_out, 1 AS ord "
         "  FROM purchases p JOIN purchase_lines pl ON pl.doc_id = p.id "

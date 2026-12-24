@@ -107,10 +107,12 @@ except BusinessError as ex:
     check("تعديل بيانات اللوط بيرفض لون على لوط خام", "خام" in str(ex), str(ex)[:60])
 
 # ---------- 7) ترقية 028 بتنضّف القديم ----------
+db.query("ALTER TABLE lots DROP CONSTRAINT IF EXISTS lots_raw_no_color")
 db.query("UPDATE lots SET color_id = 3 WHERE id = %s", (L3,))
 d = dye.create_dye_receipt(TODAY, 1, 1, "D-ACC3", "", [
     {"lot_id": L3, "raw_kilos": 50, "finished_kilos": 30, "count_tops": 5,
      "color_id": 3}])
+db.query("ALTER TABLE lots DROP CONSTRAINT IF EXISTS lots_raw_no_color")
 db.query("UPDATE lots SET color_id = 3 WHERE id = %s", (L3,))   # زي البيانات القديمة
 db.query("UPDATE dye_receipt_lines SET color_id = NULL WHERE doc_id = %s",
          (d["doc_id"],))
@@ -123,6 +125,15 @@ check("الترقية شالت اللون من اللوط الخام", lot_row(L
 back = db.query("SELECT color_id FROM dye_receipt_lines WHERE doc_id = %s",
                 (d["doc_id"],))[0]
 check("والترقية نقلت اللون لسطر الاستلام", back["color_id"] == 3, back["color_id"])
+db.query(open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                           "app", "migrations", "029_raw_lot_no_color.sql"),
+              encoding="utf-8").read())
+try:
+    db.query("UPDATE lots SET color_id = 3 WHERE id = %s", (L3,))
+    check("قاعدة البيانات بترفض لون على لوط خام", False)
+except Exception as ex:
+    check("قاعدة البيانات بترفض لون على لوط خام", "lots_raw_no_color" in str(ex),
+          str(ex)[:60])
 
 # ---------- تنظيف ----------
 db.query("DELETE FROM dye_receipt_lines WHERE doc_id IN (%s,%s,%s)",

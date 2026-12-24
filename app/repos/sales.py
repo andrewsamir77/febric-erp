@@ -47,7 +47,7 @@ def lots_for_sale(warehouse_id):
         "SELECT l.id, l.lot_no, b.kilos AS kilos_available, "
         "b.count_tops AS count_available, l.kilos_available AS lot_total, "
         "l.cost_per_kg, l.stage, b.warehouse_id, p.name AS product, "
-        "c.name AS color, w.name AS warehouse "
+        "CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, w.name AS warehouse "
         "FROM stock_balances b JOIN lots l ON l.id = b.lot_id "
         "JOIN products p ON p.id = l.product_id "
         "LEFT JOIN colors c ON c.id = l.color_id "
@@ -74,7 +74,7 @@ def docs(limit=200):
 def lines(doc_id):
     return db.query(
         "SELECT l.id, l.kilos, l.count_tops, l.price, l.kilos * l.price AS total, "
-        "lt.lot_no, p.name AS product, c.name AS color, l.lot_id, l.warehouse_id "
+        "lt.lot_no, p.name AS product, CASE WHEN lt.stage = 'raw' THEN NULL ELSE c.name END AS color, l.lot_id, l.warehouse_id "
         "FROM sales_invoice_lines l JOIN lots lt ON lt.id = l.lot_id "
         "JOIN products p ON p.id = lt.product_id "
         "LEFT JOIN colors c ON c.id = lt.color_id "

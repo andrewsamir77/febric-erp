@@ -1,10 +1,10 @@
 """النافذة الرئيسية: هيدر + قايمة جانبية بالأقسام + الشاشة الرئيسية."""
 
 from PySide6.QtCore import QDate, QSize, Qt, Signal
-from PySide6.QtGui import QFont
+from PySide6.QtGui import QFont, QGuiApplication
 from PySide6.QtWidgets import (QFrame, QHBoxLayout, QLabel, QMainWindow,
-                               QPushButton, QStackedWidget, QTreeWidget,
-                               QTreeWidgetItem, QVBoxLayout, QWidget)
+                               QPushButton, QScrollArea, QStackedWidget,
+                               QTreeWidget, QTreeWidgetItem, QVBoxLayout, QWidget)
 
 from app.screens import (APP_NAME, APP_TAGLINE, BY_KEY, SCREENS,
                          nav_sections)
@@ -58,7 +58,7 @@ class MainWindow(QMainWindow):
         self.setWindowTitle(
             f"{APP_NAME} — {session.full_name or session.username} "
             f"({session.role_name}){_suffix}")
-        self.resize(1280, 800)
+        self.fit_to_screen()
 
         body = QWidget()
         body.setObjectName("Body")
@@ -80,11 +80,12 @@ class MainWindow(QMainWindow):
         self.statusBar().showMessage(
             f"متصل بالسيرفر — {session.username} / {session.role_name}")
 
-        self.keys, self.pages = [], {}
+        self.keys, self.pages, self.areas = [], {}, {}
         self.home = HomePage(session)
         self.home.open_screen.connect(self.open_screen)
         self.pages[HOME_KEY] = self.home
-        self.stack.addWidget(self.home)
+        self.areas[HOME_KEY] = self._scrolled(self.home)
+        self.stack.addWidget(self.areas[HOME_KEY])
         self.keys.append(HOME_KEY)
         self.nav.setCurrentItem(self.key_items[HOME_KEY][0])
 
@@ -222,13 +223,33 @@ class MainWindow(QMainWindow):
             return
         self.show_key(key)
 
+    def fit_to_screen(self):
+        """البرنامج بيفتح على قد الشاشة — ما يبقاش أوسع منها ولا أطول."""
+        avail = QGuiApplication.primaryScreen().availableGeometry()
+        w = min(1280, max(960, avail.width() - 16))
+        h = min(820, max(600, avail.height() - 48))
+        self.resize(w, h)
+        self.setMinimumSize(min(960, w), min(600, h))
+
     def show_key(self, key):
         if key not in self.pages:
             self.pages[key] = self.build(key)
-            self.stack.addWidget(self.pages[key])
+            self.areas[key] = self._scrolled(self.pages[key])
+            self.stack.addWidget(self.areas[key])
         elif hasattr(self.pages[key], "refresh"):
             self.pages[key].refresh()
-        self.stack.setCurrentWidget(self.pages[key])
+        self.stack.setCurrentWidget(self.areas.get(key, self.pages[key]))
+
+    def _scrolled(self, page):
+        """كل شاشة جوه منطقة تمرير: لو ضاقت الشاشة بيتعمل شريط تمرير
+        بدل ما الكلام يتقص أو النافذة تتوسّع أكتر من الشاشة."""
+        area = QScrollArea()
+        area.setWidgetResizable(True)
+        area.setFrameShape(QFrame.Shape.NoFrame)
+        area.setWidget(page)
+        area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        area.setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAsNeeded)
+        return area
 
     def open_screen_with(self, key, payload):
         """فتح شاشة ومعاها بيانات (تحويل أمر تخطيط لفاتورة بيع)."""
