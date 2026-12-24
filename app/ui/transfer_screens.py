@@ -18,9 +18,11 @@ from app.ui.purchase_screen import count_spin, kilos_spin
 
 
 class WarehouseTransferScreen(QWidget):
-    def __init__(self, session):
+    def __init__(self, session, title="تحويل بين المخازن",
+                 subtitle="نقل لوط أو جزء منه بين مخزنين بنفس التكلفة"):
         super().__init__()
         self.session = session
+        self.title, self.subtitle = title, subtitle
         self.can_edit = session.can_edit("transfer_wh")
         self.lines, self.lots = [], []
 
@@ -44,7 +46,7 @@ class WarehouseTransferScreen(QWidget):
              ("cpk", "cost_per_kg", lambda v, r: money(v))],
             load_docs=returns.transfer_docs,
             load_lines=returns.transfer_lines,
-            print_title="تحويل بين المخازن")
+            print_title=self.title)
         self.tabs.addTab(self.history, "التحويلات السابقة")
         self.history.refresh()
 
@@ -53,6 +55,13 @@ class WarehouseTransferScreen(QWidget):
         lay = QVBoxLayout(page)
         lay.setContentsMargins(0, 12, 0, 0)
         lay.setSpacing(10)
+        head = QLabel(self.title)
+        head.setObjectName("PageTitle")
+        lay.addWidget(head)
+        sub = QLabel(self.subtitle)
+        sub.setObjectName("Hint")
+        sub.setWordWrap(True)
+        lay.addWidget(sub)
 
         head = QHBoxLayout()
         head.setSpacing(8)
@@ -228,9 +237,11 @@ class WarehouseTransferScreen(QWidget):
 
 
 class DyeTransferScreen(QWidget):
-    def __init__(self, session):
+    def __init__(self, session, title="تحويل بين المصابغ",
+                 subtitle="نقل لوط خام من مصبغة لمصبغة قبل الاستلام"):
         super().__init__()
         self.session = session
+        self.title, self.subtitle = title, subtitle
         self.can_edit = session.can_edit("transfer_dye")
         self.lines, self.lots = [], []
 
@@ -253,7 +264,7 @@ class DyeTransferScreen(QWidget):
              ("count", "count_tops", lambda v, r: v)],
             load_docs=returns.dye_transfer_docs,
             load_lines=returns.dye_transfer_lines,
-            print_title="تحويل بين المصابغ")
+            print_title=self.title)
         self.tabs.addTab(self.history, "التحويلات السابقة")
         self.history.refresh()
 
@@ -262,6 +273,13 @@ class DyeTransferScreen(QWidget):
         lay = QVBoxLayout(page)
         lay.setContentsMargins(0, 12, 0, 0)
         lay.setSpacing(10)
+        head = QLabel(self.title)
+        head.setObjectName("PageTitle")
+        lay.addWidget(head)
+        sub = QLabel(self.subtitle)
+        sub.setObjectName("Hint")
+        sub.setWordWrap(True)
+        lay.addWidget(sub)
 
         head = QHBoxLayout()
         head.setSpacing(8)

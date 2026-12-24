@@ -360,7 +360,9 @@ class MainWindow(QMainWindow):
             return RevaluationScreen(self.session)
         if key == "raw_finishing":
             from app.ui.transfer_screens import DyeTransferScreen as _RawTransfer
-            return _RawTransfer(self.session)
+            return _RawTransfer(
+                self.session, title="تحويل الخام لاستكمال التجهيز",
+                subtitle="نقل لوط خام من مصبغة أو جهة تجهيز لجهة تانية قبل الاستلام")
         if key == "dye_update":
             from app.ui.small_ops_screens import DyeUpdateScreen
             return DyeUpdateScreen(self.session)

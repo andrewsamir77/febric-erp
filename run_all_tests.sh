@@ -44,6 +44,7 @@ SUITES=(
   "test_return_value.py:fabric_rv"
   "test_sale_price.py:fabric_sp"
   "test_text_fit.py:fabric_tf"
+  "test_routes.py:fabric_rt"
   "test_quick_customer.py:fabric_qc"
   "test_layout.py:fabric_lay"
   "test_transfer_ui.py:fabric_tui"
