@@ -91,10 +91,11 @@ table(["Term", "Meaning in the system"], [
 
 # 3
 h2("3. Users, roles, permissions and price visibility")
-p("Every user belongs to a role. A role carries, for each screen, four separate rights: view " + ar("يشوف") +
-  ", inquire " + ar("يستعلم") + ", add " + ar("يضيف") + ", edit " + ar("يعدّل") + " and cancel " + ar("يلغي") +
-  ". A user without the view right does not see the screen in the navigation tree at all; a user with view but "
-  "not add can open the screen and read, but save, add-line and delete are disabled.")
+p("Every user belongs to a role. A role decides, for each screen, whether the screen is visible at all, and "
+  "carries four separate rights on it: inquire " + ar("يستعلم") + ", add " + ar("يضيف") + ", edit "
+  + ar("يعدّل") + " and cancel " + ar("يلغي") + ". A user without the right to see the screen does not find it in "
+  "the navigation tree at all; a user who can see it but cannot add can open the screen and read, but save, "
+  "add-line and delete are disabled.")
 p("Two role-level flags exist beyond the per-screen rights:")
 ul(["<b>Administrator</b> " + ar("مدير") + ": sees every screen and every price.",
     "<b>Sees prices</b> " + ar("يشوف الأسعار") + ": without it, prices are removed from grids, statements and "
@@ -111,8 +112,9 @@ ul(["<b>Automatic number</b> " + ar("الرقم الآلي") + ": allocated from
     "saving time, so two users saving at the same instant cannot receive the same number.",
     "<b>External number</b> " + ar("رقم الإذن") + " / " + ar("رقم المستند") + ": free text for the supplier's or "
     "dyehouse's own reference. Not unique, not used for sequencing.",
-    "<b>Posting</b>: saving a document posts its stock movement and its accounting entry inside one transaction. "
-    "If any part fails, nothing is written.",
+    "<b>Posting</b>: saving a priced document posts its stock movement and its accounting entry inside one "
+    "transaction. If any part fails, nothing is written. A document saved without prices posts neither stock nor "
+    "entry until it is priced (section 7.1).",
     "<b>Editing and cancelling</b>: an existing document is reversed and re-posted; the original entry is never "
     "overwritten. Every posting writes a version snapshot and an audit record (user, time, document, action).",
     "<b>Period lock</b> " + ar("تاريخ القفل") + ": a date in settings. Any document dated on or before it is "
@@ -221,7 +223,7 @@ table(["Pricing screen", "What it prices", "What it writes"], [
      "have no selling price yet", "Two numbers per line: cost per kilo (read-only once set) and the selling price "
      "the owner types"],
     ["Dyehouse pricing " + ar("تسعير المصابغ"), "Saved dye receipts with no dyeing or packing rate",
-     "Dyeing and packing rate per piece; the lot cost per kilo is recomputed"],
+     "A dyeing rate per kilo and a packing rate per piece; the lot cost per kilo is recomputed"],
 ])
 p("An unpriced document posts nothing: no stock movement, no accounting entry, and the lot is not yet in the "
   "warehouse. The lot becomes visible when the document is priced.")
@@ -229,13 +231,19 @@ h3("7.2 How the cost per kilo accumulates")
 p("The cost per kilo is never typed by the owner. It is built from every cost the lot carries, divided by the "
   "finished kilos:")
 ul(["raw purchase cost = raw kilos × raw cost per kilo;",
-    "+ dyeing cost = pieces × dyeing rate per piece;",
+    "+ dyeing cost = raw kilos × dyeing rate per kilo, one all-inclusive rate covering every stage of the "
+    "dyeing;",
     "+ packing cost = pieces × packing rate per piece;",
     "+ any further preparation or addition added later through " + ar("تحديث الإضافات والتجهيز") + ";",
     "÷ finished kilos after the dyehouse loss."])
+p("The dye receipt also asks whether the lot is received on the raw kilos or on the finished kilos after "
+  "dyeing. Choosing the finished kilos is what makes the loss visible: the same total is divided by the smaller "
+  "finished weight, so the cost per kilo rises. The dyeing rate itself is always charged on the raw kilos; the "
+  "choice changes the finished kilos and therefore the divisor, not the quantity the rate is applied to.")
 p("If a cost is added after the lot has entered the warehouse, the receipt is reversed and re-posted with the new "
   "total, and the lot's cost per kilo is updated. The cost never stays frozen at the receipt figure; an automated "
-  "test asserts this.")
+  "test asserts this. Section 12 states the accounting consequence of adding a cost after part of the lot has "
+  "already been sold.")
 h3("7.3 Selling price and profit")
 p("The selling price per kilo is a second, separate number on the lot, set by the owner in ready pricing, and it "
   "is what the sales invoice and the customer return use. Profit on a sale is revenue at the selling price minus "
@@ -293,7 +301,8 @@ table(["Screen", "Purpose and key fields", "Refusals"], [
     ["Supplier return, ready " + ar("مرتجع للمورد — جاهز"), "Returns finished fabric to the supplier. The cost per "
      "kilo is shown read-only from the lot; value = kilos × that cost.", "Quantity above available"],
     ["Dye receipt " + ar("استلام من المصبغة"), "Receives a lot back from the dyehouse. Date, dyehouse, warehouse, "
-     "external number, notes, lot, raw kilos, finished kilos, pieces, colour. Cost is computed.",
+     "external number, notes, whether it is received on the raw kilos or on the finished kilos, lot, raw kilos, "
+     "finished kilos, pieces, colour. Cost is computed.",
      "Finished > raw, raw lot not priced, colour required"],
     ["Dye update " + ar("تحديث الإضافات والتجهيز"), "Adds packing, additions or finishing cost to a priced receipt; "
      "reverses and re-posts the entry and updates the lot cost.",
@@ -346,34 +355,36 @@ table(["Step", "Document", "Quantity", "Money", "Stock effect", "Entry"], [
     ["2", "Raw pricing", "—", "50.00/kg → 5,000.00", "100 kg at dyehouse D", "Dr 1310 5,000 / Cr 2100-A 5,000"],
     ["3", "Dyehouse transfer", "100 kg", "—", "lot reassigned to dyehouse D2", "none"],
     ["4", "Dye receipt, 90 kg finished, 9 pieces", "−100 raw, +90 finished",
-     "5,000 + 9×20 dyeing 180 + 9×10 packing 90 = 5,270.00", "90 kg and 9 pieces in warehouse 1",
-     "Dr 1300 5,270 / Cr 1310 5,000 / Cr 2200-D2 270"],
-    ["5", "Cost per kilo after receipt", "—", "5,270 ÷ 90 = 58.5556", "—", "—"],
-    ["6", "Dye update, finishing 900", "—", "6,170.00 → 68.5556/kg", "no quantity change",
-     "receipt reversed and re-posted: Dr 1300 6,170 / Cr 1310 5,000 / Cr 2200-D2 1,170"],
-    ["7", "Ready pricing", "—", "cost 68.5556 computed, selling price typed 120.00", "—", "—"],
+     "5,000 + 100×20 dyeing 2,000 + 9×10 packing 90 = 7,090.00", "90 kg and 9 pieces in warehouse 1",
+     "Dr 1300 7,090 / Cr 1310 5,000 / Cr 2200-D2 2,090"],
+    ["5", "Cost per kilo after receipt", "—", "7,090 ÷ 90 = 78.7778", "—", "—"],
+    ["6", "Dye update, finishing 900", "—", "7,990.00 → 88.7778/kg", "no quantity change",
+     "receipt reversed and re-posted: Dr 1300 7,990 / Cr 1310 5,000 / Cr 2200-D2 2,990"],
+    ["7", "Ready pricing", "—", "cost 88.7778 computed, selling price typed 120.00", "—", "—"],
     ["8", "Sale to customer B, credit", "−30 kg, −3 pieces", "revenue 30 × 120 = 3,600.00",
-     "warehouse 1 loses 30 kg", "Dr 1200-B 3,600 / Cr 4100 3,600; Dr 5100 2,056.67 / Cr 1300 2,056.67"],
+     "warehouse 1 loses 30 kg", "Dr 1200-B 3,600 / Cr 4100 3,600; Dr 5100 2,663.33 / Cr 1300 2,663.33"],
     ["9", "Customer return, 5 kg", "+5 kg, +1 piece", "600.00 at the selling price", "warehouse 1 gains 5 kg",
-     "Dr 4200 600 / Cr 1200-B 600; Dr 1300 342.78 / Cr 5100 342.78"],
+     "Dr 4200 600 / Cr 1200-B 600; Dr 1300 443.89 / Cr 5100 443.89"],
 ])
 p("Result: the lot carries 65 kg and 7 pieces in warehouse 1 (90 − 30 + 5). Revenue on the invoice was 3,600.00 "
-  "and cost of goods sold 2,056.67, a gross margin of 1,543.33 before the return; the return reduces revenue by "
-  "600.00 and cost by 342.78, so the net margin on the pair is 1,286.11.")
+  "and cost of goods sold 2,663.33, a gross margin of 936.67 before the return; the return reduces revenue by "
+  "600.00 and cost by 443.89, so the net margin on the pair is 780.56.")
 
 # 10
 h2("10. Worked example 2 — cost accumulation and profit")
 h3("10.1 Accumulation")
+p("The same raw-to-dyed lot as section 9, broken down into its components. Dyeing is charged on the raw kilos; "
+  "packing on the pieces.")
 table(["Component", "Calculation", "Amount"], [
     ["Raw cost", "100 kg × 50.00", "5,000.00"],
-    ["Dyeing", "9 pieces × 20.00", "180.00"],
+    ["Dyeing", "100 kg × 20.00", "2,000.00"],
     ["Packing", "9 pieces × 10.00", "90.00"],
-    ["Receipt total", "—", "5,270.00"],
+    ["Receipt total", "—", "7,090.00"],
     ["Finished kilos", "100 − 10 kg loss", "90 kg"],
-    ["Cost per kilo at receipt", "5,270 ÷ 90", "58.5556"],
+    ["Cost per kilo at receipt", "7,090 ÷ 90", "78.7778"],
     ["Finishing added later", "one update line", "900.00"],
-    ["New total", "5,270 + 900", "6,170.00"],
-    ["New cost per kilo", "6,170 ÷ 90", "68.5556"],
+    ["New total", "7,090 + 900", "7,990.00"],
+    ["New cost per kilo", "7,990 ÷ 90", "88.7778"],
 ])
 h3("10.2 Profit")
 table(["Line", "Calculation", "Amount"], [
@@ -384,9 +395,11 @@ table(["Line", "Calculation", "Amount"], [
     ["Cost of goods sold", "10 × 100", "1,000.00"],
     ["Gross profit", "1,600 − 1,000", "600.00"],
 ])
-note("This is the exact case in the automated test <code>test_profit_split.py</code>: it asserts revenue 1,600.00, "
-     "cost of goods sold 1,000.00 and profit 600.00, and it asserts that a later cost addition raises the lot cost "
-     "from 78.7778 to 88.7778.")
+note("The profit table above is a second, separate lot: a ready purchase at 100.00 per kilo, sold at 160.00. It "
+     "is the one asserted in the automated test <code>test_profit_split.py</code> — revenue 1,600.00, cost of "
+     "goods sold 1,000.00, profit 600.00. The accumulation table in 10.1 is the raw-to-dyed lot of section 9 from "
+     "the same test file, at 78.7778 per kilo after the dye receipt rising to 88.7778 after the 900.00 addition. "
+     "The two lots are unrelated and their numbers should not be compared with each other.")
 
 # 11
 h2("11. Validations and refusals in the reviewer's terms")
@@ -434,8 +447,9 @@ ul(["<b>Windows package not executed on Windows.</b> It was assembled from offic
     "transfer appear in both the raw and the ready tree. Decision of 24 December 2026: leave them in both.",
     "<b>Wide tables scroll horizontally.</b> Decision of 24 December 2026: readability wins over fitting everything "
     "on one screen, so columns are not dropped and the font is not reduced.",
-    "<b>One specification point is not implemented.</b> Section 13.2(d) of the specification allows a sale with "
-    "pieces zero and kilos above zero; the program refuses pieces zero. Not yet decided by the owner.",
+    "<b>A sale with pieces zero and kilos above zero is refused.</b> The owner decided on 18 December 2026 that "
+    "it is refused in a sale exactly as in a purchase; the earlier draft line that allowed it was superseded, and "
+    "an automated test covers the refusal.",
     "<b>Cost source for bought-finished fabric.</b> For a ready purchase the price typed in ready pricing is the "
     "purchase cost; the selling price is a separate field. The reviewer should confirm this matches practice.",
     "<b>Unpriced lots are visible but cannot be sold.</b> Decision of 24 December 2026: a lot exists from the "
