@@ -68,6 +68,9 @@ def create_purchase(kind, doc_date, supplier_id, dest_id, serial, notes, lines):
             lot_no = f"{prefix}{sys_no:04d}/{i}"
             kilos, count = D(ln["kilos"]), int(ln["count_tops"])
             price = _price_or_none(ln.get("price"))
+            # سعر البيع ممكن يتكتب مع أمر الشراء (اختياري) — وهو اللي بيتباع بيه
+            # اللوط. من غيره اللوط بيتسعّر بعدين من شاشة تسعير الجاهز.
+            sale_p = _price_or_none(ln.get("sale_price")) if kind == "ready" else None
             # الخام مالوش لون: لونه بيتحدد وقت استلام المصبغة
             lot_color = None if kind == "raw" else ln.get("color_id")
             lot_id = repo.insert_lot(
@@ -76,7 +79,7 @@ def create_purchase(kind, doc_date, supplier_id, dest_id, serial, notes, lines):
                 dest_id if kind == "raw" else None,
                 kilos, count,
                 Decimal("0"), 0,
-                price)
+                price, sale_p)
             # الجاهز بيدخل المخزن، بس الحركة بتتسجل وقت التسعير:
             # البضاعة اللي لسه ما اتسعرتش مش بتدخل الدفاتر ولا المخزن.
             posted = kind != "ready" or price is not None
@@ -113,7 +116,7 @@ def set_prices(doc_id, prices, sale_prices=None):
     وتكلفة اللوط، وبيعلّم المستند «مسعّر» لما كل السطور تبقى ليها سعر، وبيحفظ
     نسخة المستند القديمة ويسجّل في سجل التدقيق.
     """
-    if not prices:
+    if not prices and not sale_prices:
         raise BusinessError("مفيش أسعار اتكتبت.")
     with db.transaction() as cur:
         doc = repo.get_doc(cur, doc_id)
@@ -143,20 +146,11 @@ def set_prices(doc_id, prices, sale_prices=None):
                     "سيب السطر فاضي لو لسه ما اتحددش، بس متحفظهوش بصفر.")
             price = price_of(value)
             priced_lines += 1
-            if row["price"] is not None and D(row["price"]) == price:
-                continue
-            repo.set_line_price(cur, row["id"], price)
-            if row["lot_id"]:
-                repo.set_lot_cost(cur, row["lot_id"], price)
-            if doc["kind"] == "ready" and row["lot_id"] and doc["warehouse_id"]:
-                cur.execute("SELECT stock_posted, kilos, count_tops FROM purchase_lines "
-                            "WHERE id = %s", (row["id"],))
-                line_row = cur.fetchone()
-                if not line_row["stock_posted"]:
-                    stock.post(cur, "purchase_ready", doc_id, row["lot_id"],
-                               doc["warehouse_id"], line_row["kilos"],
-                               line_row["count_tops"], doc_line_id=row["lot_id"])
-                    repo.mark_line_posted(cur, row["id"])
+            changed = row["price"] is None or D(row["price"]) != price
+            if changed:
+                repo.set_line_price(cur, row["id"], price)
+                if row["lot_id"]:
+                    repo.set_lot_cost(cur, row["lot_id"], price)
         if sale_prices and doc["kind"] == "ready":
             for row in rows:
                 value = sale_prices.get(row["id"])
@@ -166,23 +160,42 @@ def set_prices(doc_id, prices, sale_prices=None):
                     raise BusinessError(
                         f"سطر اللوط {row['lot_no']}: سعر البيع لازم يكون أكبر من صفر.")
                 repo.set_lot_sale_price(cur, row["lot_id"], price_of(value))
-        left = int(db.query(
+        cur.execute(
             "SELECT COUNT(*) AS n FROM purchase_lines WHERE doc_id = %s "
-            "AND (price IS NULL OR price = 0)", (doc_id,))[0]["n"])
+            "AND (price IS NULL OR price = 0)", (doc_id,))
+        left = int(cur.fetchone()["n"])
         if left == 0:
+            # الجاهز ما بيدخلش المخزن غير لما المستند كله يتسعر — قبل كده الكمية
+            # متسجلة بس، فمفيش حركة مخزن ولا قيد يسبق بقية الأسعار. وبنرحّل كل
+            # سطر لسه ما اترحّلش، مش السطور اللي في التسعير الحالي بس.
+            if doc["kind"] == "ready" and doc["warehouse_id"]:
+                cur.execute("SELECT id, lot_id, kilos, count_tops FROM purchase_lines "
+                            "WHERE doc_id = %s AND stock_posted = FALSE ORDER BY id",
+                            (doc_id,))
+                for row in cur.fetchall():
+                    stock.post(cur, "purchase_ready", doc_id, row["lot_id"],
+                               doc["warehouse_id"], row["kilos"], row["count_tops"],
+                               doc_line_id=row["lot_id"])
+                    repo.mark_line_posted(cur, row["id"])
             repo.mark_priced(cur, doc_id, context.user_id())
         docs_repo.bump_version(cur, "purchases", doc_id)
-        total = db.query(
-            "SELECT SUM(kilos * price) AS t FROM purchase_lines WHERE doc_id = %s",
-            (doc_id,))[0]["t"]
+        cur.execute("SELECT SUM(kilos * price) AS t FROM purchase_lines "
+                    "WHERE doc_id = %s", (doc_id,))
+        total = cur.fetchone()["t"]
         if left == 0:
-            # القيد التلقائي: أول تسعير بيعمل القيد، وإعادة التسعير بتعكس القديم
-            entries.reverse_for(cur, "purchases", doc_id, head["doc_date"],
-                                "إعادة تسعير")
-            supplier_id = db.query("SELECT supplier_id FROM purchases WHERE id = %s",
-                                   (doc_id,))[0]["supplier_id"]
-            entries.purchase(cur, doc_id, head["doc_date"], doc["kind"], supplier_id,
-                             total or 0, f"{head['sys_no']}/{head['serial']}")
+            # القيد التلقائي: أول تسعير بيعمل القيد، وإعادة التسعير بتحط الفرق بس.
+            # لو التكلفة ما اتغيرتش مفيش قيد جديد خالص.
+            existing = entries.posted_total(cur, "purchases", doc_id)
+            if existing == 0 or money(existing) != money(total or 0):
+                if existing != 0:
+                    entries.reverse_for(cur, "purchases", doc_id, head["doc_date"],
+                                        "إعادة تسعير")
+                cur.execute("SELECT supplier_id FROM purchases WHERE id = %s",
+                            (doc_id,))
+                supplier_id = cur.fetchone()["supplier_id"]
+                entries.purchase(cur, doc_id, head["doc_date"], doc["kind"],
+                                 supplier_id, total or 0,
+                                 f"{head['sys_no']}/{head['serial']}")
         audit.record(cur, "price", "purchases", doc_id,
                      f"{head['sys_no']}/{head['serial']}",
                      f"تسعير {priced_lines} سطر — الإجمالي {money(total or 0)}"
