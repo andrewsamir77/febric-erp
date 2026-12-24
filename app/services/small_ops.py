@@ -175,6 +175,10 @@ def update_lot(lot_id, color_id, notes, internal_desc):
             raise BusinessError("اللوط مش موجود.")
         color_name = _color_name(cur, lot["color_id"])
         new_color = color_id or None
+        if new_color and lot["stage"] == "raw" and not lot["received"]:
+            raise BusinessError(
+                f"اللوط {lot['lot_no']} لسه خام عند المصبغة — لونه بيتحدد في "
+                "استلام المصبغة، مش من هنا.")
         changes = []
         if (lot["color_id"] or None) != new_color:
             changes.append(f"اللون: {color_name} → {_color_name(cur, new_color)}")

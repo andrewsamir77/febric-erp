@@ -126,19 +126,18 @@ def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines
             if left_k > 0 or left_c > 0:
                 from app.repos import transfers as transfers_repo
                 new_no, root_id = repo.next_sublot_no(cur, lot)
+                # الباقي لسه خام عند المصبغة: من غير لون
                 remainder_id = transfers_repo.insert_sublot(
-                    cur, new_no, lot["product_id"], lot["color_id"], "raw",
+                    cur, new_no, lot["product_id"], None, "raw",
                     lot["supplier_id"], dyehouse_id, None, left_k, left_c,
                     lot["cost_per_kg"], False, root_id)
-                if ln.get("color_id"):
-                    cur.execute("UPDATE lots SET color_id = %s WHERE id = %s",
-                                (ln.get("color_id"), remainder_id))
                 cur.execute("UPDATE lots SET kilos = %s, count_tops = %s WHERE id = %s",
                             (raw_k, count, lot["id"]))
             repo.insert_line(cur, doc_id, lot["id"], raw_k, fin_k, count, dye_p, pack_p,
                              total, cost_per_kg, stock_posted=priced,
                              sent_kilos=base_k, sent_count=base_c,
-                             remainder_lot_id=remainder_id)
+                             remainder_lot_id=remainder_id,
+                             color_id=ln.get("color_id"))
             # الرصيد بيتحدّث من دفتر المخزون تحت (stock.post)، مش هنا،
             # علشان مايتحسبش مرتين
             if priced:
@@ -148,10 +147,8 @@ def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines
                     (warehouse_id, cost_per_kg, ln.get("color_id"), lot["id"]))
                 stock.post(cur, "dye_receipt", doc_id, lot["id"], warehouse_id, fin_k,
                            count, doc_line_id=lot["id"])
-            else:
-                # لسه ما اتسعرش: اللوط بيفضل خام عند المصبغة في الدفاتر
-                cur.execute("UPDATE lots SET color_id = COALESCE(%s, color_id) "
-                            "WHERE id = %s", (ln.get("color_id"), lot["id"]))
+            # لسه ما اتسعرش: اللوط بيفضل خام عند المصبغة في الدفاتر، ومن غير لون —
+            # اللون محفوظ على سطر الاستلام وبيتكتب على اللوط وقت التسعير
         if priced:
             entries.dye_receipt(cur, doc_id, doc_date, dyehouse_id,
                                 _entry_parts(repo.lines_with_ids(doc_id)),
@@ -222,8 +219,9 @@ def set_dye_prices(doc_id, prices):
                         (cost_per_kg, row["lot_id"]))
             if not row["stock_posted"]:
                 cur.execute(
-                    "UPDATE lots SET stage = 'dyed', received = TRUE, warehouse_id = %s "
-                    "WHERE id = %s", (doc["warehouse_id"], row["lot_id"]))
+                    "UPDATE lots SET stage = 'dyed', received = TRUE, warehouse_id = %s, "
+                    "color_id = COALESCE(%s, color_id) WHERE id = %s",
+                    (doc["warehouse_id"], row["color_id"], row["lot_id"]))
                 stock.post(cur, "dye_receipt", doc_id, row["lot_id"],
                            doc["warehouse_id"], row["finished_kilos"],
                            row["count_tops"], doc_line_id=row["lot_id"])
