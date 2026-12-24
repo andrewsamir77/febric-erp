@@ -115,14 +115,32 @@ def supplier_return(cur, doc_id, doc_date, supplier_id, total, kind, label):
 
 
 def reverse_for(cur, source_type, source_id, doc_date, reason=""):
-    """بيعكس كل قيود مستند معيّن (بيتستخدم في الإلغاء والتعديل)."""
-    cur.execute("SELECT id FROM journal_entries WHERE source_type = %s AND source_id = %s "
-                "AND status = 'posted' AND reverses_id IS NULL ORDER BY id",
-                (source_type, source_id))
+    """بيعكس القيود السارية لمستند معيّن (بيتستخدم في الإلغاء والتعديل).
+
+    القيد اللي اتعكس قبل كده ما بيتعكسش تاني — وإلا التعديل المتكرر بيرجّع
+    الأرقام لصفر بدل ما يحط الفرق.
+    """
+    cur.execute(
+        "SELECT e.id FROM journal_entries e WHERE e.source_type = %s "
+        "AND e.source_id = %s AND e.status = 'posted' AND e.reverses_id IS NULL "
+        "AND NOT EXISTS (SELECT 1 FROM journal_entries r WHERE r.reverses_id = e.id) "
+        "ORDER BY e.id", (source_type, source_id))
     out = []
     for row in cur.fetchall():
         out.append(acc.reverse_entry(cur, row["id"], doc_date, reason))
     return out
+
+
+def posted_total(cur, source_type, source_id):
+    """إجمالي القيود السارية لمستند (مجموع المدين) — صفر لو مفيش قيد ساري."""
+    cur.execute(
+        "SELECT COALESCE(SUM(l.debit), 0) AS t FROM journal_lines l "
+        "JOIN journal_entries e ON e.id = l.entry_id "
+        "WHERE e.source_type = %s AND e.source_id = %s AND e.status = 'posted' "
+        "AND e.reverses_id IS NULL "
+        "AND NOT EXISTS (SELECT 1 FROM journal_entries r WHERE r.reverses_id = e.id)",
+        (source_type, source_id))
+    return D(cur.fetchone()["t"])
 
 
 def sample(cur, doc_id, doc_date, customer_id, cost, label, customer_name=""):

@@ -63,10 +63,19 @@ def _doc_types(table):
 
 
 def _rows(cur, table, doc_id):
-    types = list(_doc_types(table))
+    """صافي حركة المستند على المخزون لكل (لوط، مخزن).
+
+    الحركات العكسية القديمة بتتحسب مع الأصل، فالتعديل المتكرر بيعكس الصافي اللي
+    لسه عمال على المخزن — مش كل حركة اتعملت قبل كده.
+    """
+    types = list(_doc_types(table)) + [f"{table}_reverse"]
     cur.execute(
-        "SELECT id, lot_id, warehouse_id, kilos, count_tops FROM stock_ledger "
-        "WHERE doc_id = %s AND doc_type = ANY(%s) ORDER BY id", (doc_id, types))
+        "SELECT lot_id, warehouse_id, SUM(kilos) AS kilos, "
+        "SUM(count_tops) AS count_tops FROM stock_ledger "
+        "WHERE doc_id = %s AND doc_type = ANY(%s) "
+        "GROUP BY lot_id, warehouse_id "
+        "HAVING SUM(kilos) <> 0 OR SUM(count_tops) <> 0 "
+        "ORDER BY lot_id, warehouse_id", (doc_id, types))
     return cur.fetchall()
 
 

@@ -53,6 +53,7 @@ SUITES=(
   "test_search_combo.py:fabric_sc"
   "ui_smoke.py:fabric_ui"
   "test_atomicity.py:fabric_atom"
+  "test_reverse.py:fabric_rev"
 )
 
 total_pass=0
