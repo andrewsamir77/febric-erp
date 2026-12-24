@@ -105,13 +105,16 @@ def _save_lines(cur, kind, doc_id, doc_date, lines):
             if kind == "raw_at_dyers" and not dyehouse:
                 raise BusinessError(f"سطر {i}: اختار المصبغة.")
             cur.execute(
+                # خام المصابغ الافتتاحي لسه عند المصبغة: received = FALSE
+                # علشان يظهر في شاشة الاستلام ويتحول، مش «مستلم» من الأول.
                 "INSERT INTO lots(lot_no, product_id, color_id, stage, supplier_id, "
                 "dyehouse_id, warehouse_id, kilos, count_tops, kilos_available, "
                 "count_available, cost_per_kg, received) "
-                "VALUES (%s,%s,%s,%s,NULL,%s,%s,%s,%s,%s,%s,%s,TRUE) RETURNING id",
+                "VALUES (%s,%s,%s,%s,NULL,%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
                 (lot_no, ln.get("product_id"),
                  None if stage == "raw" else (ln.get("color_id") or None), stage,
-                 dyehouse, warehouse, kilos, count, kilos, count, cost))
+                 dyehouse, warehouse, kilos, count, kilos, count, cost,
+                 kind != "raw_at_dyers"))
             lot_id = cur.fetchone()["id"]
             if kind in ("ready_stock", "raw_stock"):
                 stock.post(cur, "opening", doc_id, lot_id, warehouse, kilos, count,

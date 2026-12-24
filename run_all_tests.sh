@@ -59,6 +59,7 @@ SUITES=(
   "test_pricing_queue_lot.py:fabric_pql"
   "test_sale_refuses_unpriced.py:fabric_sru"
   "test_statements_ledger.py:fabric_stl"
+  "test_opening_dye_raw.py:fabric_odr"
 )
 
 total_pass=0
