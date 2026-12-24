@@ -357,13 +357,18 @@ class CustomerReturnScreen(QWidget):
         head.addWidget(QLabel("التاريخ"))
         head.addWidget(self.date)
         head.addWidget(QLabel("العميل"))
-        self.customer = SearchCombo()
-        self.customer.setMinimumWidth(150)
+        # العميل: تختار من القايمة أو تكتب اسم جديد — الجديد بيتسجل وقت الحفظ
+        self.customer = SearchCombo(allow_new=True,
+                                    placeholder="اختار أو اكتب اسم عميل جديد")
+        self.customer.setMinimumWidth(190)
         fill_combo(self.customer, erp.customers_list(), lambda r: r["name"], keep_empty=True)
         self.customer.currentIndexChanged.connect(self.on_customer)
+        self.customer.lineEdit().textEdited.connect(self.on_customer_typed)
         head.addWidget(self.customer)
         head.addWidget(QLabel("كود العميل"))
-        self.customer_code = code_field()
+        self.customer_code = QLineEdit()
+        self.customer_code.setMaximumWidth(90)
+        self.customer_code.setPlaceholderText("الكود")
         head.addWidget(self.customer_code)
         # المرتجع بضاعة جاهزة بترجع لمخزن، فبيتختار المخزن اللي هتدخل فيه
         head.addWidget(QLabel("المخزن اللي هيرجع فيه"))
@@ -531,12 +536,44 @@ class CustomerReturnScreen(QWidget):
                                        money(line_total)])
         self.total_lbl.setText(f"قيمة المرتجع: {money(total)} ج.م")
 
+    def on_customer_typed(self, text):
+        """اسم جديد مش من القايمة: كود العميل يتفضّى علشان يكتب كود العميل الجديد."""
+        text = (text or "").strip()
+        found = any(self.customer.itemText(i).strip() == text
+                    for i in range(self.customer.count()))
+        if not found:
+            self.customer_code.clear()
+
+    def resolve_customer(self):
+        """كود العميل اللي المرتجع هيتحفظ عليه (الجديد بيتسجل وقت الحفظ)."""
+        try:
+            cid = returns.resolve_return_customer(
+                self.customer.currentData(), self.customer.currentText(),
+                self.customer_code.text())
+        except erp.BusinessError as ex:
+            QMessageBox.warning(self, "تنبيه", str(ex))
+            return None
+        except Exception as ex:
+            show_error(self, "خطأ", ex)
+            return None
+        if self.customer.currentData() != cid:
+            fill_combo(self.customer, erp.customers_list(), lambda r: r["name"],
+                       keep_empty=True)
+            idx = self.customer.findData(cid)
+            if idx >= 0:
+                self.customer.setCurrentIndex(idx)
+            self.customer_code.setText(str(cid))
+        return cid
+
     def save(self):
         if not self.can_edit:
             return
+        cid = self.resolve_customer()
+        if cid is None:
+            return
         try:
             res = returns.create_customer_return(
-                self.date.date().toPython(), self.customer.currentData(),
+                self.date.date().toPython(), cid,
                 self.rep.currentData(), self.serial.text().strip(), "", self.lines,
                 warehouse_id=self.warehouse.currentData())
         except erp.BusinessError as ex:

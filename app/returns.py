@@ -3,7 +3,8 @@
 from app.services.returns import (create_customer_return, create_supplier_return,
                                   customer_return_docs, customer_return_lines,
                                   dyehouses_with_lots, lots_for_customer_return,
-                                  lots_for_supplier_return, supplier_return_docs,
+                                  lots_for_supplier_return,
+                                  resolve_return_customer, supplier_return_docs,
                                   supplier_return_lines)
 from app.services.transfers import (create_dye_transfer, create_warehouse_transfer,
                                     dye_transfer_docs, dye_transfer_lines,
@@ -18,4 +19,5 @@ __all__ = [
     "supplier_return_docs", "supplier_return_lines", "customer_return_docs",
     "customer_return_lines", "transfer_docs", "transfer_lines",
     "dye_transfer_docs", "dye_transfer_lines", "dye_transfers_for",
+    "resolve_return_customer",
 ]

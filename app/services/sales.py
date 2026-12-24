@@ -38,6 +38,20 @@ def create_sale(doc_date, customer_id, sales_rep_id, payment, serial, notes, lin
     return {"sys_no": sys_no, "doc_id": doc_id, "total": total}
 
 
+def resolve_customer(customer_id, typed_name="", typed_code=None):
+    """عميل الفاتورة: إما مختار من القايمة، أو اسم مكتوب في الخانة.
+
+    الاسم اللي مش متسجل بيتسجل أوتوماتيك بكوده، واللي متسجل بيتاخد كوده.
+    """
+    if customer_id:
+        return customer_id
+    name = (typed_name or "").strip()
+    if not name:
+        raise BusinessError("اختار العميل")
+    from app.services import codes as codes_svc
+    return codes_svc.quick_customer(name, "", typed_code, screen="sales_invoice")
+
+
 def post_lines(cur, doc_id, lines, warehouse_id):
     """يرحّل سطور الفاتورة على المخزون ويرجع الإجمالي (بيتستخدم في الإضافة والتعديل)."""
     total = Decimal("0")

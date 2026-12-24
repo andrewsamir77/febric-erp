@@ -110,6 +110,17 @@ def lots_for_customer_return(customer_id):
     return repo.lots_for_customer_return(customer_id)
 
 
+def resolve_return_customer(customer_id, typed_name="", typed_code=None):
+    """عميل مرتجع العميل: مختار من القايمة أو اسم جديد بيتسجل بكوده."""
+    if customer_id:
+        return customer_id
+    name = (typed_name or "").strip()
+    if not name:
+        raise BusinessError("اختار العميل")
+    from app.services import codes as codes_svc
+    return codes_svc.quick_customer(name, "", typed_code, screen="ret_customer")
+
+
 def create_customer_return(doc_date, customer_id, sales_rep_id, serial, notes, lines,
                            warehouse_id=None):
     perm.require("ret_customer", "add")

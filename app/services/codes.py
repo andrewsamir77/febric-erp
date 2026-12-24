@@ -59,25 +59,63 @@ def save(key, row_id, values):
     return new_id
 
 
-def quick_customer(name, phone="", screen="sales_invoice"):
-    """عميل جديد من داخل فاتورة البيع: اسم وتليفون بس، والباقي يتعدل بعدين
-    من شاشة العملاء.
+def quick_customer(name, phone="", code=None, screen="sales_invoice"):
+    """عميل من جوه مستند (فاتورة بيع أو مرتجع عميل): الاسم والكود بس.
 
-    الصلاحية المطلوبة هي صلاحية إضافة الفاتورة نفسها — الموظف اللي بيكتب
-    الفاتورة مش لازم يكون معاه صلاحية شاشة العملاء.
+    • الاسم موجود قبل كده → بيرجّع كود العميل ده (مش بيعمل عميل تاني بنفس الاسم).
+    • الاسم جديد → بيتسجل بالاسم، وبالكود اللي اتكتب لو فيه، وإلا كود جديد.
+    • الكود اللي اتكتب مستخدم قبل كده → بيترفض برسالة، مش بيتخمّن.
+    الباقي (التليفون وحد الائتمان) بيتعدل بعدين من شاشة العملاء.
+
+    الصلاحية المطلوبة صلاحية إضافة المستند نفسه — مش صلاحية شاشة العملاء.
     """
     perm.require(screen, "add")
     name = (name or "").strip()
     if not name:
         raise ValidationError("اكتب اسم العميل.")
-    if repo.name_exists("customers", name):
-        raise BusinessError(f"العميل «{name}» موجود قبل كده — اختاره من القايمة.")
+    phone = (phone or "").strip()
+    code_val = None
+    if code is not None and str(code).strip() != "":
+        text = str(code).strip()
+        if not text.isdigit():
+            raise ValidationError("كود العميل لازم يكون رقم.")
+        code_val = int(text)
+        if code_val <= 0:
+            raise ValidationError("كود العميل لازم يكون رقم أكبر من صفر.")
+
     with db.transaction() as cur:
-        new_id = repo.insert(cur, "customers", {"name": name,
-                                                "phone": (phone or "").strip(),
-                                                "credit_limit": None})
+        cur.execute("SELECT id FROM customers WHERE name = %s", (name,))
+        row = cur.fetchone()
+        if row:
+            return row["id"]
+        if code_val is not None:
+            cur.execute("SELECT id, name FROM customers WHERE id = %s", (code_val,))
+            taken = cur.fetchone()
+            if taken:
+                raise BusinessError(
+                    f"الكود {code_val} مستخدم قبل كده للعميل «{taken['name']}». "
+                    "سيب خانة الكود فاضية والبرنامج هيديله كود جديد، أو اكتب كود تاني.")
+            cur.execute(
+                "INSERT INTO customers (id, name, phone) VALUES (%s,%s,%s) "
+                "ON CONFLICT DO NOTHING RETURNING id", (code_val, name, phone))
+        else:
+            cur.execute(
+                "INSERT INTO customers (name, phone) VALUES (%s,%s) "
+                "ON CONFLICT (name) DO NOTHING RETURNING id", (name, phone))
+        got = cur.fetchone()
+        if got is None:
+            cur.execute("SELECT id FROM customers WHERE name = %s", (name,))
+            row = cur.fetchone()
+            if row is None:
+                raise BusinessError("تعذر تسجيل العميل — جرّب تاني.")
+            return row["id"]
+        new_id = got["id"]
+        if code_val is not None:
+            # السيريال يتظبط على أكبر كود موجود علشان الأكواد الجديدة ماتتصادمش
+            cur.execute("SELECT setval(pg_get_serial_sequence('customers','id'), "
+                        "(SELECT MAX(id) FROM customers))")
         audit.record(cur, "create", "customers", new_id, name,
-                     "إضافة سريعة من فاتورة البيع")
+                     "إضافة سريعة من مستند" + (f" — كود {code_val}" if code_val else ""))
     return new_id
 
 

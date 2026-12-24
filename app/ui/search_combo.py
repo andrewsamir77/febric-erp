@@ -36,8 +36,10 @@ class _Filter(QSortFilterProxyModel):
 class SearchCombo(QComboBox):
     """QComboBox بيكتب فيه وبيصفّي. بيشتغل زي العادي لو محدش كتب حاجة."""
 
-    def __init__(self, parent=None, placeholder="اكتب للبحث..."):
+    def __init__(self, parent=None, placeholder="اكتب للبحث...", allow_new=False):
         super().__init__(parent)
+        # allow_new: يسمح بنص مش موجود في اللستة (زي اسم عميل جديد) ومايرجعوش
+        self.allow_new = allow_new
         self.setEditable(True)
         self.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
         self.setMaxVisibleItems(20)
@@ -92,6 +94,12 @@ class SearchCombo(QComboBox):
         """لو كتب نص وخرج من الخانة: نطبّقه لو ليه مطابقة، وإلا نرجّع الاختيار القديم."""
         text = self.lineEdit().text().strip()
         row = self._find(text) if text else -1
+        if row < 0 and self.allow_new and text:
+            # اسم جديد مش متسجل: بنسيبه مكتوب زي ما هو
+            self.setCurrentIndex(-1)
+            self.lineEdit().setText(text)
+            self._proxy.set_prefix("")
+            return
         if row < 0:
             row = self._last_valid
         if row < 0:

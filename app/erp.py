@@ -20,7 +20,8 @@ from app.services.reports import (colors_list, customer_statement, customers_lis
                                   reps_list, supplier_statement, suppliers_list,
                                   warehouse_movements, warehouse_stock,
                                   warehouses_list)
-from app.services.sales import create_sale, lots_for_sale, sale_docs, sale_lines
+from app.services.sales import (create_sale, lots_for_sale, resolve_customer,
+                                sale_docs, sale_lines)
 
 __all__ = [
     "BusinessError", "D", "money", "qty", "CASH", "CREDIT", "OVERSELL_KG",
@@ -28,8 +29,15 @@ __all__ = [
     "purchase_lines_with_ids", "set_purchase_prices",
     "create_dye_receipt", "dye_docs", "dye_lines", "raw_lots_for_dyehouse",
     "create_sale", "lots_for_sale", "sale_docs", "sale_lines",
+    "resolve_sale_customer",
     "suppliers_list", "dyehouses_list", "customers_list", "reps_list",
     "warehouses_list", "supplier_statement", "dyehouse_statement",
     "customer_statement", "rep_statement", "warehouse_movements",
     "warehouse_stock", "_next_sys_no",
 ]
+
+
+def resolve_sale_customer(customer_id, typed_name="", typed_code=None):
+    """عميل الفاتورة: مختار من القايمة أو اسم جديد بيتسجل وقت الحفظ."""
+    return resolve_customer(customer_id, typed_name, typed_code)
+
