@@ -290,8 +290,16 @@ class DyeTransferScreen(QWidget):
         line.setSpacing(8)
         line.addWidget(QLabel("اللوط"))
         self.lot = SearchCombo()
-        self.lot.setMinimumWidth(380)
+        self.lot.setMinimumWidth(360)
+        self.lot.currentIndexChanged.connect(self.show_lot)
         line.addWidget(self.lot)
+        line.addWidget(QLabel("كيلو"))
+        self.kilos = kilos_spin()
+        self.kilos.setMinimumWidth(110)
+        line.addWidget(self.kilos)
+        line.addWidget(QLabel("عدد"))
+        self.count = count_spin()
+        line.addWidget(self.count)
         self.btn_add = QPushButton("إضافة سطر")
         self.btn_add.setObjectName("Primary")
         self.btn_add.clicked.connect(self.add_line)
@@ -300,8 +308,9 @@ class DyeTransferScreen(QWidget):
         lay.addLayout(line)
 
         self.lot_hint = QLabel(
-            "التحويل بين المصابغ للخام اللي لسه ما اتصبغش وما اتستلمش، واللوط كله "
-            "بيتحول مرة واحدة، والتكلفة ما بتتغيرش. بعد التحويل بتستلمه من المصبغة الجديدة.")
+            "التحويل بين المصابغ للخام اللي لسه ما اتصبغش وما اتستلمش. تقدر تحوّل "
+            "اللوط كله أو جزء منه: الجزء بيتحول لوط فرعي برقم الأصل + # عند المصبغة "
+            "الجديدة، والباقي بيفضل مكانه. التكلفة ما بتتغيرش.")
         self.lot_hint.setObjectName("Note")
         self.lot_hint.setWordWrap(True)
         lay.addWidget(self.lot_hint)
@@ -344,21 +353,47 @@ class DyeTransferScreen(QWidget):
             self.lot_hint.setText("اختار المصبغة اللي منها علشان تظهر لوطاتها الخام.")
         elif not self.lots:
             self.lot_hint.setText("مفيش لوطات خام مستنية عند المصبغة دي.")
+        self.show_lot()
+
+    def current_lot(self):
+        lid = self.lot.currentData()
+        return next((l for l in self.lots if l["id"] == lid), None)
+
+    def show_lot(self):
+        """لما يختار لوط: الكيلو والعدد بيتفتحوا على اللي عند المصبغة، وهو يعدّل."""
+        lot = self.current_lot()
+        if not lot:
+            return
+        self.kilos.setValue(float(lot["kilos"]))
+        self.count.setValue(int(lot["count_tops"]))
+        self.lot_hint.setText(
+            f"اللوط {lot['lot_no']}: عند المصبغة {qty(lot['kilos'])} كيلو، "
+            f"{lot['count_tops']} توب — تقدر تحوّل الكل أو جزء.")
 
     def add_line(self):
-        lid = self.lot.currentData()
-        lot = next((l for l in self.lots if l["id"] == lid), None)
+        lot = self.current_lot()
         if not lot:
             QMessageBox.warning(self, "تنبيه", "اختار اللوط")
             return
-        if any(x["lot_id"] == lot["id"] for x in self.lines):
-            QMessageBox.warning(self, "تنبيه", "اللوط ده متضاف في التحويل بالفعل")
+        k = Decimal(str(self.kilos.value()))
+        c = int(self.count.value())
+        if k <= 0:
+            QMessageBox.warning(self, "تنبيه", "اكتب الكيلو")
+            return
+        already = sum((x["kilos"] for x in self.lines if x["lot_id"] == lot["id"]),
+                      Decimal("0"))
+        left = Decimal(str(lot["kilos"])) - already
+        if k > left:
+            QMessageBox.warning(
+                self, "تنبيه",
+                f"المتاح في اللوط {lot['lot_no']} عند المصبغة {qty(left)} كيلو بس")
             return
         self.lines.append({
             "lot_id": lot["id"], "lot_no": lot["lot_no"], "product": lot["product"],
-            "color": lot["color"] or "", "kilos": Decimal(str(lot["kilos"])),
-            "count_tops": lot["count_tops"],
+            "color": lot["color"] or "", "kilos": k, "count_tops": c,
         })
+        self.kilos.setValue(0)
+        self.count.setValue(0)
         self.fill_lines()
 
     def del_line(self):
@@ -396,6 +431,8 @@ class DyeTransferScreen(QWidget):
         self.lines = []
         self.fill_lines()
         self.serial.clear()
+        self.kilos.setValue(0)
+        self.count.setValue(0)
         self.load_lots()
         self.history.refresh()
 
