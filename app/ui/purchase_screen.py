@@ -9,6 +9,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QDoubleSpinBox, QHBoxLayout,
                                QVBoxLayout, QWidget)
 
 
+from app.ui.search_combo import SearchCombo
 from app.ui.errors import show_error
 from app import erp
 from app.services import codes as codes_svc
@@ -91,7 +92,7 @@ class PurchaseScreen(QWidget):
         head.addWidget(self.date)
 
         head.addWidget(QLabel("المورد"))
-        self.supplier = QComboBox()
+        self.supplier = SearchCombo()
         self.supplier.setMinimumWidth(210)
         fill_combo(self.supplier, erp.suppliers_list(), lambda r: r["name"], keep_empty=True)
         head.addWidget(self.supplier)
@@ -102,7 +103,7 @@ class PurchaseScreen(QWidget):
 
         head.addWidget(QLabel("المخزن اللي هتدخل فيه" if self.kind == "ready"
                              else "المصبغة اللي هيروح لها"))
-        self.dest = QComboBox()
+        self.dest = SearchCombo()
         self.dest.setMinimumWidth(180)
         rows = erp.warehouses_list() if self.kind == "ready" else erp.dyehouses_list()
         fill_combo(self.dest, rows, lambda r: r["name"], keep_empty=True)
@@ -127,7 +128,7 @@ class PurchaseScreen(QWidget):
         line = QHBoxLayout()
         line.setSpacing(8)
         line.addWidget(QLabel("الصنف"))
-        self.product = QComboBox()
+        self.product = SearchCombo()
         self.product.setMinimumWidth(160)
         fill_combo(self.product, codes_svc.active("products"),
                    lambda r: r["name"], keep_empty=True)
@@ -137,7 +138,7 @@ class PurchaseScreen(QWidget):
         self.color = None
         if self.kind == "ready":
             line.addWidget(QLabel("اللون"))
-            self.color = QComboBox()
+            self.color = SearchCombo()
             self.color.setMinimumWidth(130)
             fill_combo(self.color, codes_svc.active("colors"),
                        lambda r: r["name"], keep_empty=True)
@@ -314,7 +315,7 @@ class PricingDialog(QDialog):
 
         top = QHBoxLayout()
         top.addWidget(QLabel("المستند"))
-        self.doc = QComboBox()
+        self.doc = SearchCombo()
         self.doc.setMinimumWidth(440)
         for d in docs:
             label = (f"{d['sys_no']} / {d['serial'] or '—'} — {d['party']} — "

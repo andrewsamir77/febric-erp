@@ -40,6 +40,7 @@ SUITES=(
   "test_embedded.py:fabric_emb"
   "test_build_files.py:fabric_bf"
   "test_selfcheck.py:fabric_chk"
+  "test_search_combo.py:fabric_sc"
   "ui_smoke.py:fabric_ui"
 )
 

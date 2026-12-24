@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QHBoxLayout, QLabel
                                QVBoxLayout, QWidget)
 
 
+from app.ui.search_combo import SearchCombo
 from app.ui.errors import show_error
 from app.errors import BusinessError
 from app.money import parse_price
@@ -70,7 +71,7 @@ class RevaluationScreen(QWidget):
         self.date = date_edit()
         head.addWidget(self.date)
         head.addWidget(QLabel("المخزن"))
-        self.warehouse = QComboBox()
+        self.warehouse = SearchCombo()
         self.warehouse.setMinimumWidth(170)
         fill_combo(self.warehouse, reports.warehouses_list(), lambda r: r["name"],
                    keep_empty=True)

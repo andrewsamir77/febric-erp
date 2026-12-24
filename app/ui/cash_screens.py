@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit,
                                QWidget)
 
 
+from app.ui.search_combo import SearchCombo
 from app.ui.errors import show_error
 from app import erp
 from app.errors import BusinessError
@@ -22,7 +23,7 @@ def money_edit(width=130):
 
 
 def treasury_combo():
-    c = QComboBox()
+    c = SearchCombo()
     c.setMinimumWidth(170)
     fill_combo(c, codes_svc.active("treasuries"), lambda r: r["name"], keep_empty=True)
     return c
@@ -47,7 +48,7 @@ class ReceiptScreen(QWidget):
         self.date = date_edit()
         r1.addWidget(self.date)
         r1.addWidget(QLabel("العميل"))
-        self.customer = QComboBox()
+        self.customer = SearchCombo()
         self.customer.setMinimumWidth(220)
         fill_combo(self.customer, erp.customers_list(), lambda r: r["name"], keep_empty=True)
         r1.addWidget(self.customer)
@@ -55,7 +56,7 @@ class ReceiptScreen(QWidget):
         self.amount = money_edit()
         r1.addWidget(self.amount)
         r1.addWidget(QLabel("الطريقة"))
-        self.method = QComboBox()
+        self.method = SearchCombo()
         self.method.addItem("نقدي", "cash")
         self.method.addItem("شيك", "cheque")
         self.method.currentIndexChanged.connect(self.toggle_cheque)
@@ -64,7 +65,7 @@ class ReceiptScreen(QWidget):
         self.treasury = treasury_combo()
         r1.addWidget(self.treasury)
         r1.addWidget(QLabel("المندوب"))
-        self.rep = QComboBox()
+        self.rep = SearchCombo()
         self.rep.setMinimumWidth(150)
         fill_combo(self.rep, erp.reps_list(), lambda r: r["name"], keep_empty=True)
         r1.addWidget(self.rep)
@@ -180,20 +181,20 @@ class PaymentScreen(QWidget):
         self.date = date_edit()
         r1.addWidget(self.date)
         r1.addWidget(QLabel("الطرف"))
-        self.party_type = QComboBox()
+        self.party_type = SearchCombo()
         for value, text in self.PARTIES:
             self.party_type.addItem(text, value)
         self.party_type.currentIndexChanged.connect(self.load_parties)
         r1.addWidget(self.party_type)
         r1.addWidget(QLabel("الاسم"))
-        self.party = QComboBox()
+        self.party = SearchCombo()
         self.party.setMinimumWidth(220)
         r1.addWidget(self.party)
         r1.addWidget(QLabel("المبلغ"))
         self.amount = money_edit()
         r1.addWidget(self.amount)
         r1.addWidget(QLabel("الطريقة"))
-        self.method = QComboBox()
+        self.method = SearchCombo()
         self.method.addItem("نقدي", "cash")
         self.method.addItem("خصم من المورد", "discount")
         r1.addWidget(self.method)
@@ -273,7 +274,7 @@ class ExpenseScreen(QWidget):
         self.date = date_edit()
         r1.addWidget(self.date)
         r1.addWidget(QLabel("نوع المصروف"))
-        self.kind = QComboBox()
+        self.kind = SearchCombo()
         self.kind.setMinimumWidth(200)
         fill_combo(self.kind, codes_svc.active("expense_types"), lambda r: r["name"],
                    keep_empty=True)
@@ -343,7 +344,7 @@ class PartnerWithdrawalScreen(QWidget):
         self.date = date_edit()
         r1.addWidget(self.date)
         r1.addWidget(QLabel("الشريك"))
-        self.partner = QComboBox()
+        self.partner = SearchCombo()
         self.partner.setMinimumWidth(200)
         fill_combo(self.partner, codes_svc.active("partners"), lambda r: r["name"],
                    keep_empty=True)
@@ -413,7 +414,7 @@ class ChequesScreen(QWidget):
         lay.setSpacing(10)
         r1 = _row(lay)
         r1.addWidget(QLabel("اعرض"))
-        self.filter = QComboBox()
+        self.filter = SearchCombo()
         self.filter.addItem("كل الشيكات", None)
         for value, text in self.STATUS.items():
             self.filter.addItem(text, value)
@@ -423,7 +424,7 @@ class ChequesScreen(QWidget):
         self.treasury = treasury_combo()
         r1.addWidget(self.treasury)
         r1.addWidget(QLabel("المورد للتظهير"))
-        self.supplier = QComboBox()
+        self.supplier = SearchCombo()
         self.supplier.setMinimumWidth(200)
         fill_combo(self.supplier, erp.suppliers_list(), lambda r: r["name"], keep_empty=True)
         r1.addWidget(self.supplier)

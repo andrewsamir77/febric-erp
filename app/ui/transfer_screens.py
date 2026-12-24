@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit,
                                QWidget)
 
 
+from app.ui.search_combo import SearchCombo
 from app.ui.errors import show_error
 from app import erp, returns
 from app.ui import print_flow
@@ -59,13 +60,13 @@ class WarehouseTransferScreen(QWidget):
         head.addWidget(QLabel("التاريخ"))
         head.addWidget(self.date)
         head.addWidget(QLabel("من مخزن"))
-        self.from_wh = QComboBox()
+        self.from_wh = SearchCombo()
         self.from_wh.setMinimumWidth(180)
         fill_combo(self.from_wh, erp.warehouses_list(), lambda r: r["name"], keep_empty=True)
         self.from_wh.currentIndexChanged.connect(self.load_lots)
         head.addWidget(self.from_wh)
         head.addWidget(QLabel("إلى مخزن"))
-        self.to_wh = QComboBox()
+        self.to_wh = SearchCombo()
         self.to_wh.setMinimumWidth(180)
         fill_combo(self.to_wh, erp.warehouses_list(), lambda r: r["name"], keep_empty=True)
         head.addWidget(self.to_wh)
@@ -79,7 +80,7 @@ class WarehouseTransferScreen(QWidget):
         line = QHBoxLayout()
         line.setSpacing(8)
         line.addWidget(QLabel("اللوط"))
-        self.lot = QComboBox()
+        self.lot = SearchCombo()
         self.lot.setMinimumWidth(380)
         self.lot.currentIndexChanged.connect(self.show_lot)
         line.addWidget(self.lot)
@@ -268,13 +269,13 @@ class DyeTransferScreen(QWidget):
         head.addWidget(QLabel("التاريخ"))
         head.addWidget(self.date)
         head.addWidget(QLabel("من مصبغة"))
-        self.from_dh = QComboBox()
+        self.from_dh = SearchCombo()
         self.from_dh.setMinimumWidth(180)
         fill_combo(self.from_dh, erp.dyehouses_list(), lambda r: r["name"], keep_empty=True)
         self.from_dh.currentIndexChanged.connect(self.load_lots)
         head.addWidget(self.from_dh)
         head.addWidget(QLabel("إلى مصبغة"))
-        self.to_dh = QComboBox()
+        self.to_dh = SearchCombo()
         self.to_dh.setMinimumWidth(180)
         fill_combo(self.to_dh, erp.dyehouses_list(), lambda r: r["name"], keep_empty=True)
         head.addWidget(self.to_dh)
@@ -288,7 +289,7 @@ class DyeTransferScreen(QWidget):
         line = QHBoxLayout()
         line.setSpacing(8)
         line.addWidget(QLabel("اللوط"))
-        self.lot = QComboBox()
+        self.lot = SearchCombo()
         self.lot.setMinimumWidth(380)
         line.addWidget(self.lot)
         self.btn_add = QPushButton("إضافة سطر")

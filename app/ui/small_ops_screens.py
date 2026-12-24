@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit,
                                QWidget)
 
 
+from app.ui.search_combo import SearchCombo
 from app.ui.errors import show_error
 from app import erp
 from app.errors import BusinessError
@@ -67,7 +68,7 @@ class DyeUpdateScreen(QWidget):
         self.date = date_edit()
         head.addWidget(self.date)
         head.addWidget(QLabel("إذن الاستلام المسعّر"))
-        self.receipt = QComboBox()
+        self.receipt = SearchCombo()
         self.receipt.setMinimumWidth(420)
         self.receipt.currentIndexChanged.connect(self.show_receipt)
         head.addWidget(self.receipt)
@@ -86,7 +87,7 @@ class DyeUpdateScreen(QWidget):
         line = QHBoxLayout()
         line.setSpacing(8)
         line.addWidget(QLabel("نوع التكلفة"))
-        self.kind = QComboBox()
+        self.kind = SearchCombo()
         for code, label in ops.ITEM_KINDS:
             self.kind.addItem(label, code)
         line.addWidget(self.kind)
@@ -229,7 +230,7 @@ class LotEditScreen(QWidget):
         btn.clicked.connect(self.load_lots)
         top.addWidget(btn)
         top.addWidget(QLabel("اللوط"))
-        self.lot = QComboBox()
+        self.lot = SearchCombo()
         self.lot.setMinimumWidth(420)
         self.lot.currentIndexChanged.connect(self.show_lot)
         top.addWidget(self.lot)
@@ -239,7 +240,7 @@ class LotEditScreen(QWidget):
         form = QHBoxLayout()
         form.setSpacing(8)
         form.addWidget(QLabel("اللون"))
-        self.color = QComboBox()
+        self.color = SearchCombo()
         self.color.setMinimumWidth(180)
         fill_combo(self.color, erp.colors_list(), lambda r: r["name"], keep_empty=True)
         form.addWidget(self.color)

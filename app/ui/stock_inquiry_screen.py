@@ -7,6 +7,7 @@
 from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel,
                                QMessageBox, QPushButton, QVBoxLayout, QWidget)
 
+from app.ui.search_combo import SearchCombo
 from app import export
 from app.money import fmt_qty
 from app.services import stock_inquiry
@@ -35,9 +36,9 @@ class StockInquiryScreen(QWidget):
 
         top = QHBoxLayout()
         top.setSpacing(8)
-        self.product = QComboBox()
-        self.color = QComboBox()
-        self.warehouse = QComboBox()
+        self.product = SearchCombo()
+        self.color = SearchCombo()
+        self.warehouse = SearchCombo()
         for label, combo in (("الصنف", self.product), ("اللون", self.color),
                              ("المخزن", self.warehouse)):
             top.addWidget(QLabel(label))

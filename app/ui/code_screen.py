@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QFormLayout,
                                QTabWidget, QVBoxLayout, QWidget)
 
 
+from app.ui.search_combo import SearchCombo
 from app.ui.errors import show_error
 from app.errors import BusinessError
 from app.services import codes as codes_svc
@@ -32,7 +33,7 @@ class CodeWidget(QWidget):
             col, label = spec[0], spec[1]
             options = spec[2] if len(spec) > 2 else None
             if options:
-                e = QComboBox()
+                e = SearchCombo()
                 e.addItem("—", "")
                 for value, text in options:
                     e.addItem(text, value)

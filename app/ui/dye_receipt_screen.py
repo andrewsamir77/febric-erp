@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QComboBox, QDoubleSpinBox, QHBoxLayout, QLabel,
                                QTabWidget, QVBoxLayout, QWidget)
 
 
+from app.ui.search_combo import SearchCombo
 from app.ui.errors import show_error
 from app import erp
 from app.services import codes as codes_svc
@@ -70,20 +71,20 @@ class DyeReceiptScreen(QWidget):
         head.addWidget(self.date)
 
         head.addWidget(QLabel("المصبغة"))
-        self.dyehouse = QComboBox()
+        self.dyehouse = SearchCombo()
         self.dyehouse.setMinimumWidth(190)
         fill_combo(self.dyehouse, erp.dyehouses_list(), lambda r: r["name"], keep_empty=True)
         self.dyehouse.currentIndexChanged.connect(self.load_lots)
         head.addWidget(self.dyehouse)
 
         head.addWidget(QLabel("المخزن"))
-        self.warehouse = QComboBox()
+        self.warehouse = SearchCombo()
         self.warehouse.setMinimumWidth(170)
         fill_combo(self.warehouse, erp.warehouses_list(), lambda r: r["name"], keep_empty=True)
         head.addWidget(self.warehouse)
 
         head.addWidget(QLabel("الاستلام على"))
-        self.basis = QComboBox()
+        self.basis = SearchCombo()
         self.basis.addItem("الجاهز (بعد الصباغة)", "ready")
         self.basis.addItem("الخام (قبل الصباغة)", "raw")
         self.basis.currentIndexChanged.connect(self.on_basis)
@@ -99,12 +100,12 @@ class DyeReceiptScreen(QWidget):
         line = QHBoxLayout()
         line.setSpacing(8)
         line.addWidget(QLabel("اللوط"))
-        self.lot = QComboBox()
+        self.lot = SearchCombo()
         self.lot.setMinimumWidth(320)
         self.lot.currentIndexChanged.connect(self.show_lot)
         line.addWidget(self.lot)
         line.addWidget(QLabel("اللون بعد الصباغة"))
-        self.new_color = QComboBox()
+        self.new_color = SearchCombo()
         self.new_color.setMinimumWidth(120)
         fill_combo(self.new_color, codes_svc.active("colors"),
                    lambda r: r["name"], keep_empty=True)

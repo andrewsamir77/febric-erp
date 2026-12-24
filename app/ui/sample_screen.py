@@ -6,6 +6,7 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit,
                                QMessageBox, QPushButton, QVBoxLayout, QWidget)
 
 
+from app.ui.search_combo import SearchCombo
 from app.ui.errors import show_error
 from app import erp
 from app.errors import BusinessError
@@ -30,13 +31,13 @@ class SampleScreen(QWidget):
         self.date = date_edit()
         head.addWidget(self.date)
         head.addWidget(QLabel("المخزن اللي العينة هتخرج منه"))
-        self.warehouse = QComboBox()
+        self.warehouse = SearchCombo()
         self.warehouse.setMinimumWidth(180)
         fill_combo(self.warehouse, erp.warehouses_list(), lambda r: r["name"], keep_empty=True)
         self.warehouse.currentIndexChanged.connect(self.load_lots)
         head.addWidget(self.warehouse)
         head.addWidget(QLabel("العميل اللي واخد العينة (اختياري)"))
-        self.customer = QComboBox()
+        self.customer = SearchCombo()
         self.customer.setMinimumWidth(180)
         fill_combo(self.customer, erp.customers_list(), lambda r: r["name"], keep_empty=True)
         head.addWidget(self.customer)
@@ -53,7 +54,7 @@ class SampleScreen(QWidget):
 
         line = QHBoxLayout()
         line.addWidget(QLabel("اللوط"))
-        self.lot = QComboBox()
+        self.lot = SearchCombo()
         self.lot.setMinimumWidth(400)
         self.lot.currentIndexChanged.connect(self.show_lot)
         line.addWidget(self.lot)

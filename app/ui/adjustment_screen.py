@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit,
                                QWidget)
 
 
+from app.ui.search_combo import SearchCombo
 from app.ui.errors import show_error
 from app.errors import BusinessError
 from app.services import adjustment as adj
@@ -72,20 +73,20 @@ class AdjustmentScreen(QWidget):
         self.date = date_edit()
         head.addWidget(self.date)
         head.addWidget(QLabel("المخزن"))
-        self.warehouse = QComboBox()
+        self.warehouse = SearchCombo()
         self.warehouse.setMinimumWidth(170)
         fill_combo(self.warehouse, reports.warehouses_list(), lambda r: r["name"],
                    keep_empty=True)
         self.warehouse.currentIndexChanged.connect(self.reload_lots)
         head.addWidget(self.warehouse)
         head.addWidget(QLabel("نوع التسوية"))
-        self.kind = QComboBox()
+        self.kind = SearchCombo()
         self.kind.addItem("نقص (الجرد أقل من المسجل)", "decrease")
         self.kind.addItem("زيادة (الجرد أكبر من المسجل)", "increase")
         self.kind.currentIndexChanged.connect(self.kind_changed)
         head.addWidget(self.kind)
         head.addWidget(QLabel("السبب"))
-        self.reason = QComboBox()
+        self.reason = SearchCombo()
         for r in adj.reasons():
             self.reason.addItem(r["label"], r["code"])
         head.addWidget(self.reason)
@@ -104,7 +105,7 @@ class AdjustmentScreen(QWidget):
         line = QHBoxLayout()
         line.setSpacing(8)
         line.addWidget(QLabel("اللوط"))
-        self.lot = QComboBox()
+        self.lot = SearchCombo()
         self.lot.setMinimumWidth(360)
         self.lot.currentIndexChanged.connect(self.lot_changed)
         line.addWidget(self.lot)

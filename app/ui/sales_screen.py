@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit,
                                QWidget)
 
 
+from app.ui.search_combo import SearchCombo
 from app.ui.errors import show_error
 from app import erp
 from app.ui import print_flow
@@ -66,7 +67,7 @@ class SalesScreen(QWidget):
         head.addWidget(self.date)
 
         head.addWidget(QLabel("العميل"))
-        self.customer = QComboBox()
+        self.customer = SearchCombo()
         self.customer.setMinimumWidth(200)
         fill_combo(self.customer, erp.customers_list(), lambda r: r["name"], keep_empty=True)
         self.customer.currentIndexChanged.connect(self.on_customer)
@@ -76,13 +77,13 @@ class SalesScreen(QWidget):
         head.addWidget(self.customer_code)
 
         head.addWidget(QLabel("المندوب"))
-        self.rep = QComboBox()
+        self.rep = SearchCombo()
         self.rep.setMinimumWidth(150)
         fill_combo(self.rep, erp.reps_list(), lambda r: r["name"], keep_empty=True)
         head.addWidget(self.rep)
 
         head.addWidget(QLabel("الدفع"))
-        self.payment = QComboBox()
+        self.payment = SearchCombo()
         self.payment.addItem("نقدي", erp.CASH)
         self.payment.addItem("آجل", erp.CREDIT)
         head.addWidget(self.payment)
@@ -92,7 +93,7 @@ class SalesScreen(QWidget):
         head2 = QHBoxLayout()
         head2.setSpacing(8)
         head2.addWidget(QLabel("المخزن اللي هتخرج منه"))
-        self.warehouse = QComboBox()
+        self.warehouse = SearchCombo()
         self.warehouse.setMinimumWidth(190)
         fill_combo(self.warehouse, erp.warehouses_list(), lambda r: r["name"],
                    keep_empty=True)

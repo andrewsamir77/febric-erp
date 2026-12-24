@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox,
                                QTabWidget, QVBoxLayout, QWidget)
 
 
+from app.ui.search_combo import SearchCombo
 from app.ui.errors import show_error
 from app import auth
 from app.errors import BusinessError
@@ -26,7 +27,7 @@ class UsersWidget(QWidget):
         self.pw = QLineEdit()
         self.pw.setEchoMode(QLineEdit.EchoMode.Password)
         self.pw.setPlaceholderText("سيبها فاضية لو مش عايز تغيرها")
-        self.role = QComboBox()
+        self.role = SearchCombo()
         self.active = QCheckBox("نشط")
         self.active.setChecked(True)
         form.addRow("اسم المستخدم", self.username)

@@ -7,6 +7,7 @@ from PySide6.QtWidgets import (QCheckBox, QComboBox, QFormLayout, QHBoxLayout,
                                QLabel, QLineEdit, QMessageBox, QPushButton,
                                QVBoxLayout, QWidget)
 
+from app.ui.search_combo import SearchCombo
 from app.services import codes, settings
 
 
@@ -34,7 +35,7 @@ class SettingsScreen(QWidget):
         self.company.setPlaceholderText("اسم الشركة اللي بيظهر في التقارير")
         self.currency = QLineEdit()
         self.currency.setFixedWidth(90)
-        self.warehouse = QComboBox()
+        self.warehouse = SearchCombo()
         self.bounced = QCheckBox("الشيك المرتجع يرجع الدين على العميل")
         self.lock_date = QLineEdit()
         self.lock_date.setPlaceholderText("yyyy-mm-dd — سيبها فاضية لو مفيش قفل")

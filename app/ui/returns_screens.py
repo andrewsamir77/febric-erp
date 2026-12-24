@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QLineEdit,
                                QWidget)
 
 
+from app.ui.search_combo import SearchCombo
 from app.ui.errors import show_error
 from app import erp, returns
 from app.services import sales as sales_svc
@@ -76,7 +77,7 @@ class SupplierReturnScreen(QWidget):
         head.addWidget(QLabel("التاريخ"))
         head.addWidget(self.date)
         head.addWidget(QLabel("المورد"))
-        self.supplier = QComboBox()
+        self.supplier = SearchCombo()
         self.supplier.setMinimumWidth(200)
         fill_combo(self.supplier, erp.suppliers_list(), lambda r: r["name"], keep_empty=True)
         self.supplier.currentIndexChanged.connect(self.on_supplier)
@@ -89,14 +90,14 @@ class SupplierReturnScreen(QWidget):
         self.warehouse = None
         if self.kind == "raw":
             head.addWidget(QLabel("المصبغة اللي راجع منها"))
-            self.dyehouse = QComboBox()
+            self.dyehouse = SearchCombo()
             self.dyehouse.setMinimumWidth(180)
             fill_combo(self.dyehouse, [], lambda r: r["name"], keep_empty=True)
             self.dyehouse.currentIndexChanged.connect(self.load_lots)
             head.addWidget(self.dyehouse)
         else:
             head.addWidget(QLabel("المخزن اللي هتخرج منه"))
-            self.warehouse = QComboBox()
+            self.warehouse = SearchCombo()
             self.warehouse.setMinimumWidth(180)
             fill_combo(self.warehouse, erp.warehouses_list(), lambda r: r["name"],
                        keep_empty=True)
@@ -112,7 +113,7 @@ class SupplierReturnScreen(QWidget):
         line = QHBoxLayout()
         line.setSpacing(8)
         line.addWidget(QLabel("اللوط"))
-        self.lot = QComboBox()
+        self.lot = SearchCombo()
         self.lot.setMinimumWidth(470)
         self.lot.currentIndexChanged.connect(self.show_lot)
         line.addWidget(self.lot)
@@ -364,7 +365,7 @@ class CustomerReturnScreen(QWidget):
         head.addWidget(QLabel("التاريخ"))
         head.addWidget(self.date)
         head.addWidget(QLabel("العميل"))
-        self.customer = QComboBox()
+        self.customer = SearchCombo()
         self.customer.setMinimumWidth(150)
         fill_combo(self.customer, erp.customers_list(), lambda r: r["name"], keep_empty=True)
         self.customer.currentIndexChanged.connect(self.on_customer)
@@ -374,7 +375,7 @@ class CustomerReturnScreen(QWidget):
         head.addWidget(self.customer_code)
         # المرتجع بضاعة جاهزة بترجع لمخزن، فبيتختار المخزن اللي هتدخل فيه
         head.addWidget(QLabel("المخزن اللي هيرجع فيه"))
-        self.warehouse = QComboBox()
+        self.warehouse = SearchCombo()
         self.warehouse.setMinimumWidth(180)
         fill_combo(self.warehouse, erp.warehouses_list(), lambda r: r["name"],
                    keep_empty=True)
@@ -386,7 +387,7 @@ class CustomerReturnScreen(QWidget):
         head2 = QHBoxLayout()
         head2.setSpacing(8)
         head2.addWidget(QLabel("المندوب"))
-        self.rep = QComboBox()
+        self.rep = SearchCombo()
         self.rep.setMinimumWidth(170)
         fill_combo(self.rep, erp.reps_list(), lambda r: r["name"], keep_empty=True)
         head2.addWidget(self.rep)
@@ -400,7 +401,7 @@ class CustomerReturnScreen(QWidget):
         line = QHBoxLayout()
         line.setSpacing(8)
         line.addWidget(QLabel("اللوط"))
-        self.lot = QComboBox()
+        self.lot = SearchCombo()
         self.lot.setMinimumWidth(470)
         self.lot.currentIndexChanged.connect(self.show_lot)
         line.addWidget(self.lot)

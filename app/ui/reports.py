@@ -6,6 +6,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QPushButton,
                                QTabWidget, QVBoxLayout, QWidget)
 
+from app.ui.search_combo import SearchCombo
 from app import erp, returns
 from app.ui.doc_common import fill_combo, money, put_row, qty, table
 
@@ -29,7 +30,7 @@ class _Statement(QWidget):
         lab = QLabel(party_label)
         lab.setMinimumWidth(lab.fontMetrics().horizontalAdvance(party_label) + 12)
         top.addWidget(lab)
-        self.party = QComboBox()
+        self.party = SearchCombo()
         self.party.setMinimumWidth(240)
         self.party.setMinimumHeight(34)
         top.addWidget(self.party)

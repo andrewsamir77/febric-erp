@@ -5,6 +5,7 @@ from decimal import Decimal
 from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QHeaderView, QLabel,
                                QPushButton, QVBoxLayout, QWidget)
 
+from app.ui.search_combo import SearchCombo
 from app import lotcard
 from app.ui.doc_common import money, put_row, qty, table
 
@@ -21,7 +22,7 @@ class LotCardScreen(QWidget):
         top = QHBoxLayout()
         top.setSpacing(8)
         top.addWidget(QLabel("اللوط"))
-        self.lot = QComboBox()
+        self.lot = SearchCombo()
         self.lot.setMinimumWidth(430)
         self.lot.setMinimumHeight(34)
         self.lot.currentIndexChanged.connect(self.load_card)

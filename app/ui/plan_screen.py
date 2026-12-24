@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QComboBox, QDateEdit, QHBoxLayout, QLabel, QLineE
                                QWidget)
 
 
+from app.ui.search_combo import SearchCombo
 from app.ui.errors import show_error
 from app import erp
 from app.errors import BusinessError
@@ -80,7 +81,7 @@ class PlanScreen(QWidget):
         self.date = date_edit()
         head.addWidget(self.date)
         head.addWidget(QLabel("العميل"))
-        self.customer = QComboBox()
+        self.customer = SearchCombo()
         self.customer.setMinimumWidth(210)
         fill_combo(self.customer, erp.customers_list(), lambda r: r["name"],
                    keep_empty=True)
@@ -103,12 +104,12 @@ class PlanScreen(QWidget):
         line = QHBoxLayout()
         line.setSpacing(8)
         line.addWidget(QLabel("الصنف"))
-        self.product = QComboBox()
+        self.product = SearchCombo()
         self.product.setMinimumWidth(200)
         fill_combo(self.product, erp.products_list(), lambda r: r["name"], keep_empty=True)
         line.addWidget(self.product)
         line.addWidget(QLabel("اللون"))
-        self.color = QComboBox()
+        self.color = SearchCombo()
         self.color.setMinimumWidth(150)
         fill_combo(self.color, erp.colors_list(), lambda r: r["name"], keep_empty=True)
         line.addWidget(self.color)

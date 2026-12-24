@@ -7,6 +7,7 @@ from PySide6.QtCore import Qt
 from PySide6.QtWidgets import (QComboBox, QHBoxLayout, QLabel, QPushButton,
                                QSplitter, QVBoxLayout, QWidget)
 
+from app.ui.search_combo import SearchCombo
 from app.services import stock_value
 from app.ui.doc_common import fill_combo, money, qty, table
 
@@ -38,7 +39,7 @@ class StockValueScreen(QWidget):
 
         top = QHBoxLayout()
         top.addWidget(QLabel("المخزن"))
-        self.warehouse = QComboBox()
+        self.warehouse = SearchCombo()
         self.warehouse.setMinimumWidth(200)
         fill_combo(self.warehouse, stock_value.warehouses(), lambda r: r["name"],
                    keep_empty=True)

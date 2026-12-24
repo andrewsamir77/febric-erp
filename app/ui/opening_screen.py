@@ -8,6 +8,7 @@ from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel,
                                QVBoxLayout, QWidget)
 
 
+from app.ui.search_combo import SearchCombo
 from app.ui.errors import show_error
 from app import erp
 from app.errors import BusinessError
@@ -18,7 +19,7 @@ from app.ui.doc_common import (DecimalEdit, date_edit, fill_combo, money, put_ro
 
 
 def _combo(rows):
-    c = QComboBox()
+    c = SearchCombo()
     c.setMinimumWidth(170)
     fill_combo(c, rows, lambda r: r["name"], keep_empty=True)
     return c
@@ -255,7 +256,7 @@ class ImportScreen(QWidget):
 
         top = QHBoxLayout()
         top.addWidget(QLabel("نوع الاستيراد"))
-        self.kind = QComboBox()
+        self.kind = SearchCombo()
         for key, label in importer.LABELS.items():
             self.kind.addItem(label, key)
         self.kind.setMinimumWidth(260)
