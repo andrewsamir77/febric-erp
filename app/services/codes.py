@@ -59,8 +59,7 @@ def save(key, row_id, values):
     return new_id
 
 
-# حقول اختيارية بتزيد على الأكواد: الحد الأدنى للصنف، حد الائتمان، أساس الصباغة
-DYE_BASES = {"raw": "خام", "ready": "مجهز"}
+# حقول اختيارية بتزيد على الأكواد: الحد الأدنى للصنف، وحد الائتمان
 
 
 def _num(value, label):
@@ -86,11 +85,6 @@ def _check_extra(key, values):
         values["min_kilos"] = _num(values.get("min_kilos"), "الحد الأدنى بالكيلو")
     if key == "customers":
         values["credit_limit"] = _num(values.get("credit_limit"), "حد الائتمان")
-    if key == "dyehouses":
-        basis = (values.get("dye_basis") or "").strip()
-        if basis and basis not in DYE_BASES:
-            raise ValidationError("أساس الصباغة يكون خام أو مجهز.")
-        values["dye_basis"] = basis
     return values
 
 

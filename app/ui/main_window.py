@@ -30,13 +30,12 @@ PHONE = ("phone", "التليفون")
 ADDRESS = ("address", "العنوان")
 MIN_KILOS = ("min_kilos", "الحد الأدنى (كيلو)")
 CREDIT_LIMIT = ("credit_limit", "حد الائتمان (ج.م)")
-DYE_BASIS = ("dye_basis", "أساس الصباغة", [("raw", "خام"), ("ready", "مجهز")])
 
 CODE_DEFS = {
     "suppliers": ("suppliers", [NAME, PHONE]),
     "customers": ("customers", [NAME, PHONE, CREDIT_LIMIT]),
     "warehouses": ("warehouses", [NAME, ADDRESS]),
-    "dyehouses": ("dyehouses", [NAME, ADDRESS, DYE_BASIS]),
+    "dyehouses": ("dyehouses", [NAME, ADDRESS]),
     "branches": ("branches", [NAME]),
     "sales_reps": ("sales_reps", [NAME, PHONE]),
     "expense_types": ("expense_types", [NAME]),

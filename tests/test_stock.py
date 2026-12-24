@@ -94,18 +94,23 @@ try:
 except Exception as ex:
     check("حد ائتمان سالب بيترفض", True, str(ex)[:40])
 
-dh = codes.save("dyehouses", None, {"name": "مصبغة أساس خام", "address": "",
+# أساس الصباغة اتشال من شاشة المصابغ (قرار العميل: المصبغة واحدة بتاخد الخام وترجعه ملون)
+from app.repos import codes as codes_repo
+from app.services import importer as importer_svc
+dh = codes.save("dyehouses", None, {"name": "مصبغة الخام", "address": "الشارع",
                                     "dye_basis": "raw"})
-check("أساس الصباغة (خام) اتسجل", _row("dyehouses", dh)["dye_basis"] == "raw",
+check("المصبغة بتتسجل بالاسم والعنوان",
+      _row("dyehouses", dh)["name"] == "مصبغة الخام", _row("dyehouses", dh))
+check("أساس الصباغة مش بيتخزن خلاص", _row("dyehouses", dh)["dye_basis"] == "",
       _row("dyehouses", dh)["dye_basis"])
-dh2 = codes.save("dyehouses", None, {"name": "مصبغة بلا أساس", "dye_basis": ""})
-check("أساس الصباغة اختياري", _row("dyehouses", dh2)["dye_basis"] == "",
-      _row("dyehouses", dh2)["dye_basis"])
-try:
-    codes.save("dyehouses", None, {"name": "مصبغة غلط", "dye_basis": "xxx"})
-    check("أساس صباغة غير خام/مجهز بيترفض", False)
-except Exception as ex:
-    check("أساس صباغة غير خام/مجهز بيترفض", True, str(ex)[:40])
+check("أساس الصباغة مش عمود في شاشة المصابغ",
+      "dye_basis" not in codes_repo.CODE_TABLES["dyehouses"][1],
+      codes_repo.CODE_TABLES["dyehouses"][1])
+check("أساس الصباغة مش في قالب استيراد المصابغ",
+      "أساس الصباغة" not in importer_svc.TEMPLATES["dyehouses"],
+      importer_svc.TEMPLATES["dyehouses"])
+_ui = open(os.path.join(root, "app/ui/main_window.py"), encoding="utf-8").read()
+check("أساس الصباغة مش موجود في تعريف شاشة الأكواد", "dye_basis" not in _ui)
 
 # ---------- 2) بضاعة في مخزنين + لونين ----------
 p1 = purchases.create_purchase("ready", "2026-12-17", SUP, WH1, "P-INV", "", [

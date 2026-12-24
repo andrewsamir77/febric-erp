@@ -12,7 +12,7 @@ CODE_TABLES = {
     "suppliers": ("suppliers", ["name", "phone"]),
     "customers": ("customers", ["name", "phone", "credit_limit"]),
     "warehouses": ("warehouses", ["name", "address"]),
-    "dyehouses": ("dyehouses", ["name", "address", "dye_basis"]),
+    "dyehouses": ("dyehouses", ["name", "address"]),
     "branches": ("branches", ["name"]),
     "sales_reps": ("sales_reps", ["name", "phone"]),
     "treasuries": ("treasuries", ["name", "kind"]),

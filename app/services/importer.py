@@ -18,7 +18,7 @@ TEMPLATES = {
     "colors": ["الاسم"],
     "suppliers": ["الاسم", "التليفون"],
     "customers": ["الاسم", "التليفون", "حد الائتمان"],
-    "dyehouses": ["الاسم", "العنوان", "أساس الصباغة"],
+    "dyehouses": ["الاسم", "العنوان"],
     "warehouses": ["الاسم", "العنوان"],
     "sales_reps": ["الاسم", "التليفون"],
     "treasuries": ["الاسم", "النوع"],
@@ -136,8 +136,6 @@ def import_file(kind, path, doc_date=None, filename=""):
 def _import_codes(kind, parsed):
     table = CODE_KEY[kind]
     for i, values in parsed:
-        fields = [c for c in ("name", "phone", "credit_limit", "address",
-                              "dye_basis", "min_kilos", "kind")]
         data = {}
         labels = TEMPLATES[kind]
         for j, label in enumerate(labels):
@@ -154,9 +152,6 @@ def _import_codes(kind, parsed):
                 data["credit_limit"] = v
             elif label == "الحد الأدنى (كيلو)":
                 data["min_kilos"] = v
-            elif label == "أساس الصباغة":
-                basis = str(v).strip()
-                data["dye_basis"] = {"خام": "raw", "مجهز": "ready"}.get(basis, basis)
             elif label == "النوع":
                 name = str(v).strip()
                 data["kind"] = {"نقدية": "cash", "شيكات": "cheques",
