@@ -119,10 +119,10 @@ def create(doc_date, warehouse_id, kind, reason_code, reason_text, notes, lines)
                 cost = lot_cost
             value = money(k * cost)
             if kind == "decrease":
+                # النقص ما يتعداش المتاح لأي حد — حتى المدير: التسوية بتصحح
+                # الجرد، مش بتخلي المخزون بالسالب.
                 stock.check_available(cur, lot["id"], warehouse_id, k, count,
-                                      lot["lot_no"],
-                                      allow_kilos=k if admin else 0,
-                                      allow_tops=count if admin else 0)
+                                      lot["lot_no"])
             cur.execute(
                 "INSERT INTO adjustment_lines(doc_id, lot_id, product_id, color_id, "
                 "kilos, count_tops, cost_per_kg, value) "
