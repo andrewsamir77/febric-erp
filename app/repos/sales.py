@@ -57,6 +57,15 @@ def lots_for_sale(warehouse_id):
         "AND b.warehouse_id = %s ORDER BY l.id", (warehouse_id,))
 
 
+def header(doc_id):
+    """هيدر الفاتورة بأرقام الأطراف (للتعديل)."""
+    rows = db.query(
+        "SELECT id, sys_no, serial, doc_date, customer_id, sales_rep_id, "
+        "warehouse_id, payment, notes, status FROM sales_invoices WHERE id = %s",
+        (doc_id,))
+    return rows[0] if rows else None
+
+
 def docs(limit=200):
     return db.query(
         "SELECT i.id, i.sys_no, i.serial, i.doc_date, c.name AS party, "

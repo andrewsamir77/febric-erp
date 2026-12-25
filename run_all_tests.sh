@@ -60,6 +60,7 @@ SUITES=(
   "test_sale_refuses_unpriced.py:fabric_sru"
   "test_statements_ledger.py:fabric_stl"
   "test_opening_dye_raw.py:fabric_odr"
+  "test_edit_cancel_ui.py:fabric_ecu"
 )
 
 total_pass=0

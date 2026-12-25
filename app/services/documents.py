@@ -52,6 +52,21 @@ def _require_any(table, action):
     perm.require(keys[0], action)
 
 
+def can(table, action):
+    """هل المستخدم الحالي له الحق ده على نوع المستند؟
+
+    مكان واحد بس بيسأل الصلاحيات لكل الشاشات اللي بتعرض المستند (أمر شراء جاهز
+    أو خام، فاتورة بيع، مرتجع...)، فالواجهة ما بتقررش لوحدها. الحق نفسه هو
+    حق الشاشة (استفسار/إضافة/تعديل/إلغاء) — مفيش حق مستعار من شاشة تانية.
+    """
+    from app.services import context
+    user = context.current_user()
+    if user is None:
+        return True
+    keys = DOC_SCREENS.get(table, (table,))
+    return any(user.can(k, action) for k in keys)
+
+
 def _doc_types(table):
     if table in STRUCTURAL:
         raise BusinessError(

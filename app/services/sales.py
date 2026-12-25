@@ -113,6 +113,11 @@ def doc_cost(cur, doc_id):
     return D(cur.fetchone()["c"])
 
 
+def doc_header(doc_id):
+    """هيدر فاتورة بيع للتعديل (من غير أي مبالغ)."""
+    return repo.header(doc_id)
+
+
 def sale_docs(limit=200):
     return perm.hide_money(repo.docs(limit))
 

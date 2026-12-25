@@ -4,8 +4,8 @@ from decimal import Decimal
 
 from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDateEdit, QFrame,
-                               QHBoxLayout, QHeaderView, QLabel, QLineEdit,
-                               QMessageBox, QPushButton, QTableWidget,
+                               QHBoxLayout, QHeaderView, QInputDialog, QLabel,
+                               QLineEdit, QMessageBox, QPushButton, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
 
 from app.errors import ValidationError
@@ -169,10 +169,13 @@ class HistoryPanel(QWidget):
     """قايمة المستندات السابقة + سطور المستند اللي بتختاره."""
 
     def __init__(self, doc_headers, doc_cols, line_headers, line_cols,
-                 load_docs, load_lines, print_title=None):
+                 load_docs, load_lines, print_title=None, doc_table=None,
+                 on_edit=None):
         super().__init__()
         self.load_docs, self.load_lines = load_docs, load_lines
         self.print_title = print_title
+        self.doc_table = doc_table
+        self.on_edit = on_edit
         self.line_headers = line_headers
         self.doc_headers = doc_headers
         self._doc_rows, self._line_rows = [], []
@@ -191,6 +194,17 @@ class HistoryPanel(QWidget):
             pbtn.setToolTip("إعادة طباعة المستند اللي مختاره في القايمة")
             pbtn.clicked.connect(self.print_selected)
             top.addWidget(pbtn)
+        if self.doc_table:
+            self.b_edit = QPushButton("تعديل المستند")
+            self.b_edit.setToolTip("تفتح المستند في تاب الإدخال وتعدله")
+            self.b_edit.clicked.connect(self.edit_selected)
+            self.b_edit.setEnabled(False)
+            top.addWidget(self.b_edit)
+            self.b_cancel = QPushButton("إلغاء المستند")
+            self.b_cancel.setToolTip("إلغاء المستند مع سبب — القيد والمخزون بيتعكسوا")
+            self.b_cancel.clicked.connect(self.cancel_selected)
+            self.b_cancel.setEnabled(False)
+            top.addWidget(self.b_cancel)
         btn = QPushButton("تحديث")
         btn.clicked.connect(self.refresh)
         top.addWidget(btn)
@@ -238,6 +252,57 @@ class HistoryPanel(QWidget):
                 break
         print_flow.reprint(self, self.print_title, header, columns, rows, totals)
 
+    def selected_doc(self):
+        row = self.docs.currentRow()
+        if row < 0 or row >= len(self._doc_rows):
+            return None
+        return self._doc_rows[row]
+
+    def _sync_buttons(self):
+        if not self.doc_table:
+            return
+        from app.services import documents
+        doc = self.selected_doc()
+        self.b_edit.setEnabled(bool(doc) and self.on_edit is not None
+                               and documents.can(self.doc_table, "edit"))
+        self.b_cancel.setEnabled(bool(doc)
+                                 and documents.can(self.doc_table, "cancel"))
+
+    def edit_selected(self):
+        doc = self.selected_doc()
+        if not doc or not self.on_edit:
+            return
+        from app.services import documents
+        if not documents.can(self.doc_table, "edit"):
+            QMessageBox.warning(self, "تنبيه", "مش مسموح لك بتعديل المستند ده.")
+            return
+        self.on_edit(doc["id"])
+
+    def cancel_selected(self):
+        doc = self.selected_doc()
+        if not doc:
+            QMessageBox.warning(self, "تنبيه", "اختار المستند الأول من القايمة.")
+            return
+        from app.services import documents
+        if not documents.can(self.doc_table, "cancel"):
+            QMessageBox.warning(self, "تنبيه", "مش مسموح لك بإلغاء المستند ده.")
+            return
+        if QMessageBox.question(
+                self, "تأكيد الإلغاء",
+                "المستند هيفضل في القايمة بحالة «ملغي»، وأثره على المخزون والقيود "
+                "هيتعكس. تحب تكمل؟") != QMessageBox.StandardButton.Yes:
+            return
+        reason, ok = QInputDialog.getText(self, "سبب الإلغاء", "اكتب سبب الإلغاء:")
+        if not ok:
+            return
+        try:
+            documents.cancel_document(self.doc_table, doc["id"], reason)
+        except Exception as ex:
+            QMessageBox.warning(self, "تنبيه", str(ex))
+            return
+        QMessageBox.information(self, "تم", "المستند اتلغى وأثره اتعكس.")
+        self.refresh()
+
     def refresh(self):
         rows = self.load_docs()
         self._doc_rows = rows
@@ -252,8 +317,10 @@ class HistoryPanel(QWidget):
             put_row(self.docs, i, vals, doc_id=r["id"])
         self.docs.blockSignals(False)
         self.lines.setRowCount(0)
+        self._sync_buttons()
 
     def show_lines(self):
+        self._sync_buttons()
         row = self.docs.currentRow()
         if row < 0 or self.docs.item(row, 0) is None:
             return

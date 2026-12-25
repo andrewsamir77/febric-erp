@@ -2,7 +2,7 @@
 
 from decimal import Decimal
 
-from PySide6.QtCore import Qt
+from PySide6.QtCore import QDate, Qt
 from PySide6.QtWidgets import (QComboBox, QDialog, QDialogButtonBox, QFormLayout,
                                QHBoxLayout, QLabel, QLineEdit, QMessageBox,
                                QPushButton, QTabWidget, QVBoxLayout, QWidget)
@@ -26,6 +26,7 @@ class SalesScreen(QWidget):
         self.can_edit = session.can_edit("sales_invoice")
         self.lines = []
         self.lots = []
+        self.editing_doc_id = None
 
         self.tabs = QTabWidget()
         outer = QVBoxLayout(self)
@@ -52,7 +53,9 @@ class SalesScreen(QWidget):
              ("total", "total", lambda v, r: money(v))],
             load_docs=erp.sale_docs,
             load_lines=erp.sale_lines,
-            print_title="فاتورة بيع")
+            print_title="فاتورة بيع",
+            doc_table="sales_invoices",
+            on_edit=self.load_for_edit)
         self.tabs.addTab(self.history, "الفواتير السابقة")
         self.history.refresh()
 
@@ -328,6 +331,46 @@ class SalesScreen(QWidget):
                      money(line_total)])
         self.total_lbl.setText(f"الإجمالي: {money(total)} ج.م")
 
+    def load_for_edit(self, doc_id):
+        """فتح فاتورة محفوظة في تاب الإدخال لتعديلها."""
+        head = erp.sale_doc_header(doc_id)
+        if not head:
+            return
+        if head["status"] != "posted":
+            QMessageBox.warning(self, "تنبيه", "الفاتورة دي ملغية، مينفعش تتعدل.")
+            return
+        rows = erp.sale_lines(doc_id)
+        self.editing_doc_id = doc_id
+        d = head.get("doc_date")
+        if d:
+            self.date.setDate(QDate(d.year, d.month, d.day))
+        idx = self.customer.findData(head["customer_id"])
+        if idx >= 0:
+            self.customer.setCurrentIndex(idx)
+        idx = self.rep.findData(head["sales_rep_id"]) if head["sales_rep_id"] else -1
+        self.rep.setCurrentIndex(idx if idx >= 0 else 0)
+        idx = self.warehouse.findData(head["warehouse_id"])
+        if idx >= 0:
+            self.warehouse.setCurrentIndex(idx)
+        idx = self.payment.findData(head["payment"])
+        if idx >= 0:
+            self.payment.setCurrentIndex(idx)
+        self.serial.setText(head["serial"] or "")
+        self.notes.setText(head["notes"] or "")
+        self.lines = [{
+            "lot_id": r["lot_id"], "lot_no": r["lot_no"],
+            "warehouse_id": r["warehouse_id"], "product": r["product"],
+            "color": r["color"] or "", "kilos": dec(r["kilos"]),
+            "count_tops": int(r["count_tops"]), "price": dec(r["price"]),
+        } for r in rows]
+        self.fill_lines()
+        self.tabs.setCurrentIndex(0)
+        self.btn_save.setText("حفظ التعديل")
+        QMessageBox.information(
+            self, "تعديل فاتورة",
+            f"الفاتورة {head['sys_no']} / {head['serial'] or '—'} مفتوحة للتعديل. "
+            "عدّل السطور وبعدين اضغط «حفظ التعديل».")
+
     def save(self):
         if not self.can_edit:
             return
@@ -341,21 +384,36 @@ class SalesScreen(QWidget):
         if cid is None:
             return
         try:
-            res = erp.create_sale(
-                self.date.date().toPython(), cid,
-                self.rep.currentData(), self.payment.currentData(),
-                self.serial.text().strip(), self.notes.text().strip(), self.lines,
-                warehouse_id=self.warehouse.currentData())
+            if self.editing_doc_id:
+                from app.services import documents
+                res = documents.edit_sales_invoice(
+                    self.editing_doc_id, self.date.date().toPython(), cid,
+                    self.rep.currentData(), self.payment.currentData(),
+                    self.serial.text().strip(), self.notes.text().strip(),
+                    self.lines, warehouse_id=self.warehouse.currentData())
+            else:
+                res = erp.create_sale(
+                    self.date.date().toPython(), cid,
+                    self.rep.currentData(), self.payment.currentData(),
+                    self.serial.text().strip(), self.notes.text().strip(),
+                    self.lines, warehouse_id=self.warehouse.currentData())
         except erp.BusinessError as ex:
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
             show_error(self, "خطأ", ex)
             return
+        was_edit = self.editing_doc_id is not None
+        self.editing_doc_id = None
+        if hasattr(self, "btn_save"):
+            self.btn_save.setText("حفظ الفاتورة")
         QMessageBox.information(
             self, "تم الحفظ",
-            f"اتحفظت الفاتورة برقم آلي {res['sys_no']} بإجمالي {money(res['total'])} ج.م.")
-        self.offer_print(res)
+            ("اتحفظ التعديل، وإجمالي الفاتورة بقى " if was_edit else
+             f"اتحفظت الفاتورة برقم آلي {res['sys_no']} بإجمالي ")
+            + f"{money(res['total'])} ج.م.")
+        if not was_edit:
+            self.offer_print(res)
         self.lines = []
         self.fill_lines()
         self.serial.clear()

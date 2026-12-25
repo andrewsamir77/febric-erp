@@ -61,7 +61,8 @@ class SupplierReturnScreen(QWidget):
              ("total", "total", lambda v, r: money(v))],
             load_docs=lambda: returns.supplier_return_docs(kind),
             load_lines=returns.supplier_return_lines,
-            print_title=("مرتجع مورد خام" if kind == "raw" else "مرتجع مورد جاهز"))
+            print_title=("مرتجع مورد خام" if kind == "raw" else "مرتجع مورد جاهز"),
+            doc_table="returns_supplier")
         self.tabs.addTab(self.history, "المرتجعات السابقة")
         self.history.refresh()
 
@@ -359,7 +360,7 @@ class CustomerReturnScreen(QWidget):
              ("total", "total", lambda v, r: money(v))],
             load_docs=returns.customer_return_docs,
             load_lines=returns.customer_return_lines,
-            print_title="مرتجع عميل")
+            print_title="مرتجع عميل", doc_table="returns_customer")
         self.tabs.addTab(self.history, "المرتجعات السابقة")
         self.history.refresh()
 
