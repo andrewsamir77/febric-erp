@@ -44,19 +44,29 @@ def _open_sale_lines(cur, lot_id, customer_id):
         "ORDER BY sl.id", (lot_id, customer_id))
     out = []
     for r in cur.fetchall():
-        cur.execute("SELECT COALESCE(SUM(kilos), 0) AS k, COALESCE(SUM(count_tops), 0) AS c "
-                    "FROM return_customer_lines WHERE sale_line_id = %s", (r["id"],))
+        # المرتجع الملغي ما بيمنعش مرتجع جديد: بنحسب المرتجعات المرحّلة بس.
+        cur.execute("SELECT COALESCE(SUM(l.kilos), 0) AS k, "
+                    "       COALESCE(SUM(l.count_tops), 0) AS c, "
+                    "       COALESCE(SUM(l.total), 0) AS v "
+                    "FROM return_customer_lines l JOIN returns_customer r ON r.id = l.doc_id "
+                    "WHERE l.sale_line_id = %s AND r.status = 'posted'", (r["id"],))
         done = cur.fetchone()
         left = D(r["kilos"]) - D(done["k"])
         if left <= 0:
             continue
         gross = D(r["gross_total"] or 0)
         net = D(r["total"] or 0)
-        factor = (net / gross) if gross > 0 else Decimal("1")
-        price = (D(r["price"]) * factor).quantize(Decimal("0.0001"))
+        unit_net = (net / gross) if gross > 0 else Decimal("1")
+        # قيمة صافي سطر الفاتورة كله، واللي فضل منها بعد المرتجعات المرحّلة
+        line_net = money(D(r["kilos"]) * D(r["price"]) * unit_net)
+        net_left = line_net - D(done["v"] or 0)
+        if net_left < 0:
+            net_left = Decimal("0")
+        price = (D(r["price"]) * unit_net).quantize(Decimal("0.0001"))
         out.append({"sale_line_id": r["id"], "left": left,
                     "count_left": int(r["count_tops"]) - int(done["c"]),
-                    "price": price})
+                    "price": price, "net_left": net_left,
+                    "unit_net": unit_net})
     return out
 
 
@@ -235,7 +245,14 @@ def create_customer_return(doc_date, customer_id, sales_rep_id, serial, notes, l
                     break
                 part = min(left, sl["left"])
                 part_count = min(left_count, max(0, sl["count_left"]))
-                line_total = money(part * sl["price"])
+                # قيمة الجزء = حصته من صافي الفاتورة بالقرش. آخر جزء من السطر
+                # بياخد الباقي بالظبط، فمجموع المرتجعات ما يزيدش قرش على الصافي.
+                if part >= sl["left"]:
+                    line_total = money(sl["net_left"])
+                else:
+                    line_total = money(part * sl["price"])
+                    if line_total > D(sl["net_left"]):
+                        line_total = money(sl["net_left"])
                 total += line_total
                 # تكلفة الكيلو وقت المرتجع بتتحفظ على السطر: حساب حصة
                 # التكاليف المضافة بعد كده بيعتمد عليها.
