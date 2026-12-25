@@ -137,6 +137,20 @@ def _reverse(cur, table, doc_id, reason, doc_date=None):
     return len(rows)
 
 
+def _refuse_if_returned(cur, doc_id):
+    """فاتورة عليها مرتجع مرحّل ما تتلغيش ولا تتعدل: المرتجع مربوط بسطرها."""
+    cur.execute(
+        "SELECT r.sys_no FROM return_customer_lines l "
+        "JOIN returns_customer r ON r.id = l.doc_id "
+        "JOIN sales_invoice_lines s ON s.id = l.sale_line_id "
+        "WHERE s.doc_id = %s AND r.status = 'posted' LIMIT 1", (doc_id,))
+    row = cur.fetchone()
+    if row:
+        raise BusinessError(
+            f"على الفاتورة دي مرتجع مرحّل (مرتجع {row['sys_no']}) — الغِ المرتجع الأول، "
+            "لأن سطور المرتجع مربوطة بسطور الفاتورة.")
+
+
 def _check_dye_receipt_cancel(cur, doc_id):
     """إلغاء إذن الاستلام ممكن بس لو اللوط ما اتحركش بعده."""
     cur.execute(
@@ -242,6 +256,8 @@ def cancel_document(table, doc_id, reason, in_open_month=False):
         else:
             lock_svc.check(head["doc_date"])
             reversal_date = head["doc_date"]
+        if table == "sales_invoices":
+            _refuse_if_returned(cur, doc_id)
         if table == "purchases":
             from app.services import purchases as purchases_svc
             cur.execute("SELECT lot_id, lot_no FROM purchase_lines l "
@@ -285,10 +301,19 @@ def edit_sales_invoice(doc_id, doc_date, customer_id, sales_rep_id, payment, ser
         head = docs_repo.header(cur, "sales_invoices", doc_id)
         if head["status"] != "posted":
             raise BusinessError("الفاتورة ملغية، مينفعش تتعدل.")
+        _refuse_if_returned(cur, doc_id)
         from app.services import lock as lock_svc
         lock_svc.check(doc_date)
         docs_repo.save_version(cur, "sales_invoices", doc_id, head["version"],
                                docs_repo.snapshot(cur, "sales_invoices", doc_id))
+        # تكلفة السطور القديمة بتتحفظ قبل الحذف: تعديل الملاحظات بس ما
+        # يغيّرش تكلفة اتقيدت يوم البيع.
+        cur.execute("SELECT lot_id, cost_per_kg FROM sales_invoice_lines "
+                    "WHERE doc_id = %s", (doc_id,))
+        old_cost = {}
+        for r in cur.fetchall():
+            if r["cost_per_kg"] is not None:
+                old_cost.setdefault(r["lot_id"], D(r["cost_per_kg"]))
         entries.reverse_for(cur, "sales_invoices", doc_id, head["doc_date"],
                             "تعديل الفاتورة")
         _reverse(cur, "sales_invoices", doc_id, "تعديل الفاتورة", head["doc_date"])
@@ -303,8 +328,14 @@ def edit_sales_invoice(doc_id, doc_date, customer_id, sales_rep_id, payment, ser
         if disc > gross:
             raise BusinessError("الخصم أكبر من إجمالي الفاتورة.")
         total = money(gross - disc)
+        sales_svc.check_discount_floor(cur, doc_id, disc, warehouse_id)
         cur.execute("UPDATE sales_invoices SET gross_total = %s, discount = %s "
                     "WHERE id = %s", (gross, disc, doc_id))
+        if old_cost:
+            for lot_id, cost in old_cost.items():
+                cur.execute("UPDATE sales_invoice_lines SET cost_per_kg = %s "
+                            "WHERE doc_id = %s AND lot_id = %s",
+                            (cost, doc_id, lot_id))
         sales_repo.set_total(cur, doc_id, total)
         entries.sale(cur, doc_id, doc_date, payment, customer_id, total,
                      sales_svc.doc_cost(cur, doc_id), f"{head['sys_no']}/{serial}",

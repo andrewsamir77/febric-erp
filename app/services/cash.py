@@ -187,6 +187,8 @@ def create_payment(doc_date, party_type, party_id, amount, method, treasury_id=N
         raise BusinessError("اختار الطرف.")
     if amount <= 0:
         raise BusinessError("المبلغ لازم يكون أكبر من صفر.")
+    if method == "discount" and party_type != "supplier":
+        raise BusinessError("الخصم المكتسب بيبقى من مورد بس — للعميل استخدم نقدي.")
     if method == "cash" and not treasury_id:
         raise BusinessError("اختار الخزينة اللي هتدفع منها.")
     with db.transaction() as cur:

@@ -386,6 +386,9 @@ class SalesScreen(QWidget):
         self._sync_treasury()
         self.serial.setText(head["serial"] or "")
         self.notes.setText(head["notes"] or "")
+        # الخصم جزء من الفاتورة: لازم يتحمّل معاها، وإلا الحفظ بدون تغيير
+        # بيرجّع الإجمالي لقيمته قبل الخصم.
+        self.discount.setValue(dec(head.get("discount") or 0))
         self.lines = [{
             "lot_id": r["lot_id"], "lot_no": r["lot_no"],
             "warehouse_id": r["warehouse_id"], "product": r["product"],
@@ -470,6 +473,7 @@ class SalesScreen(QWidget):
         self.fill_lines()
         self.serial.clear()
         self.notes.clear()
+        self.discount.setValue(0)
         self.load_lots()
         self.history.refresh()
 

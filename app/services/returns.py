@@ -30,14 +30,34 @@ def _purchase_price(cur, lot):
     return None
 
 
-def _sale_line(cur, lot_id, customer_id):
-    """سطر الفاتورة اللي العميل اشترى بيه اللوط ده (الأحدث)."""
+def _open_sale_lines(cur, lot_id, customer_id):
+    """سطور الفواتير المرحّلة للعميل على اللوط ده، الأقدم الأول، بالباقي من كل سطر.
+
+    الفاتورة الملغية ما بتحسبش، وكل سطر بيرجّع سعره هو — مش سعر آخر فاتورة.
+    الخصم على الفاتورة بيتوزّع على سطرها بنسبة (الصافي ÷ الإجمالي).
+    """
     cur.execute(
-        "SELECT sl.id, sl.price FROM sales_invoice_lines sl "
-        "JOIN sales_invoices si ON si.id = sl.doc_id "
-        "WHERE sl.lot_id = %s AND si.customer_id = %s "
-        "ORDER BY sl.id DESC LIMIT 1", (lot_id, customer_id))
-    return cur.fetchone()
+        "SELECT sl.id, sl.kilos, sl.price, sl.count_tops, "
+        "       si.gross_total, si.total "
+        "FROM sales_invoice_lines sl JOIN sales_invoices si ON si.id = sl.doc_id "
+        "WHERE sl.lot_id = %s AND si.customer_id = %s AND si.status = 'posted' "
+        "ORDER BY sl.id", (lot_id, customer_id))
+    out = []
+    for r in cur.fetchall():
+        cur.execute("SELECT COALESCE(SUM(kilos), 0) AS k, COALESCE(SUM(count_tops), 0) AS c "
+                    "FROM return_customer_lines WHERE sale_line_id = %s", (r["id"],))
+        done = cur.fetchone()
+        left = D(r["kilos"]) - D(done["k"])
+        if left <= 0:
+            continue
+        gross = D(r["gross_total"] or 0)
+        net = D(r["total"] or 0)
+        factor = (net / gross) if gross > 0 else Decimal("1")
+        price = (D(r["price"]) * factor).quantize(Decimal("0.0001"))
+        out.append({"sale_line_id": r["id"], "left": left,
+                    "count_left": int(r["count_tops"]) - int(done["c"]),
+                    "price": price})
+    return out
 
 
 def dyehouses_with_lots(supplier_id):
@@ -185,15 +205,9 @@ def create_customer_return(doc_date, customer_id, sales_rep_id, serial, notes, l
             # قرار العميل (25 ديسمبر): سعر المرتجع هو سعر الفاتورة اللي
             # العميل اشترى بيها فعلًا — مش سعر اللوط الحالي — وسطر المرتجع
             # بيتربط بسطر الفاتورة.
-            sale_line = _sale_line(cur, lot["id"], customer_id)
-            if sale_line is None:
-                raise BusinessError(
-                    f"سطر {i}: مفيش فاتورة بيع للعميل ده على اللوط "
-                    f"{lot['lot_no']} — المرتجع بيتسعر بسعر الفاتورة.")
-            price = D(sale_line["price"])
             if kilos <= 0:
                 raise BusinessError(f"سطر {i}: الكيلو لازم يكون أكبر من صفر")
-            if count < 0 or price < 0:
+            if count < 0:
                 raise BusinessError(f"سطر {i}: الأرقام ما ينفعش تكون سالبة")
 
             sold, back = repo.sold_and_returned(cur, lot["id"], customer_id)
@@ -207,16 +221,36 @@ def create_customer_return(doc_date, customer_id, sales_rep_id, serial, notes, l
                 raise BusinessError(
                     f"سطر {i}: الباقي للرجوع من اللوط {lot['lot_no']} {left_c} توب بس")
 
+            # الكيلو الراجع بيتوزّع على سطور فواتير العميل الأقدم الأول،
+            # وكل جزء بسعر سطره هو بعد خصم فاتورته.
+            open_lines = _open_sale_lines(cur, lot["id"], customer_id)
+            if not open_lines:
+                raise BusinessError(
+                    f"سطر {i}: مفيش فاتورة بيع مرحّلة للعميل ده على اللوط "
+                    f"{lot['lot_no']} — المرتجع بيتسعر بسعر الفاتورة.")
+            left = kilos
+            left_count = count
+            for sl in open_lines:
+                if left <= 0:
+                    break
+                part = min(left, sl["left"])
+                part_count = min(left_count, max(0, sl["count_left"]))
+                line_total = money(part * sl["price"])
+                total += line_total
+                # تكلفة الكيلو وقت المرتجع بتتحفظ على السطر: حساب حصة
+                # التكاليف المضافة بعد كده بيعتمد عليها.
+                repo.insert_customer_line(cur, doc_id, lot["id"], warehouse_id, part,
+                                          part_count, sl["price"], line_total,
+                                          sale_line_id=sl["sale_line_id"],
+                                          cost_per_kg=lot["cost_per_kg"])
+                left -= part
+                left_count -= part_count
+            if left > 0:
+                raise BusinessError(
+                    f"سطر {i}: الكيلو الراجع أكبر من اللي العميل اشتراه فعلًا "
+                    f"({kilos - left} كيلو متاح للرجوع)")
             stock.post(cur, "return_customer", doc_id, lot["id"], warehouse_id, kilos, count,
                        doc_line_id=lot["id"], doc_date=doc_date)
-            line_total = money(kilos * price)
-            total += line_total
-            # تكلفة الكيلو وقت المرتجع بتتحفظ على السطر: حساب حصة التكاليف
-            # المضافة بعد كده بيعتمد عليها، مش على تكلفة اللوط الحالية.
-            repo.insert_customer_line(cur, doc_id, lot["id"], warehouse_id, kilos, count,
-                                      price, line_total,
-                                      sale_line_id=sale_line["id"],
-                                      cost_per_kg=lot["cost_per_kg"])
 
         repo.set_customer_total(cur, doc_id, total)
         cur.execute(

@@ -63,8 +63,9 @@ def header(doc_id):
     """هيدر الفاتورة بأرقام الأطراف (للتعديل)."""
     rows = db.query(
         "SELECT id, sys_no, serial, doc_date, customer_id, sales_rep_id, "
-        "warehouse_id, payment, notes, status, treasury_id FROM sales_invoices "
-        "WHERE id = %s",
+        "warehouse_id, payment, notes, status, treasury_id, "
+        "COALESCE(discount, 0) AS discount, COALESCE(gross_total, 0) AS gross_total, "
+        "total FROM sales_invoices WHERE id = %s",
         (doc_id,))
     return rows[0] if rows else None
 

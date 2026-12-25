@@ -214,6 +214,10 @@ def set_dye_prices(doc_id, prices):
             raise BusinessError("الإذن مفيش فيه سطور.")
         from app.repos import docs as docs_repo
         head = docs_repo.header(cur, "dye_receipts", doc_id)
+        from app.services import lock as lock_svc
+        post_date = head["doc_date"]
+        if lock_svc.is_locked(post_date):
+            post_date = lock_svc.first_open_date()
         docs_repo.save_version(cur, "dye_receipts", doc_id, head["version"],
                                docs_repo.snapshot(cur, "dye_receipts", doc_id))
         priced_lines = 0
@@ -250,7 +254,7 @@ def set_dye_prices(doc_id, prices):
                 stock.post(cur, "dye_receipt", doc_id, row["lot_id"],
                            doc["warehouse_id"], row["finished_kilos"],
                            row["count_tops"], doc_line_id=row["lot_id"],
-                           doc_date=head["doc_date"])
+                           doc_date=post_date)
                 repo.mark_line_posted(cur, row["id"])
             priced_lines += 1
         cur.execute(
@@ -273,7 +277,7 @@ def set_dye_prices(doc_id, prices):
                 cur.execute("SELECT dyehouse_id FROM dye_receipts WHERE id = %s",
                             (doc_id,))
                 dyehouse_id = cur.fetchone()["dyehouse_id"]
-                entries.dye_receipt(cur, doc_id, head["doc_date"], dyehouse_id, parts,
+                entries.dye_receipt(cur, doc_id, post_date, dyehouse_id, parts,
                                     f"{head['sys_no']}/{head['serial']}",
                                     backdated_ok=True)
         audit.record(cur, "price", "dye_receipts", doc_id,

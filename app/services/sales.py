@@ -46,6 +46,7 @@ def create_sale(doc_date, customer_id, sales_rep_id, payment, serial, notes, lin
         if disc > gross:
             raise BusinessError("الخصم أكبر من إجمالي الفاتورة.")
         total = money(gross - disc)
+        check_discount_floor(cur, doc_id, disc, warehouse_id)
         cur.execute("UPDATE sales_invoices SET gross_total = %s, discount = %s "
                     "WHERE id = %s", (gross, disc, doc_id))
         repo.set_total(cur, doc_id, total)
@@ -99,6 +100,30 @@ def _allow_below_cost(cur, doc_id, lot, idx, price, cost):
     audit.record(cur, "below_cost", "sales_invoices", doc_id, str(lot["lot_no"]),
                  f"بيع بأقل من التكلفة: السعر {fmt_money(price)} والتكلفة "
                  f"{fmt_money(cost)}")
+
+
+def check_discount_floor(cur, doc_id, discount, warehouse_id=None):
+    """الخصم ما ينفعش ينزّل صافي الفاتورة تحت تكلفة البضاعة إلا للمدير.
+
+    البيع بأقل من التكلفة ممنوع لغير المدير — والخصم على الفاتورة طريقة
+    تانية توصّل لنفس النتيجة، فبيتحسب هنا كمان.
+    """
+    from app.services import context
+    user = context.current_user()
+    if user is not None and user.is_admin:
+        return
+    cur.execute(
+        "SELECT COALESCE(SUM(l.kilos * l.cost_per_kg), 0) AS c, "
+        "       COALESCE(SUM(l.kilos * l.price), 0) AS g "
+        "FROM sales_invoice_lines l WHERE l.doc_id = %s", (doc_id,))
+    row = cur.fetchone()
+    cost = D(row["c"] or 0)
+    gross = D(row["g"] or 0)
+    net = money(gross - D(discount or 0))
+    if cost > 0 and net < cost:
+        raise BusinessError(
+            f"الفاتورة صافيها {money(net)} وتكلفة البضاعة {money(cost)} — البيع بأقل "
+            "من التكلفة للمدير بس، حتى لو كان عن طريق خصم على الفاتورة.")
 
 
 def post_lines(cur, doc_id, lines, warehouse_id, doc_date=None):

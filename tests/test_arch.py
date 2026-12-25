@@ -122,23 +122,27 @@ check("سجل التدقيق فيه اسم المستخدم",
       all(r["username"] == "admin" for r in db.query("SELECT username FROM audit_log")))
 
 # ============ 7) الإلغاء: الأصل بيفضل، الأثر بيتعكس ============
+# فاتورة مستقلة للإلغاء: الفاتورة اللي عليها مرتجع ما بتتلغيش (قرار ٢٦ ديسمبر)
+sale_cx = erp.create_sale("2026-12-05", CUS, REP, "credit", "S-CX", "", [
+    {"lot_id": lot["id"], "kilos": "30.250", "count_tops": 3, "price": "140"}],
+    warehouse_id=WH1)
 before = D(db.query("SELECT kilos FROM stock_balances WHERE lot_id = %s AND warehouse_id = %s",
                     (lot["id"], WH1))[0]["kilos"])
-documents.cancel_document("sales_invoices", sale["doc_id"], "غلط في العميل")
+documents.cancel_document("sales_invoices", sale_cx["doc_id"], "غلط في العميل")
 after = D(db.query("SELECT kilos FROM stock_balances WHERE lot_id = %s AND warehouse_id = %s",
                    (lot["id"], WH1))[0]["kilos"])
 check("إلغاء الفاتورة رجّع الكمية للمخزن", after == before + Decimal("30.250"), (before, after))
 head = db.query("SELECT status, cancel_reason, version FROM sales_invoices WHERE id = %s",
-                (sale["doc_id"],))[0]
+                (sale_cx["doc_id"],))[0]
 check("الفاتورة ظاهرة بحالة ملغي وسببها", head["status"] == "cancelled" and
       head["cancel_reason"] == "غلط في العميل" and head["version"] >= 2, dict(head))
 check("حركة عكسية في الدفتر", db.query(
     "SELECT count(*) AS c FROM stock_ledger WHERE doc_id = %s AND doc_type = 'sales_invoices_reverse'",
-    (sale["doc_id"],))[0]["c"] > 0)
+    (sale_cx["doc_id"],))[0]["c"] > 0)
 check("الإلغاء مسجل في سجل التدقيق", any(r["action"] == "cancel" for r in
                                        db.query("SELECT action FROM audit_log")))
 try:
-    documents.cancel_document("sales_invoices", sale["doc_id"], "تاني")
+    documents.cancel_document("sales_invoices", sale_cx["doc_id"], "تاني")
     check("منع الإلغاء مرتين", False)
 except BusinessError as ex:
     check("منع الإلغاء مرتين", "ملغي" in str(ex), str(ex))

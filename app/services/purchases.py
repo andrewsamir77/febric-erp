@@ -112,6 +112,13 @@ def lot_moved(cur, lot_id, doc_id, include_split=True):
         (lot_id, doc_id))
     if cur.fetchone():
         return True
+    # مرتجع مورد خام مابيعديش على دفتر المخزون (الخام مش في المخزن)،
+    # فبيتحسب من سطور المرتجع نفسها.
+    cur.execute(
+        "SELECT 1 FROM return_supplier_lines l JOIN returns_supplier r ON r.id = l.doc_id "
+        "WHERE l.lot_id = %s AND r.status = 'posted' LIMIT 1", (lot_id,))
+    if cur.fetchone():
+        return True
     cur.execute("SELECT 1 FROM dye_receipt_lines WHERE lot_id = %s "
                 "AND stock_posted = TRUE LIMIT 1", (lot_id,))
     if cur.fetchone():
@@ -164,6 +171,10 @@ def set_prices(doc_id, prices, sale_prices=None):
                     "تكلفته ما ينفعش تتغير من هنا. صحّح بتسوية أو إعادة تقييم.")
         from app.repos import docs as docs_repo
         head = docs_repo.header(cur, "purchases", doc_id)
+        from app.services import lock as lock_svc
+        post_date = head["doc_date"]
+        if lock_svc.is_locked(post_date):
+            post_date = lock_svc.first_open_date()
         docs_repo.save_version(cur, "purchases", doc_id, head["version"],
                                docs_repo.snapshot(cur, "purchases", doc_id))
         priced_lines = 0
@@ -206,7 +217,7 @@ def set_prices(doc_id, prices, sale_prices=None):
                 for row in cur.fetchall():
                     stock.post(cur, "purchase_ready", doc_id, row["lot_id"],
                                doc["warehouse_id"], row["kilos"], row["count_tops"],
-                               doc_line_id=row["lot_id"], doc_date=head["doc_date"])
+                               doc_line_id=row["lot_id"], doc_date=post_date)
                     repo.mark_line_posted(cur, row["id"])
             repo.mark_priced(cur, doc_id, context.user_id())
         docs_repo.bump_version(cur, "purchases", doc_id)
@@ -219,12 +230,12 @@ def set_prices(doc_id, prices, sale_prices=None):
             existing = entries.posted_total(cur, "purchases", doc_id)
             if existing == 0 or money(existing) != money(total or 0):
                 if existing != 0:
-                    entries.reverse_for(cur, "purchases", doc_id, head["doc_date"],
+                    entries.reverse_for(cur, "purchases", doc_id, post_date,
                                         "إعادة تسعير")
                 cur.execute("SELECT supplier_id FROM purchases WHERE id = %s",
                             (doc_id,))
                 supplier_id = cur.fetchone()["supplier_id"]
-                entries.purchase(cur, doc_id, head["doc_date"], doc["kind"],
+                entries.purchase(cur, doc_id, post_date, doc["kind"],
                                  supplier_id, total or 0,
                                  f"{head['sys_no']}/{head['serial']}",
                                  backdated_ok=True)

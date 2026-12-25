@@ -37,7 +37,7 @@ def _tree_ids(cur, lot_id):
     return [r["id"] for r in cur.fetchall()]
 
 
-def _sold_cogs(cur, lot_id, finished, new_cost, new_total):
+def _sold_cogs(cur, lot_id, finished, new_cost, new_total, old_cost=None):
     """حصة الكيلو اللي اتباع خلاص من التكلفة المضافة.
 
     الكيلو المباع اتقيد بتكلفته وقت البيع، فالمطلوب دلوقتي الفرق بين تكلفته
@@ -54,11 +54,23 @@ def _sold_cogs(cur, lot_id, finished, new_cost, new_total):
         sold = Decimal("0")
     if sold > D(finished):
         sold = D(finished)
-    if sold <= 0:
+    # الكيلو اللي خرج بتسوية أو عينة: اتقيد بتكلفة اللوط قبل الإضافة
+    cur.execute(TREE_SQL + """
+        SELECT COALESCE(-sum(s.kilos), 0) AS out_k
+        FROM tree t JOIN stock_ledger s ON s.lot_id = t.id
+        WHERE s.doc_type IN ('adjustment', 'adjustments_reverse',
+                             'sample', 'samples_reverse')""",
+        (lot_id,))
+    out_k = D(cur.fetchone()["out_k"])
+    if out_k < 0:
+        out_k = Decimal("0")
+    if sold <= 0 and out_k <= 0:
         return Decimal("0.00")
     cur.execute(TREE_SQL + """
         SELECT COALESCE(sum(l.kilos * l.cost_per_kg), 0) AS booked
-        FROM tree t JOIN sales_invoice_lines l ON l.lot_id = t.id""", (lot_id,))
+        FROM tree t JOIN sales_invoice_lines l ON l.lot_id = t.id
+        JOIN sales_invoices i ON i.id = l.doc_id
+        WHERE i.status = 'posted'""", (lot_id,))
     booked = D(cur.fetchone()["booked"])
     cur.execute(TREE_SQL + """
         SELECT COALESCE(sum(l.kilos * COALESCE(l.cost_per_kg, lt.cost_per_kg)), 0) AS back
@@ -66,6 +78,8 @@ def _sold_cogs(cur, lot_id, finished, new_cost, new_total):
         JOIN lots lt ON lt.id = l.lot_id""", (lot_id,))
     booked -= D(cur.fetchone()["back"])
     cogs = money(sold * D(new_cost) - booked)
+    if out_k > 0 and old_cost is not None:
+        cogs = money(cogs + out_k * (D(new_cost) - D(old_cost)))
     if cogs < 0:
         cogs = Decimal("0.00")
     if cogs > D(new_total):
@@ -211,7 +225,8 @@ def add_costs(doc_date, receipt_id, notes, items, party_type="dyehouse", party_i
                         "WHERE id IN (SELECT id FROM tree) AND stage <> 'raw'",
                         (r["lot_id"], new_cost))
             # حصة الكيلو اللي اتباع خلاص بتتحمل على تكلفة المبيعات، مش المخزون
-            sold_share = _sold_cogs(cur, r["lot_id"], fin, new_cost, new_total)
+            sold_share = _sold_cogs(cur, r["lot_id"], fin, new_cost, new_total,
+                                    old_cost=r["cost_per_kg"])
             parts.append((new_total, raw_cost, new_total - raw_cost, sold_share,
                           line_fees[idx]))
         entries.dye_receipt(cur, receipt_id, doc_date, doc["dyehouse_id"], parts,

@@ -170,7 +170,8 @@ class ReceiptScreen(QWidget):
 class PaymentScreen(QWidget):
     """سند صرف لمورد/مصبغة/شريك — نقدي أو خصم من المورد."""
 
-    PARTIES = [("supplier", "مورد"), ("dyehouse", "مصبغة"), ("partner", "شريك")]
+    PARTIES = [("supplier", "مورد"), ("dyehouse", "مصبغة"), ("partner", "شريك"),
+               ("customer", "عميل")]
 
     def __init__(self, session):
         super().__init__()
