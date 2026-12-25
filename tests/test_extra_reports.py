@@ -75,7 +75,7 @@ check("داخل 100 وناتج 90 وهالك 10",
       and Decimal(str(row[3])) == Decimal("90.000")
       and Decimal(str(row[4])) == Decimal("10.000"), row)
 check("أجرة المصبغة 510", Decimal(str(row[5])) == Decimal("510.00"), row[5])
-check("متوسط تكلفة الكيلو 72.33", Decimal(str(row[7])) == Decimal("72.33"), row[7])
+check("متوسط تكلفة الكيلو 71.78", Decimal(str(row[7])) == Decimal("71.78"), row[7])
 
 # ---------- 3) الهالك ----------
 rep = rp.waste(S, E)
@@ -83,8 +83,8 @@ check("تقرير الهالك فيه المصبغة", any(r[0] == "مصبغة �
                                       for r in rep["rows"]), rep["rows"])
 row = [r for r in rep["rows"] if r[1] == "مصبغة"][0]
 check("نسبة الهالك 10%", Decimal(str(row[6])) == Decimal("10.00"), row[6])
-check("قيمة الهالك 723.33 (10 كيلو × تكلفة اللوط)",
-      Decimal(str(row[7])) == Decimal("723.33"), row[7])
+check("قيمة الهالك 717.78 (10 كيلو × تكلفة اللوط)",
+      Decimal(str(row[7])) == Decimal("717.78"), row[7])
 
 # ---------- 4) طرق الدفع ----------
 rep = rp.payment_methods(S, E)

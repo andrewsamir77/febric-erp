@@ -156,8 +156,9 @@ dyed = db.query("SELECT stage, received, cost_per_kg FROM lots WHERE id = %s",
                 (raw_lot["id"],))[0]
 check("اللوط بقى مصبوغ ومستلم",
       dyed["stage"] == "dyed" and dyed["received"] is True, dict(dyed))
-# (100 × 60) + (100 × 5) + (10 × 1) = 6510 على 90 كيلو = 72.3333
-check("تكلفة الكيلو المصبوغ اتحسبت صح", str(dyed["cost_per_kg"]) == "72.3333",
+# (100 × 60) + (90 × 5) + (10 × 1) = 6460 على 90 كيلو = 71.7778
+# (الأجرة على الجاهز بعد الهالك — أساس المصبغة، قرار العميل ٢٥ ديسمبر)
+check("تكلفة الكيلو المصبوغ اتحسبت صح", str(dyed["cost_per_kg"]) == "71.7778",
       dyed["cost_per_kg"])
 check("الشغل المصبوغ دخل المخزن",
       str(stock_rows(raw_lot["id"])[0]["kilos"]) == "90.000", stock_rows(raw_lot["id"]))

@@ -48,10 +48,10 @@ line = dye.lines_with_ids(rec["doc_id"])[0]
 dye.set_dye_prices(rec["doc_id"], {line["id"]: {"dye_price": "5", "pack_price": "1"}})
 cost0 = Decimal(str(db.query("SELECT cost_per_kg FROM lots WHERE id = %s",
                              (raw_lot["id"],))[0]["cost_per_kg"]))
-check("تكلفة اللوط بعد التسعير 72.3333", cost0 == Decimal("72.3333"), cost0)
+check("تكلفة اللوط بعد التسعير 71.7778", cost0 == Decimal("71.7778"), cost0)
 base_1300 = bal("1300")
 base_dyer = bal(f"2200-{DH}")
-check("مستحق المصبغة 510", base_dyer == Decimal("-510.00"), base_dyer)
+check("مستحق المصبغة 460", base_dyer == Decimal("-460.00"), base_dyer)
 
 # ---------- 1) تحديث الإضافات: +500 ----------
 res = small_ops.add_costs("2026-12-12", rec["doc_id"], "تجهيز إضافي",
@@ -61,10 +61,10 @@ check("التحديث اتحفظ", res["doc_id"] is not None)
 check("الإضافات 500", Decimal(str(res["added"])) == Decimal("500.00"), res["added"])
 cost1 = Decimal(str(db.query("SELECT cost_per_kg FROM lots WHERE id = %s",
                              (raw_lot["id"],))[0]["cost_per_kg"]))
-check("تكلفة الكيلو بقت 77.8889 (7,010 ÷ 90)", cost1 == Decimal("77.8889"), cost1)
+check("تكلفة الكيلو بقت 77.3333 (6,960 ÷ 90)", cost1 == Decimal("77.3333"), cost1)
 total1 = Decimal(str(db.query("SELECT total_cost FROM dye_receipt_lines WHERE doc_id = %s",
                               (rec["doc_id"],))[0]["total_cost"]))
-check("إجمالي الاستلام بقى 7,010", total1 == Decimal("7010.00"), total1)
+check("إجمالي الاستلام بقى 6,960", total1 == Decimal("6960.00"), total1)
 check("1300 زاد 500", bal("1300") == base_1300 + Decimal("500.00"), bal("1300"))
 check("مستحق المصبغة بقى 1,010",
       bal(f"2200-{DH}") == base_dyer - Decimal("500.00"), bal(f"2200-{DH}"))
@@ -79,7 +79,7 @@ res2 = small_ops.add_costs("2026-12-13", rec["doc_id"], "تعبئة زيادة",
 cost2 = Decimal(str(db.query("SELECT cost_per_kg FROM lots WHERE id = %s",
                              (raw_lot["id"],))[0]["cost_per_kg"]))
 check("التحديث التاني 200", Decimal(str(res2["added"])) == Decimal("200.00"))
-check("تكلفة الكيلو بقت 80.1111 (7,210 ÷ 90)", cost2 == Decimal("80.1111"), cost2)
+check("تكلفة الكيلو بقت 79.5556 (7,160 ÷ 90)", cost2 == Decimal("79.5556"), cost2)
 check("1300 زاد 200 كمان", bal("1300") == base_1300 + Decimal("700.00"), bal("1300"))
 
 # ---------- 3) الرفض ----------

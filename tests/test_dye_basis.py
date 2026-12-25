@@ -45,13 +45,13 @@ rec = dye.create_dye_receipt("2026-12-12", 1, 1, "N-RAW", "", [
      "dye_price": "5", "pack_price": "1"}], basis="raw")
 line = dye.lines_with_ids(rec["doc_id"])[0]
 check("الاستلام على الخام اتحفظ", rec["doc_id"] is not None)
-check("الكيلو النهائي = الخام (مفيش هالك)",
-      Decimal(str(line["finished_kilos"])) == Decimal("100.000"), line["finished_kilos"])
-check("التكلفة على 100 كيلو: 65.10",
-      Decimal(str(line["cost_per_kg"])) == Decimal("65.1000"), line["cost_per_kg"])
+check("الكيلو النهائي هو اللي اتكتب (80) — المقام دايمًا الجاهز",
+      Decimal(str(line["finished_kilos"])) == Decimal("80.000"), line["finished_kilos"])
+check("التكلفة: (6,510 ÷ 80) = 81.3750 — الأجرة على 100 خام",
+      Decimal(str(line["cost_per_kg"])) == Decimal("81.3750"), line["cost_per_kg"])
 check("إجمالي التكلفة 6,510",
       Decimal(str(line["total_cost"])) == Decimal("6510.00"), line["total_cost"])
-check("دخل المخزن 100 كيلو", wh(lot["id"]) == Decimal("100.000"), wh(lot["id"]))
+check("دخل المخزن 80 كيلو (الجاهز بعد الهالك)", wh(lot["id"]) == Decimal("80.000"), wh(lot["id"]))
 basis = db.query("SELECT receipt_basis FROM dye_receipts WHERE id = %s",
                  (rec["doc_id"],))[0]["receipt_basis"]
 check("أساس الاستلام محفوظ على الإذن", basis == "raw", basis)
@@ -69,8 +69,8 @@ rec2 = dye.create_dye_receipt("2026-12-12", 1, 1, "N-READY", "", [
 line2 = dye.lines_with_ids(rec2["doc_id"])[0]
 check("على الجاهز: النهائي 90 زي ما اتكتب",
       Decimal(str(line2["finished_kilos"])) == Decimal("90.000"), line2["finished_kilos"])
-check("على الجاهز: التكلفة 72.3333 على 90 كيلو",
-      Decimal(str(line2["cost_per_kg"])) == Decimal("72.3333"), line2["cost_per_kg"])
+check("على الجاهز: التكلفة 71.7778 على 90 كيلو",
+      Decimal(str(line2["cost_per_kg"])) == Decimal("71.7778"), line2["cost_per_kg"])
 check("الافتراضي على الجاهز",
       db.query("SELECT receipt_basis FROM dye_receipts WHERE id = %s",
                (rec2["doc_id"],))[0]["receipt_basis"] == "ready")

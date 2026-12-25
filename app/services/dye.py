@@ -36,8 +36,8 @@ def _entry_parts(rows):
     parts = []
     for r in rows:
         raw_part = D(r["raw_kilos"]) * D(r["raw_price"] or 0)
-        fees = D(r["raw_kilos"]) * D(r["dye_price"] or 0) + \
-            int(r["count_tops"] or 0) * D(r["pack_price"] or 0)
+        # الأجور والتعبئة = الإجمالي − الخام (ما بيعتمدش على أساس الأجر)
+        fees = D(r["total_cost"] or 0) - raw_part
         parts.append((D(r["total_cost"] or 0), raw_part, fees))
     return parts
 
@@ -93,7 +93,14 @@ def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines
             if lot["received"]:
                 raise BusinessError(f"سطر {i}: اللوط {lot['lot_no']} اتستلم قبل كده")
             raw_k = D(ln["raw_kilos"])
-            fin_k = D(ln["finished_kilos"]) if basis == "ready" else raw_k
+            fin_in = ln.get("finished_kilos")
+            fin_in = D(fin_in) if fin_in not in (None, "") else None
+            # المقام دايمًا الكيلو الجاهز بعد الهالك. أساس المصبغة بيحدد
+            # الكيلو اللي بتتحسب عليه أجرة الصباغة بس (خام ولا جاهز).
+            if basis == "ready":
+                fin_k = fin_in
+            else:
+                fin_k = fin_in if (fin_in and fin_in > 0) else raw_k
             count = int(ln["count_tops"])
             dye_p = _opt(ln.get("dye_price"))
             pack_p = _opt(ln.get("pack_price"))
@@ -123,7 +130,8 @@ def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines
                     "الشراء الأول، أو سيب أجور الصباغة فاضية وحددها بعدين.")
             if priced:
                 # تكلفة الجزء المستلم بس: الكيلو الخام اللي اتستهلك في الاستلام ده
-                total = money(raw_k * raw_price + raw_k * dye_p + D(count) * pack_p)
+                labour_k = fin_k if basis == "ready" else raw_k
+                total = money(raw_k * raw_price + labour_k * dye_p + D(count) * pack_p)
                 cost_per_kg = (D(total) / fin_k).quantize(Decimal("0.0001"))
             else:
                 total = None
@@ -141,7 +149,8 @@ def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines
                 remainder_id = transfers_repo.insert_sublot(
                     cur, new_no, lot["product_id"], None, "raw",
                     lot["supplier_id"], dyehouse_id, None, left_k, left_c,
-                    lot["cost_per_kg"], False, root_id, lot["sale_price"])
+                    raw_price if raw_price is not None else lot["cost_per_kg"], False,
+                    root_id, lot["sale_price"])
                 cur.execute("UPDATE lots SET kilos = %s, count_tops = %s WHERE id = %s",
                             (raw_k, count, lot["id"]))
             repo.insert_line(cur, doc_id, lot["id"], raw_k, fin_k, count, dye_p, pack_p,
@@ -223,7 +232,10 @@ def set_dye_prices(doc_id, prices):
                     "سعّر أمر الشراء الأول.")
             base_k = D(row["raw_kilos"])
             fin_k = D(row["finished_kilos"])
-            total = money(base_k * D(row["raw_price"]) + base_k * dye_p
+            # أساس المصبغة بيحدد الكيلو اللي بتتحسب عليه أجرة الصباغة
+            # (جاهز ولا خام)، والمقام دايمًا الكيلو الجاهز.
+            labour_k = fin_k if doc["receipt_basis"] == "ready" else base_k
+            total = money(base_k * D(row["raw_price"]) + labour_k * dye_p
                           + int(row["count_tops"]) * pack_p)
             cost_per_kg = (D(total) / fin_k).quantize(Decimal("0.0001"))
             repo.set_line_prices(cur, row["id"], dye_p, pack_p, total, cost_per_kg,

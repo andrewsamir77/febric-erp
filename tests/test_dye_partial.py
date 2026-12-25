@@ -86,10 +86,10 @@ open_raw = [x["id"] for x in dye.raw_lots_for_dyehouse(1)]
 check("الباقي ظاهر في «الخام عند المصابغ»", rem_id in open_raw, open_raw)
 check("اللوط المستلم مش ظاهر في الخام", lot_id not in open_raw, open_raw)
 
-# القيد: 250 خام بس (60×250) + 250×5 + 25×1 = 15000+1250+25 = 16275
+# القيد: 250 خام بس (60×250) + أجرة على الجاهز (200×5) + 25×1 = 15000+1000+25 = 16025
 check("إجمالي تكلفة الاستلام على الجزء المستلم بس",
-      Decimal(str(line["total_cost"])) == Decimal("16275.00"), line["total_cost"])
-check("تكلفة الكيلو = 16275 / 200", Decimal(str(line["cost_per_kg"])) == Decimal("81.3750"),
+      Decimal(str(line["total_cost"])) == Decimal("16025.00"), line["total_cost"])
+check("تكلفة الكيلو = 16025 / 200", Decimal(str(line["cost_per_kg"])) == Decimal("80.1250"),
       line["cost_per_kg"])
 check("سطر الاستلام بيسجل اللي كان عند المصبغة",
       Decimal(str(line["sent_kilos"])) == Decimal("500"), line["sent_kilos"])
@@ -109,8 +109,8 @@ check("اللوط الفرعي بقى مصبوغ", rem_after["stage"] == "dyed",
 check("دخل المخزن 220 كيلو للوط الفرعي", wh(rem_id) == Decimal("220"), wh(rem_id))
 check("قايمة الخام عند المصبغة بقت فاضية",
       dye.raw_lots_for_dyehouse(1) == [], dye.raw_lots_for_dyehouse(1))
-check("تكلفة الاستلام التاني = 250×60 + 250×5 + 25",
-      Decimal(str(line2["total_cost"])) == Decimal("16275.00"), line2["total_cost"])
+check("تكلفة الاستلام التاني = 250×60 + 220×5 + 25",
+      Decimal(str(line2["total_cost"])) == Decimal("16125.00"), line2["total_cost"])
 
 # ---------- 3) استلام جزئي بالعدد كمان ----------
 raw3 = purchases.create_purchase("raw", "2026-12-21", 1, 1, "R-300", "", [

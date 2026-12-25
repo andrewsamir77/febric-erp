@@ -49,8 +49,8 @@ dye.create_dye_receipt(TODAY, DH, WH, "DYE-N2", "", [
      "dye_price": "2", "pack_price": "0"}])
 
 dye_bal = accounting.account_balance(f"{accounting.DYERS}-{DH}") - dye_before
-check("رصيد المصبغة = أجور الصباغة بس (200)",
-      dye_bal == Decimal("-200.00"), dye_bal)
+check("رصيد المصبغة = أجور الصباغة على الجاهز (54×2 + 36×2 = 180)",
+      dye_bal == Decimal("-180.00"), dye_bal)
 raw_bal = accounting.account_balance(accounting.RAW_AT_DYERS) - raw_before
 check("حساب الخام عند المصابغ 1310 اتقفل (صفر)",
       raw_bal == Decimal("0.00"), raw_bal)
@@ -59,13 +59,13 @@ ent = accounting.entries("dye_receipts", db.query(
     "SELECT id FROM dye_receipts ORDER BY id DESC LIMIT 1")[0]["id"])
 check("الاستلام التاني عمل قيد", len(ent) == 1, len(ent))
 lines = {l["code"]: l for l in accounting.lines(ent[0]["id"])}
-check("مدين المخزون = 40×50 + 40×2 = 2,080",
-      str(lines[accounting.INVENTORY]["debit"]) == "2080.00",
+check("مدين المخزون = 40×50 + 36×2 = 2,072",
+      str(lines[accounting.INVENTORY]["debit"]) == "2072.00",
       lines[accounting.INVENTORY]["debit"])
 check("دائن الخام = 2,000", str(lines[accounting.RAW_AT_DYERS]["credit"]) == "2000.00",
       lines[accounting.RAW_AT_DYERS]["credit"])
-check("دائن المصبغة = 80 بس",
-      str(lines[f"{accounting.DYERS}-{DH}"]["credit"]) == "80.00",
+check("دائن المصبغة = 72 بس",
+      str(lines[f"{accounting.DYERS}-{DH}"]["credit"]) == "72.00",
       lines.get(f"{accounting.DYERS}-{DH}"))
 
 print("")

@@ -165,14 +165,14 @@ dye.set_dye_prices(rec["doc_id"], {dye.lines_with_ids(rec["doc_id"])[0]["id"]:
 ent3 = accounting.entries("dye_receipts", rec["doc_id"])
 check("الاستلام عمل قيد", len(ent3) == 1, len(ent3))
 l3 = {l["code"]: l for l in accounting.lines(ent3[0]["id"])}
-# خام 200×60 = 12000، صباغة 200×5 = 1000، تعبئة 20×1 = 20، الإجمالي 13020
-check("الاستلام: مدين مخزون 13020",
-      str(l3[accounting.INVENTORY]["debit"]) == "13020.00", l3[accounting.INVENTORY]["debit"])
+# خام 200×60 = 12000، صباغة 190×5 = 950 (على الجاهز)، تعبئة 20×1 = 20، الإجمالي 12970
+check("الاستلام: مدين مخزون 12970",
+      str(l3[accounting.INVENTORY]["debit"]) == "12970.00", l3[accounting.INVENTORY]["debit"])
 check("الاستلام: دائن خام 12000",
       str(l3[accounting.RAW_AT_DYERS]["credit"]) == "12000.00",
       l3[accounting.RAW_AT_DYERS]["credit"])
 dye_code = f"{accounting.DYERS}-{DH}"
-check("الاستلام: دائن المصبغة 1020", str(l3[dye_code]["credit"]) == "1020.00",
+check("الاستلام: دائن المصبغة 970", str(l3[dye_code]["credit"]) == "970.00",
       l3.get(dye_code))
 
 # ---------- 6) البيع: إيراد + تكلفة ----------

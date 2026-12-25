@@ -60,10 +60,12 @@ cost_raw = db.query("SELECT cost_per_kg FROM dye_receipt_lines WHERE doc_id = %s
                     (rec1["doc_id"],))[0]["cost_per_kg"]
 cost_ready = db.query("SELECT cost_per_kg FROM dye_receipt_lines WHERE doc_id = %s",
                       (rec2["doc_id"],))[0]["cost_per_kg"]
-check("على الخام التكلفة بتتقسم على الكيلو الخام",
-      Decimal(str(cost_raw)) == Decimal("60.0000"), cost_raw)
-check("وعلى الجاهز بتتقسم على الكيلو النهائي",
-      Decimal(str(cost_ready)) == Decimal("75.0000"), cost_ready)
+# المقام دايمًا الكيلو الجاهز بعد الهالك؛ الأساس بيحدد الكيلو اللي
+# بتتحسب عليه أجرة الصباغة بس (قرار العميل ٢٥ ديسمبر).
+check("على الخام: الأجرة على ١٠٠ خام والمقام ٨٠ جاهز (6,000 ÷ 80)",
+      Decimal(str(cost_raw)) == Decimal("75.0000"), cost_raw)
+check("وعلى الجاهز: الأجرة على ٨٠ جاهز والمقام ٨٠ (5,800 ÷ 80)",
+      Decimal(str(cost_ready)) == Decimal("72.5000"), cost_ready)
 
 p3 = purchases.create_purchase("raw", "2026-12-20", 1, dh_raw, "DB-R3", "", [
     {"product_id": 1, "kilos": 100, "count_tops": 10}])

@@ -13,7 +13,8 @@ def insert(cur, sys_no, serial, doc_date, dyehouse_id, warehouse_id, notes, pric
 
 
 def get_doc(cur, doc_id):
-    cur.execute("SELECT id, status, priced, sys_no, serial, warehouse_id "
+    cur.execute("SELECT id, status, priced, sys_no, serial, warehouse_id, "
+                "COALESCE(receipt_basis, 'ready') AS receipt_basis "
                 "FROM dye_receipts WHERE id = %s FOR UPDATE", (doc_id,))
     return cur.fetchone()
 

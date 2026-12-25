@@ -69,7 +69,7 @@ check("اللوط المستلم بقى مصبوغ", dyed["stage"] == "dyed", dy
 check("دخل المخزن 270 كيلو", wh_kilos(lot["id"]) == Decimal("270.000"),
       wh_kilos(lot["id"]))
 check("عدد التوب 30", int(dyed["count_tops"]) == 30, dyed["count_tops"])
-expect_cost = (Decimal("300") * Decimal("60") + Decimal("300") * Decimal("40")
+expect_cost = (Decimal("300") * Decimal("60") + Decimal("270") * Decimal("40")
                + Decimal("30") * Decimal("25")) / Decimal("270")
 check("تكلفة الكيلو بعد الصباغة = (خام + صباغة + تعبئة) ÷ النهائي",
       abs(Decimal(str(dyed["cost_per_kg"])) - expect_cost) < Decimal("0.001"),
