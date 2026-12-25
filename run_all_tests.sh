@@ -20,6 +20,7 @@ SUITES=(
   "test_stock.py:fabric_st"
   "test_printing.py:fabric_prt"
   "test_labels.py:fabric_lab"
+  "test_oversell_repeat.py:fabric_lab"
   "test_adjustment.py:fabric_adj"
   "test_revaluation.py:fabric_rev"
   "test_small_ops.py:fabric_ops"
