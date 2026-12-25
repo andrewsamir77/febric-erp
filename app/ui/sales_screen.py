@@ -328,6 +328,7 @@ class SalesScreen(QWidget):
             "kilos": Decimal(str(k)), "count_tops": c,
             "price": Decimal(str(lot_price)),
         })
+        self.refresh_warn()
         self.kilos.setValue(0)
         self.count.setValue(0)
         self.fill_lines()
@@ -403,6 +404,14 @@ class SalesScreen(QWidget):
         if self.payment.currentData() != erp.CASH:
             return None
         return self.treasury.currentData() or None
+
+    def refresh_warn(self):
+        """تحذير البيع بأقل من التكلفة — بيظهر أول ما السطر يتضاف، قبل الحفظ."""
+        if not hasattr(self, "warn_lbl"):
+            return
+        warn = sales_svc.below_cost_warning(self.lines)
+        self.warn_lbl.setText(
+            ("تحذير — بيع بأقل من التكلفة: " + " | ".join(warn)) if warn else "")
 
     def save(self):
         if not self.can_edit:
