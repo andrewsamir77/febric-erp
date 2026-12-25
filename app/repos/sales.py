@@ -4,13 +4,14 @@ from app import db
 
 
 def insert(cur, sys_no, serial, doc_date, customer_id, sales_rep_id, warehouse_id,
-           payment, notes):
+           payment, notes, treasury_id=None):
     cur.execute(
         "INSERT INTO sales_invoices(sys_no, serial, doc_date, customer_id, sales_rep_id, "
-        "warehouse_id, payment, notes, total) VALUES (%s,%s,%s,%s,%s,%s,%s,%s,0) "
+        "warehouse_id, payment, notes, total, treasury_id) "
+        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,0,%s) "
         "RETURNING id",
         (sys_no, serial or "", doc_date, customer_id, sales_rep_id, warehouse_id,
-         payment, notes or ""))
+         payment, notes or "", treasury_id))
     return cur.fetchone()["id"]
 
 
@@ -31,13 +32,13 @@ def set_total(cur, doc_id, total):
 
 
 def update_header(cur, doc_id, doc_date, customer_id, sales_rep_id, warehouse_id,
-                  payment, serial, notes):
+                  payment, serial, notes, treasury_id=None):
     cur.execute(
         "UPDATE sales_invoices SET doc_date = %s, customer_id = %s, sales_rep_id = %s, "
-        "warehouse_id = %s, payment = %s, serial = %s, notes = %s, updated_at = now() "
-        "WHERE id = %s",
+        "warehouse_id = %s, payment = %s, serial = %s, notes = %s, treasury_id = %s, "
+        "updated_at = now() WHERE id = %s",
         (doc_date, customer_id, sales_rep_id, warehouse_id, payment, serial or "",
-         notes or "", doc_id))
+         notes or "", treasury_id, doc_id))
 
 
 def lots_for_sale(warehouse_id):
@@ -61,7 +62,8 @@ def header(doc_id):
     """هيدر الفاتورة بأرقام الأطراف (للتعديل)."""
     rows = db.query(
         "SELECT id, sys_no, serial, doc_date, customer_id, sales_rep_id, "
-        "warehouse_id, payment, notes, status FROM sales_invoices WHERE id = %s",
+        "warehouse_id, payment, notes, status, treasury_id FROM sales_invoices "
+        "WHERE id = %s",
         (doc_id,))
     return rows[0] if rows else None
 

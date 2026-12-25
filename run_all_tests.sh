@@ -66,6 +66,7 @@ SUITES=(
   "test_moved_lot_lock.py:fabric_mv"
   "test_adjust_negative.py:fab_adj"
   "test_cancelled_return.py:fab_cr"
+  "test_sale_treasury.py:fab_tr"
 )
 
 total_pass=0

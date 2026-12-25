@@ -178,7 +178,7 @@ def cancel_document(table, doc_id, reason, in_open_month=False):
 
 
 def edit_sales_invoice(doc_id, doc_date, customer_id, sales_rep_id, payment, serial,
-                       notes, lines, warehouse_id=None):
+                       notes, lines, warehouse_id=None, treasury_id=None):
     """تعديل فاتورة بيع: نسخة قديمة محفوظة + عكس الأثر القديم + ترحيل الجديد."""
     _require_any("sales_invoices", "edit")
     if not lines:
@@ -196,11 +196,12 @@ def edit_sales_invoice(doc_id, doc_date, customer_id, sales_rep_id, payment, ser
         _reverse(cur, "sales_invoices", doc_id, "تعديل الفاتورة", head["doc_date"])
         sales_repo.delete_lines(cur, doc_id)
         sales_repo.update_header(cur, doc_id, doc_date, customer_id, sales_rep_id,
-                                 warehouse_id, payment, serial, notes)
+                                 warehouse_id, payment, serial, notes, treasury_id)
         total = sales_svc.post_lines(cur, doc_id, lines, warehouse_id, doc_date)
         sales_repo.set_total(cur, doc_id, total)
         entries.sale(cur, doc_id, doc_date, payment, customer_id, total,
-                     sales_svc.doc_cost(cur, doc_id), f"{head['sys_no']}/{serial}")
+                     sales_svc.doc_cost(cur, doc_id), f"{head['sys_no']}/{serial}",
+                     treasury_id)
         docs_repo.bump_version(cur, "sales_invoices", doc_id)
         audit.record(cur, "edit", "sales_invoices", doc_id, f"{head['sys_no']}/{serial}",
                      f"تعديل — الإجمالي الجديد {money(total)}")

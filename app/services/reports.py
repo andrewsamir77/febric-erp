@@ -175,3 +175,8 @@ def products_list():
 def colors_list():
     from app.services import codes
     return codes.active("colors")
+
+
+def treasuries_list():
+    """الخزائن المتاحة للاختيار في الفاتورة."""
+    return codes.list_rows("treasuries")

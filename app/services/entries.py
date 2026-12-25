@@ -59,12 +59,18 @@ def dye_receipt(cur, doc_id, doc_date, dyehouse_id, parts, label, backdated_ok=F
                           backdated_ok=backdated_ok)
 
 
-def sale(cur, doc_id, doc_date, payment, customer_id, total, cogs, label):
-    """بيع: خزينة/عملاء ← إيرادات، وقيد تكلفة منفصل: COGS ← مخزون."""
+def sale(cur, doc_id, doc_date, payment, customer_id, total, cogs, label,
+         treasury_id=None):
+    """بيع: خزينة/عملاء ← إيرادات، وقيد تكلفة منفصل: COGS ← مخزون.
+
+    الفاتورة النقدية بتدخل الخزينة المختارة في الفاتورة، والخزينة الرئيسية
+    بس لو محدش اختار.
+    """
     total = money(total)
     revenue = acc.account(acc.SALES_REVENUE)["id"]
     if payment == "cash":
-        side = _treasury(cur)
+        side = (acc.treasury_account(cur, treasury_id) if treasury_id
+                else _treasury(cur))
         side_note = "تحصيل نقدي"
     else:
         side = acc.party_account(cur, "customer", customer_id)

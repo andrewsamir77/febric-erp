@@ -102,7 +102,10 @@ class SalesScreen(QWidget):
         self.payment = SearchCombo()
         self.payment.addItem("نقدي", erp.CASH)
         self.payment.addItem("آجل", erp.CREDIT)
+        self.payment.currentIndexChanged.connect(self._sync_treasury)
         head.addWidget(self.payment)
+
+
         head.addStretch(1)
         lay.addLayout(head)
 
@@ -115,6 +118,13 @@ class SalesScreen(QWidget):
                    keep_empty=True)
         self.warehouse.currentIndexChanged.connect(self.load_lots)
         head2.addWidget(self.warehouse)
+        head2.addWidget(QLabel("الخزينة"))
+        self.treasury = SearchCombo()
+        self.treasury.setMinimumWidth(120)
+        self.treasury.setToolTip("الخزينة اللي الفلوس دخلتها — للبيع النقدي بس")
+        fill_combo(self.treasury, erp.treasuries_list(), lambda r: r["name"],
+                   keep_empty=True)
+        head2.addWidget(self.treasury)
         head2.addWidget(QLabel("رقم الفاتورة"))
         self.serial = QLineEdit()
         self.serial.setFixedWidth(140)
@@ -331,6 +341,11 @@ class SalesScreen(QWidget):
                      money(line_total)])
         self.total_lbl.setText(f"الإجمالي: {money(total)} ج.م")
 
+    def _sync_treasury(self):
+        """الخزينة بتتفتح للبيع النقدي بس."""
+        if hasattr(self, "treasury"):
+            self.treasury.setEnabled(self.payment.currentData() == erp.CASH)
+
     def load_for_edit(self, doc_id):
         """فتح فاتورة محفوظة في تاب الإدخال لتعديلها."""
         head = erp.sale_doc_header(doc_id)
@@ -355,6 +370,10 @@ class SalesScreen(QWidget):
         idx = self.payment.findData(head["payment"])
         if idx >= 0:
             self.payment.setCurrentIndex(idx)
+        idx = self.treasury.findData(head.get("treasury_id"))
+        if idx >= 0:
+            self.treasury.setCurrentIndex(idx)
+        self._sync_treasury()
         self.serial.setText(head["serial"] or "")
         self.notes.setText(head["notes"] or "")
         self.lines = [{
@@ -370,6 +389,11 @@ class SalesScreen(QWidget):
             self, "تعديل فاتورة",
             f"الفاتورة {head['sys_no']} / {head['serial'] or '—'} مفتوحة للتعديل. "
             "عدّل السطور وبعدين اضغط «حفظ التعديل».")
+
+    def _treasury_id(self):
+        if self.payment.currentData() != erp.CASH:
+            return None
+        return self.treasury.currentData() or None
 
     def save(self):
         if not self.can_edit:
@@ -390,13 +414,15 @@ class SalesScreen(QWidget):
                     self.editing_doc_id, self.date.date().toPython(), cid,
                     self.rep.currentData(), self.payment.currentData(),
                     self.serial.text().strip(), self.notes.text().strip(),
-                    self.lines, warehouse_id=self.warehouse.currentData())
+                    self.lines, warehouse_id=self.warehouse.currentData(),
+                    treasury_id=self._treasury_id())
             else:
                 res = erp.create_sale(
                     self.date.date().toPython(), cid,
                     self.rep.currentData(), self.payment.currentData(),
                     self.serial.text().strip(), self.notes.text().strip(),
-                    self.lines, warehouse_id=self.warehouse.currentData())
+                    self.lines, warehouse_id=self.warehouse.currentData(),
+                    treasury_id=self._treasury_id())
         except erp.BusinessError as ex:
             QMessageBox.warning(self, "تنبيه", str(ex))
             return

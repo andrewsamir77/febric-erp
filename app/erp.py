@@ -17,7 +17,7 @@ from app.services.purchases import (CASH, CREDIT, OVERSELL_KG, create_purchase,
 from app.services.reports import (colors_list, customer_statement, customers_list,
                                   products_list,
                                   dyehouse_account, dyehouse_statement,
-                                  dyehouses_list, rep_statement,
+                                  dyehouses_list, rep_statement, treasuries_list,
                                   reps_list, supplier_statement, suppliers_list,
                                   warehouse_movements, warehouse_stock,
                                   warehouses_list)
@@ -35,7 +35,7 @@ __all__ = [
     "resolve_sale_customer",
     "suppliers_list", "dyehouses_list", "customers_list", "reps_list",
     "warehouses_list", "supplier_statement", "dyehouse_statement",
-    "dyehouse_account",
+    "dyehouse_account", "treasuries_list",
     "customer_statement", "rep_statement", "warehouse_movements",
     "warehouse_stock", "_next_sys_no",
 ]

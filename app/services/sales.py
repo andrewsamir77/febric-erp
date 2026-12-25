@@ -23,7 +23,7 @@ def lots_for_sale(warehouse_id=None):
 
 
 def create_sale(doc_date, customer_id, sales_rep_id, payment, serial, notes, lines,
-                warehouse_id=None):
+                warehouse_id=None, treasury_id=None):
     perm.require("sales_invoice", "add")
     lock.check(doc_date)
     if not customer_id:
@@ -36,11 +36,11 @@ def create_sale(doc_date, customer_id, sales_rep_id, payment, serial, notes, lin
     with db.transaction() as cur:
         sys_no = docs.next_sys_no(cur, "sales_invoices")
         doc_id = repo.insert(cur, sys_no, serial, doc_date, customer_id, sales_rep_id,
-                             warehouse_id, payment, notes)
+                             warehouse_id, payment, notes, treasury_id)
         total = post_lines(cur, doc_id, lines, warehouse_id, doc_date)
         repo.set_total(cur, doc_id, total)
         entries.sale(cur, doc_id, doc_date, payment, customer_id, total,
-                     doc_cost(cur, doc_id), f"{sys_no}/{serial}")
+                     doc_cost(cur, doc_id), f"{sys_no}/{serial}", treasury_id)
         audit.record(cur, "create", "sales_invoices", doc_id, f"{sys_no}/{serial}",
                      f"{len(lines)} سطر — إجمالي {money(total)}")
     return {"sys_no": sys_no, "doc_id": doc_id, "total": total}
