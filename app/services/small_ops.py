@@ -185,6 +185,19 @@ def add_costs(doc_date, receipt_id, notes, items, party_type="dyehouse", party_i
                         (doc_id, it["kind"], money(D(it.get("amount"))),
                          D(it.get("kilos") or 0)))
 
+        # مدين 1300 في القيد الساري القديم — القيد الجديد لازم يكمّل عليه
+        cur.execute(
+            "SELECT e.id FROM journal_entries e WHERE e.source_type = 'dye_receipts' "
+            "AND e.source_id = %s AND e.status = 'posted' AND e.reverses_id IS NULL "
+            "AND NOT EXISTS (SELECT 1 FROM journal_entries r WHERE r.reverses_id = e.id)",
+            (receipt_id,))
+        _row = cur.fetchone()
+        prev_inv = Decimal("0")
+        if _row:
+            cur.execute("SELECT COALESCE(sum(l.debit), 0) AS d FROM journal_lines l "
+                        "JOIN accounts a ON a.id = l.account_id "
+                        "WHERE l.entry_id = %s AND a.code = '1300'", (_row["id"],))
+            prev_inv = D(cur.fetchone()["d"])
         _reverse_current(cur, receipt_id, doc_date, f"تحديث إضافات {sys_no}")
         # كل الإضافات السابقة والجديدة على الإذن ده — علشان القيد اللي بيتكتب
         # من الأول يوزّعها على الأطراف اللي اتحملت عليها فعلاً.
@@ -205,6 +218,7 @@ def add_costs(doc_date, receipt_id, notes, items, party_type="dyehouse", party_i
                 line_fees[idx][key] = line_fees[idx].get(key, Decimal("0")) + part
         parts = []
         allocated = Decimal("0")
+        inv_total = Decimal("0")
         for idx, r in enumerate(rows):
             fin = D(r["finished_kilos"])
             if idx == len(rows) - 1:
@@ -224,11 +238,32 @@ def add_costs(doc_date, receipt_id, notes, items, party_type="dyehouse", party_i
             cur.execute(TREE_SQL + "UPDATE lots SET cost_per_kg = %s "
                         "WHERE id IN (SELECT id FROM tree) AND stage <> 'raw'",
                         (r["lot_id"], new_cost))
+            # قيمة اللي فضل في المخزن بعد التكلفة الجديدة — بنفس تقريب التقرير
+            # (ROUND لكل لوط)، والفرق كله بيتحمل على تكلفة المبيعات. كده 1300
+            # بيساوي تقرير المخزون بالقرش بعد كل إضافة.
+            cur.execute(TREE_SQL + """
+                SELECT b.kilos, l.cost_per_kg AS new_cost
+                FROM tree t
+                JOIN stock_balances b ON b.lot_id = t.id
+                JOIN lots l ON l.id = t.id
+                WHERE l.stage <> 'raw' AND b.kilos <> 0""", (r["lot_id"],))
+            old_c = D(r["cost_per_kg"] or 0)
+            inv_share = sum((money(D(x["kilos"]) * D(x["new_cost"]))
+                             - money(D(x["kilos"]) * old_c)
+                             for x in cur.fetchall()), Decimal("0"))
+            inv_total += inv_share
             # حصة الكيلو اللي اتباع خلاص بتتحمل على تكلفة المبيعات، مش المخزون
             sold_share = _sold_cogs(cur, r["lot_id"], fin, new_cost, new_total,
                                     old_cost=r["cost_per_kg"])
             parts.append((new_total, raw_cost, new_total - raw_cost, sold_share,
                           line_fees[idx]))
+        want_inv = money(prev_inv + inv_total)
+        got_inv = money(sum((p[0] for p in parts), Decimal("0"))
+                        - sum((p[3] for p in parts), Decimal("0")))
+        diff = want_inv - got_inv
+        if diff and parts:
+            last = parts[-1]
+            parts[-1] = (last[0], last[1], last[2], money(last[3] - diff), last[4])
         entries.dye_receipt(cur, receipt_id, doc_date, doc["dyehouse_id"], parts,
                             f"{doc['sys_no']} (تحديث {sys_no})", backdated_ok=True,
                             party=(ptype, pid))

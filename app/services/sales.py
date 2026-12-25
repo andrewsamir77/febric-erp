@@ -178,13 +178,14 @@ def post_lines(cur, doc_id, lines, warehouse_id, doc_date=None):
 
 
 def doc_cost(cur, doc_id):
-    """تكلفة البضاعة المباعة في الفاتورة (كيلو × تكلفة اللوط)."""
-    # تكلفة السطر وقت البيع (محفوظة على السطر) — مش تكلفة اللوط الحالية
-    cur.execute(
-        "SELECT COALESCE(SUM(l.kilos * COALESCE(l.cost_per_kg, lt.cost_per_kg)), 0) AS c "
-        "FROM sales_invoice_lines l JOIN lots lt ON lt.id = l.lot_id "
-        "WHERE l.doc_id = %s", (doc_id,))
-    return D(cur.fetchone()["c"])
+    """تكلفة البضاعة المباعة = تغيّر قيمة اللوط المقرّبة قبل الحركة وبعدها.
+
+    الطريقة القديمة كانت بتقرّب (كيلو × تكلفة) مرة واحدة على مستوى الفاتورة،
+    والتقرير بيقرّب كل لوط لوحده — فالفرق كان بيوصل قرشين على رصيد 41 ألف.
+    دلوقتي القيد بيمشي ورا تقييم المخزون نفسه، فـ1300 بيساوي التقرير بالقرش.
+    """
+    from app.services import stock_value
+    return -stock_value.movement_value(cur, "sale", doc_id)
 
 
 def doc_header(doc_id):

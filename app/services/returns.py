@@ -6,7 +6,7 @@ from app import db
 from app.errors import BusinessError
 from app.money import D, money
 from app.repos import docs, returns as repo
-from app.services import lock, audit, lock, entries, perm, stock
+from app.services import lock, audit, lock, entries, perm, stock, stock_value
 
 
 # ================= 12 و 13: مرتجع للمورد =================
@@ -128,7 +128,8 @@ def create_supplier_return(kind, doc_date, supplier_id, serial, notes, lines,
             price = _purchase_price(cur, lot)
             if price is None:
                 price = D(lot["cost_per_kg"])
-            stock_value += money(kilos * D(lot["cost_per_kg"]))
+            if kind not in ("ready",):
+                stock_value += money(kilos * D(lot["cost_per_kg"]))
 
             if kind == "ready":
                 if lot["stage"] != "ready":
@@ -163,6 +164,9 @@ def create_supplier_return(kind, doc_date, supplier_id, serial, notes, lines,
                                       kilos, count, price, line_total)
 
         repo.set_supplier_total(cur, doc_id, total)
+        if kind == "ready":
+            # قيمة اللي خرج من المخزن = تغيّر قيمة اللوط المقرّبة
+            stock_value = -stock_value.movement_value(cur, "return_supplier_ready", doc_id)
         entries.supplier_return(cur, doc_id, doc_date, supplier_id, total, kind,
                                 f"{sys_no}/{serial}", stock_value=stock_value)
         audit.record(cur, "create", "returns_supplier", doc_id, f"{sys_no}/{serial}",
@@ -270,11 +274,8 @@ def create_customer_return(doc_date, customer_id, sales_rep_id, serial, notes, l
                        doc_line_id=lot["id"], doc_date=doc_date)
 
         repo.set_customer_total(cur, doc_id, total)
-        cur.execute(
-            "SELECT COALESCE(SUM(l.kilos * lt.cost_per_kg), 0) AS c "
-            "FROM return_customer_lines l JOIN lots lt ON lt.id = l.lot_id "
-            "WHERE l.doc_id = %s", (doc_id,))
-        cost = D(cur.fetchone()["c"])
+        # تكلفة الرجوع = تغيّر قيمة اللوط المقرّبة (زي قيد البيع بالظبط)
+        cost = stock_value.movement_value(cur, "return_customer", doc_id)
         entries.customer_return(cur, doc_id, doc_date, customer_id, "credit", total,
                                 cost, f"{sys_no}/{serial}")
         audit.record(cur, "create", "returns_customer", doc_id, f"{sys_no}/{serial}",

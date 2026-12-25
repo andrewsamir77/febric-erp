@@ -108,10 +108,10 @@ def _inv_inventory(cid):
     raw_val = D(stock_value.total_value(raw_rows))
     DELTAS.append((cid, "1300", inv - ready_val))
     check(f"{cid}-inv1300", "رصيد 1300 = قيمة المخزون الجاهز في التقارير",
-          abs(inv - ready_val) <= Decimal("0.05"), money_s(ready_val), money_s(inv), "major")
+          inv == ready_val, money_s(ready_val), money_s(inv), "major")
     DELTAS.append((cid, "1310", raw - raw_val))
     check(f"{cid}-inv1310", "رصيد 1310 = قيمة الخام عند المصابغ في التقارير",
-          abs(raw - raw_val) <= Decimal("0.05"), money_s(raw_val), money_s(raw), "major")
+          raw == raw_val, money_s(raw_val), money_s(raw), "major")
 
 
 def _inv_statements(cid):

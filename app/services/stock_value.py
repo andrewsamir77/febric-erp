@@ -7,7 +7,7 @@
 from decimal import Decimal
 
 from app import db
-from app.money import D
+from app.money import D, money
 from app.services import perm
 
 
@@ -67,6 +67,30 @@ def _raw_with_cost(warehouse_id=None):
     rows += list(dyeh)
     rows.sort(key=lambda r: str(r["lot_no"]))
     return perm.hide_money(rows)
+
+
+def movement_value(cur, doc_type, doc_id):
+    """قيمة تغيّر المخزون الناتجة عن حركات مستند، لوط لوط.
+
+    بتتحسب بنفس تقريب تقرير المخزون (ROUND لكل لوط)، مش تقريب واحد على
+    مستوى المستند — علشان رصيد 1300 يفضل مساوي للتقرير بالقرش.
+    """
+    cur.execute(
+        "SELECT lot_id, warehouse_id, min(id) AS first_id, sum(kilos) AS dk "
+        "FROM stock_ledger WHERE doc_type = %s AND doc_id = %s "
+        "GROUP BY lot_id, warehouse_id", (doc_type, doc_id))
+    total = Decimal("0")
+    for r in cur.fetchall():
+        cur.execute(
+            "SELECT COALESCE(sum(kilos), 0) AS k FROM stock_ledger "
+            "WHERE lot_id = %s AND warehouse_id = %s AND id < %s",
+            (r["lot_id"], r["warehouse_id"], r["first_id"]))
+        before = D(cur.fetchone()["k"])
+        after = before + D(r["dk"])
+        cur.execute("SELECT cost_per_kg FROM lots WHERE id = %s", (r["lot_id"],))
+        cost = D(cur.fetchone()["cost_per_kg"] or 0)
+        total += money(after * cost) - money(before * cost)
+    return total
 
 
 def total_value(rows):
