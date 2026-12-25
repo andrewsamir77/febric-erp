@@ -56,7 +56,7 @@ class DyeReceiptScreen(QWidget):
              ("cpk", "cost_per_kg", lambda v, r: money(v))],
             load_docs=erp.dye_docs,
             load_lines=erp.dye_lines,
-            print_title="إذن استلام من المصبغة")
+            print_title="إذن استلام من المصبغة", doc_table="dye_receipts")
         self.tabs.addTab(self.history, "الإذون السابقة")
         self.history.refresh()
 

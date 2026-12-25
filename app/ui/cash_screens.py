@@ -114,7 +114,7 @@ class ReceiptScreen(QWidget):
             ["سطر"], [("n", "id", None)],
             load_docs=cash_svc.receipts_list,
             load_lines=lambda doc_id: [],
-            print_title="سند قبض")
+            print_title="سند قبض", doc_table="receipts")
         lay.addWidget(self.history, 1)
         self.history.refresh()
 
@@ -226,7 +226,7 @@ class PaymentScreen(QWidget):
             ["سطر"], [("n", "id", None)],
             load_docs=cash_svc.payments_list,
             load_lines=lambda doc_id: [],
-            print_title="سند صرف")
+            print_title="سند صرف", doc_table="payments")
         lay.addWidget(self.history, 1)
         self.load_parties()
         self.history.refresh()

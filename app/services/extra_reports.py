@@ -182,7 +182,8 @@ def payment_methods(start, end):
         "GROUP BY i.payment "
         "UNION ALL "
         "SELECT 'سند قبض', rc.method, count(*), sum(rc.amount) FROM receipts rc "
-        "WHERE rc.doc_date BETWEEN %s AND %s GROUP BY rc.method "
+        "WHERE rc.status = 'posted' AND rc.doc_date BETWEEN %s AND %s "
+        "GROUP BY rc.method "
         "ORDER BY doc, method", (start, end, start, end))
     labels = {"cash": "نقدي", "credit": "آجل", "cheque": "شيك", "transfer": "تحويل"}
     out = [[r["doc"], labels.get(r["method"], r["method"]), r["docs"], money(r["value"])]

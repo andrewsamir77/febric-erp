@@ -257,7 +257,7 @@ def create_partner_withdrawal(doc_date, partner_id, treasury_id, amount, notes="
 def receipts_list(limit=200):
     return db.query(
         "SELECT r.id, r.sys_no, r.doc_date, c.name AS party, r.amount, r.method, "
-        "COALESCE(w.name, '—') AS treasury, COALESCE(rp.name, '—') AS rep "
+        "r.status, COALESCE(w.name, '—') AS treasury, COALESCE(rp.name, '—') AS rep "
         "FROM receipts r JOIN customers c ON c.id = r.customer_id "
         "LEFT JOIN treasuries w ON w.id = r.treasury_id "
         "LEFT JOIN sales_reps rp ON rp.id = r.rep_id ORDER BY r.id DESC LIMIT %s",
@@ -266,7 +266,7 @@ def receipts_list(limit=200):
 
 def payments_list(limit=200):
     return db.query(
-        "SELECT p.id, p.sys_no, p.doc_date, p.party_type, p.amount, p.method, "
+        "SELECT p.id, p.sys_no, p.doc_date, p.party_type, p.amount, p.method, p.status, "
         "COALESCE(w.name, '—') AS treasury, p.party_id FROM payments p "
         "LEFT JOIN treasuries w ON w.id = p.treasury_id ORDER BY p.id DESC LIMIT %s",
         (limit,))

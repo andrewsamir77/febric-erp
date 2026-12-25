@@ -23,10 +23,14 @@ LEDGER_TYPES = {
     "sales_invoices": ("sale",),
     "returns_customer": ("return_customer",),
     "returns_supplier": ("return_supplier_ready",),
+    "dye_receipts": ("dye_receipt",),
+    # سندات القبض والصرف مالهاش أثر على المخزون — القيد بس اللي بيتعكس
+    "receipts": (),
+    "payments": (),
 }
 
 # مستندات بتغيّر خصائص اللوط: الإلغاء لسه مش مدعوم
-STRUCTURAL = ("dye_receipts", "transfers", "dye_transfers")
+STRUCTURAL = ("transfers", "dye_transfers")
 
 # المستند بيرجع لأنھي شاشة (لصلاحية الإلغاء)
 DOC_SCREENS = {
@@ -35,6 +39,8 @@ DOC_SCREENS = {
     "returns_customer": ("ret_customer",),
     "returns_supplier": ("ret_supplier_ready", "ret_supplier_raw"),
     "dye_receipts": ("dye_receipt",),
+    "receipts": ("receipts",),
+    "payments": ("payments",),
     "transfers": ("transfer_wh",),
     "dye_transfers": ("transfer_dye",),
 }
@@ -131,6 +137,89 @@ def _reverse(cur, table, doc_id, reason, doc_date=None):
     return len(rows)
 
 
+def _check_dye_receipt_cancel(cur, doc_id):
+    """إلغاء إذن الاستلام ممكن بس لو اللوط ما اتحركش بعده."""
+    cur.execute(
+        "SELECT l.lot_id, lt.lot_no, "
+        "  (SELECT count(*) FROM stock_ledger s WHERE s.lot_id = l.lot_id "
+        "     AND s.doc_type NOT IN ('dye_receipt', 'dye_receipts_reverse')) AS moved, "
+        "  (SELECT count(*) FROM dye_updates u WHERE u.receipt_id = l.doc_id) AS adds "
+        "FROM dye_receipt_lines l JOIN lots lt ON lt.id = l.lot_id "
+        "WHERE l.doc_id = %s ORDER BY l.id", (doc_id,))
+    for r in cur.fetchall():
+        if int(r["moved"] or 0) > 0:
+            raise BusinessError(
+                f"اللوط {r['lot_no']} اتحرك بعد الاستلام (بيع أو تحويل أو تسوية) — "
+                "إذن الاستلام ما ينفعش يتلغي بعد كده.")
+        if int(r["adds"] or 0) > 0:
+            raise BusinessError(
+                "فيه تكاليف مضافة على إذن الاستلام — إلغاء الإذن مش ممكن بعد الإضافات.")
+
+
+def _restore_raw_kilos(cur, doc_id):
+    """مرتجع المورد الخام بينقص كيلو اللوط؛ الإلغاء بيرجّعهم تاني."""
+    cur.execute(
+        "SELECT l.lot_id, l.kilos, l.count_tops FROM return_supplier_lines l "
+        "JOIN returns_supplier r ON r.id = l.doc_id "
+        "WHERE l.doc_id = %s AND r.kind = 'raw'", (doc_id,))
+    for r in cur.fetchall():
+        cur.execute("UPDATE lots SET kilos = kilos + %s, count_tops = count_tops + %s "
+                    "WHERE id = %s", (D(r["kilos"]), int(r["count_tops"]), r["lot_id"]))
+
+
+def _restore_dye_lots(cur, doc_id):
+    """بيرجّع اللوط لحالته قبل الاستلام: خام عند المصبغة بتكلفة الشراء."""
+    cur.execute(
+        "SELECT l.lot_id, l.sent_kilos, l.sent_count, l.raw_price, l.remainder_lot_id, "
+        "lt.dyehouse_id FROM dye_receipt_lines l JOIN lots lt ON lt.id = l.lot_id "
+        "WHERE l.doc_id = %s ORDER BY l.id", (doc_id,))
+    for r in cur.fetchall():
+        if r["remainder_lot_id"]:
+            cur.execute("UPDATE lots SET status = 'void', kilos = 0, count_tops = 0 "
+                        "WHERE id = %s", (r["remainder_lot_id"],))
+        cur.execute(
+            "UPDATE lots SET stage = 'raw', received = FALSE, warehouse_id = NULL, "
+            "kilos = %s, count_tops = %s, cost_per_kg = %s, color_id = NULL "
+            "WHERE id = %s",
+            (D(r["sent_kilos"]), int(r["sent_count"]),
+             D(r["raw_price"]) if r["raw_price"] is not None else None, r["lot_id"]))
+
+
+def _reval_uplift(cur, doc_id, doc_date, label):
+    """فرق التقييم للبضاعة اللي رجعت للمخزن بعد إلغاء/تعديل فاتورة.
+
+    البضاعة بترجع بتكلفة اللوط الحالية، لكن قيد التكلفة اللي بيتعكس هو
+    التكلفة اللي اتقيدت وقت البيع. لو اللوط اتقيّم في الوقت اللي بينهم،
+    الفرق بيفضل عايم في 1300 — فبنسجله على حساب فروق إعادة التقييم 5160.
+    """
+    from app.services import accounting as acc
+    from app.services.revaluation import ACCT_REVALUATION
+    cur.execute("SELECT l.lot_id, l.kilos, l.cost_per_kg, "
+                "lt.cost_per_kg AS now_cost, lt.lot_no "
+                "FROM sales_invoice_lines l JOIN lots lt ON lt.id = l.lot_id "
+                "WHERE l.doc_id = %s", (doc_id,))
+    total = Decimal("0")
+    for r in cur.fetchall():
+        now = D(r["now_cost"] or 0)
+        old = D(r["cost_per_kg"] or 0)
+        if now != old:
+            total += money(D(r["kilos"]) * (now - old))
+    if total == 0:
+        return Decimal("0")
+    inv = acc.account(acc.INVENTORY)["id"]
+    rev = acc.account(ACCT_REVALUATION)["id"]
+    value = total if total > 0 else -total
+    if total > 0:
+        entry = [(inv, value, 0, "فرق تقييم بضاعة رجعت"),
+                 (rev, 0, value, "فرق إعادة تقييم")]
+    else:
+        entry = [(rev, value, 0, "فرق إعادة تقييم"),
+                 (inv, 0, value, "فرق تقييم بضاعة رجعت")]
+    acc.post_entry(cur, doc_date, f"فرق تقييم بضاعة رجعت {label}", entry,
+                   source_type="sales_invoices", source_id=doc_id)
+    return total
+
+
 def cancel_document(table, doc_id, reason, in_open_month=False):
     """إلغاء مستند: الأصل بيفضل بحالة ملغي، وأثره بيتعكس.
 
@@ -162,10 +251,19 @@ def cancel_document(table, doc_id, reason, in_open_month=False):
                     raise BusinessError(
                         f"اللوط {row['lot_no']} اتحرك بعد الشراء (بيع أو صباغة أو "
                         "تحويل) — أمر الشراء ما ينفعش يتلغي بعد كده.")
-        docs_repo.save_version(cur, table, doc_id, head["version"],
-                               docs_repo.snapshot(cur, table, doc_id))
+        if table in docs_repo.LINE_TABLES:
+            docs_repo.save_version(cur, table, doc_id, head["version"],
+                                   docs_repo.snapshot(cur, table, doc_id))
+        if table == "dye_receipts":
+            _check_dye_receipt_cancel(cur, doc_id)
         _reverse(cur, table, doc_id, f"إلغاء — {reason}", reversal_date)
         entries.reverse_for(cur, table, doc_id, reversal_date, f"إلغاء — {reason}")
+        if table == "sales_invoices":
+            _reval_uplift(cur, doc_id, reversal_date, f"إلغاء — {reason}")
+        if table == "dye_receipts":
+            _restore_dye_lots(cur, doc_id)
+        if table == "returns_supplier":
+            _restore_raw_kilos(cur, doc_id)
         docs_repo.set_status(cur, table, doc_id, "cancelled", reason,
                              _user_id())
         docs_repo.bump_version(cur, table, doc_id)
@@ -194,6 +292,7 @@ def edit_sales_invoice(doc_id, doc_date, customer_id, sales_rep_id, payment, ser
         entries.reverse_for(cur, "sales_invoices", doc_id, head["doc_date"],
                             "تعديل الفاتورة")
         _reverse(cur, "sales_invoices", doc_id, "تعديل الفاتورة", head["doc_date"])
+        _reval_uplift(cur, doc_id, head["doc_date"], "تعديل الفاتورة")
         sales_repo.delete_lines(cur, doc_id)
         sales_repo.update_header(cur, doc_id, doc_date, customer_id, sales_rep_id,
                                  warehouse_id, payment, serial, notes, treasury_id)
