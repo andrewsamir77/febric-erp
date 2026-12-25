@@ -250,8 +250,18 @@ def cancel_document(table, doc_id, reason, in_open_month=False):
         head = docs_repo.header(cur, table, doc_id)
         if head["status"] == "cancelled":
             raise BusinessError("المستند ملغي قبل كده.")
+        from app.services import context
         from app.services import lock as lock_svc
         if in_open_month and lock_svc.is_locked(head["doc_date"]):
+            # قرار الإدارة (26 ديسمبر): إلغاء مستند جوه شهر مقفول صلاحية مدير —
+            # المستخدم العادي بيترفض برسالة واضحة، والمدير بيحوّل العكس للشهر
+            # المفتوح الأول. ده استثناء مُصرّح به، مش السلوك الافتراضي.
+            user = context.current_user()
+            if user is None or not user.is_admin:
+                raise BusinessError(
+                    f"المستند {head['doc_date']} جوه شهر مقفول — إلغاؤه صلاحية "
+                    "المدير بس، وهو اللي يحوّل القيد العكسي للشهر المفتوح. "
+                    "كلّم المدير لو لازم يتلغي.")
             reversal_date = lock_svc.first_open_date()
         else:
             lock_svc.check(head["doc_date"])
