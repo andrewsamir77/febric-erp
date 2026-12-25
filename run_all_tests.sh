@@ -65,6 +65,7 @@ SUITES=(
   "test_pricing_sublots.py:fabric_sub"
   "test_moved_lot_lock.py:fabric_mv"
   "test_adjust_negative.py:fab_adj"
+  "test_cancelled_return.py:fab_cr"
 )
 
 total_pass=0

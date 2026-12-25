@@ -132,6 +132,8 @@ def lines(doc_id):
 
 def returned_kilos(cur, lot_id):
     """اللي رجع للمورد من اللوط ده (خام) قبل الاستلام."""
-    cur.execute("SELECT COALESCE(SUM(kilos), 0) AS k, COALESCE(SUM(count_tops), 0) AS c "
-                "FROM return_supplier_lines WHERE lot_id = %s", (lot_id,))
+    cur.execute(
+        "SELECT COALESCE(SUM(l.kilos), 0) AS k, COALESCE(SUM(l.count_tops), 0) AS c "
+        "FROM return_supplier_lines l JOIN returns_supplier r ON r.id = l.doc_id "
+        "WHERE l.lot_id = %s AND r.status = 'posted'", (lot_id,))
     return cur.fetchone()
