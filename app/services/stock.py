@@ -27,7 +27,12 @@ def check_available(cur, lot_id, warehouse_id, kilos, count_tops, lot_no,
 
 
 def post(cur, doc_type, doc_id, lot_id, warehouse_id, kilos, count_tops,
-         doc_line_id=None, note=""):
+         doc_line_id=None, note="", doc_date=None):
+    """حركة مخزن. لو اتبعت تاريخ المستند بيتفحص القفل هنا كمان — فأي مسار
+    بيحرك مخزون بتاريخ مقفول بيترفض، مش الشاشة بس."""
+    if doc_date:
+        from app.services import lock as lock_svc
+        lock_svc.check(doc_date)
     from app.services import context
     stock_repo.post(cur, doc_type, doc_id, lot_id, warehouse_id, kilos, count_tops,
                     user_id=context.user_id(), doc_line_id=doc_line_id, note=note)

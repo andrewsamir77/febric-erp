@@ -51,6 +51,7 @@ def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines
     قبل الصباغة — في الحالة التانية مفيش كيلو نهائي منفصل، والتكلفة بتتوزع على
     الكيلو الخام نفسه (مفيش هالك في الصباغة)."""
     perm.require("dye_receipt", "add")
+    lock.check(doc_date)
     if basis not in BASIS_LABEL:
         raise BusinessError("أساس الاستلام لازم يكون «على الخام» أو «على الجاهز».")
     if not dyehouse_id:
@@ -147,7 +148,7 @@ def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines
                     "cost_per_kg = %s, color_id = COALESCE(%s, color_id) WHERE id = %s",
                     (warehouse_id, cost_per_kg, ln.get("color_id"), lot["id"]))
                 stock.post(cur, "dye_receipt", doc_id, lot["id"], warehouse_id, fin_k,
-                           count, doc_line_id=lot["id"])
+                           count, doc_line_id=lot["id"], doc_date=doc_date)
             # لسه ما اتسعرش: اللوط بيفضل خام عند المصبغة في الدفاتر، ومن غير لون —
             # اللون محفوظ على سطر الاستلام وبيتكتب على اللوط وقت التسعير
         if priced:
@@ -226,7 +227,8 @@ def set_dye_prices(doc_id, prices):
                     (doc["warehouse_id"], row["color_id"], row["lot_id"]))
                 stock.post(cur, "dye_receipt", doc_id, row["lot_id"],
                            doc["warehouse_id"], row["finished_kilos"],
-                           row["count_tops"], doc_line_id=row["lot_id"])
+                           row["count_tops"], doc_line_id=row["lot_id"],
+                           doc_date=head["doc_date"])
                 repo.mark_line_posted(cur, row["id"])
             priced_lines += 1
         cur.execute(
@@ -250,7 +252,8 @@ def set_dye_prices(doc_id, prices):
                             (doc_id,))
                 dyehouse_id = cur.fetchone()["dyehouse_id"]
                 entries.dye_receipt(cur, doc_id, head["doc_date"], dyehouse_id, parts,
-                                    f"{head['sys_no']}/{head['serial']}")
+                                    f"{head['sys_no']}/{head['serial']}",
+                                    backdated_ok=True)
         audit.record(cur, "price", "dye_receipts", doc_id,
                      f"{head['sys_no']}/{head['serial']}",
                      f"تسعير {priced_lines} سطر" + ("" if left == 0 else f" — فاضل {left}"))

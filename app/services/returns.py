@@ -71,7 +71,7 @@ def create_supplier_return(kind, doc_date, supplier_id, serial, notes, lines,
                 stock.check_available(cur, lot["id"], warehouse_id, kilos, count,
                                       lot["lot_no"])
                 stock.post(cur, "return_supplier_ready", doc_id, lot["id"], warehouse_id,
-                           -kilos, -count, doc_line_id=lot["id"])
+                           -kilos, -count, doc_line_id=lot["id"], doc_date=doc_date)
             else:
                 if lot["stage"] != "raw" or lot["received"]:
                     raise BusinessError(
@@ -174,7 +174,7 @@ def create_customer_return(doc_date, customer_id, sales_rep_id, serial, notes, l
                     f"سطر {i}: الباقي للرجوع من اللوط {lot['lot_no']} {left_c} توب بس")
 
             stock.post(cur, "return_customer", doc_id, lot["id"], warehouse_id, kilos, count,
-                       doc_line_id=lot["id"])
+                       doc_line_id=lot["id"], doc_date=doc_date)
             line_total = money(kilos * price)
             total += line_total
             repo.insert_customer_line(cur, doc_id, lot["id"], warehouse_id, kilos, count,

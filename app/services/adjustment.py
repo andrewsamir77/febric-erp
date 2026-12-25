@@ -132,7 +132,7 @@ def create(doc_date, warehouse_id, kind, reason_code, reason_text, notes, lines)
             line_id = cur.fetchone()["id"]
             stock.post(cur, "adjustment", doc_id, lot["id"], warehouse_id,
                        sign * k, sign * count, doc_line_id=line_id,
-                       note=f"{KIND_LABEL[kind]} جرد {sys_no}")
+                       note=f"{KIND_LABEL[kind]} جرد {sys_no}", doc_date=doc_date)
             total += D(value)
             total_k += k
         cur.execute("UPDATE adjustments SET total_value = %s WHERE id = %s",

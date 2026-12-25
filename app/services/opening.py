@@ -118,7 +118,7 @@ def _save_lines(cur, kind, doc_id, doc_date, lines):
             lot_id = cur.fetchone()["id"]
             if kind in ("ready_stock", "raw_stock"):
                 stock.post(cur, "opening", doc_id, lot_id, warehouse, kilos, count,
-                           doc_line_id=lot_id)
+                           doc_line_id=lot_id, doc_date=doc_date)
             # الخام عند المصبغة بيتعرف من اللوط نفسه (stage = raw + dyehouse_id)
             value = kilos * cost
             total += value

@@ -37,7 +37,7 @@ def create_sale(doc_date, customer_id, sales_rep_id, payment, serial, notes, lin
         sys_no = docs.next_sys_no(cur, "sales_invoices")
         doc_id = repo.insert(cur, sys_no, serial, doc_date, customer_id, sales_rep_id,
                              warehouse_id, payment, notes)
-        total = post_lines(cur, doc_id, lines, warehouse_id)
+        total = post_lines(cur, doc_id, lines, warehouse_id, doc_date)
         repo.set_total(cur, doc_id, total)
         entries.sale(cur, doc_id, doc_date, payment, customer_id, total,
                      doc_cost(cur, doc_id), f"{sys_no}/{serial}")
@@ -60,7 +60,7 @@ def resolve_customer(customer_id, typed_name="", typed_code=None):
     return codes_svc.quick_customer(name, "", typed_code, screen="sales_invoice")
 
 
-def post_lines(cur, doc_id, lines, warehouse_id):
+def post_lines(cur, doc_id, lines, warehouse_id, doc_date=None):
     """يرحّل سطور الفاتورة على المخزون ويرجع الإجمالي (بيتستخدم في الإضافة والتعديل)."""
     total = Decimal("0")
     for i, ln in enumerate(lines, 1):
@@ -99,7 +99,8 @@ def post_lines(cur, doc_id, lines, warehouse_id):
         stock.check_available(cur, lot["id"], wh, kilos, count, lot["lot_no"],
                               allow_kilos=OVERSELL_KG)
         repo.insert_line(cur, doc_id, lot["id"], wh, kilos, count, price)
-        stock.post(cur, "sale", doc_id, lot["id"], wh, -kilos, -count)
+        stock.post(cur, "sale", doc_id, lot["id"], wh, -kilos, -count,
+                       doc_date=doc_date)
         total += kilos * price
     return money(total)
 

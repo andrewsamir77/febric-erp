@@ -20,7 +20,8 @@ def _treasury(cur):
     return cur.fetchone()["id"]
 
 
-def purchase(cur, doc_id, doc_date, kind, supplier_id, total, label):
+def purchase(cur, doc_id, doc_date, kind, supplier_id, total, label,
+             backdated_ok=False):
     """شراء (آجل): مخزون جاهز / خام عند المصابغ ← الموردين."""
     total = money(total)
     debit = acc.account(acc.INVENTORY if kind == "ready" else acc.RAW_AT_DYERS)["id"]
@@ -30,10 +31,10 @@ def purchase(cur, doc_id, doc_date, kind, supplier_id, total, label):
         cur, doc_date, f"{name} {label}", [
             (debit, total, 0, "تكلفة البضاعة"),
             (supplier, 0, total, "مستحق للمورد"),
-        ], source_type="purchases", source_id=doc_id)
+        ], source_type="purchases", source_id=doc_id, backdated_ok=backdated_ok)
 
 
-def dye_receipt(cur, doc_id, doc_date, dyehouse_id, parts, label):
+def dye_receipt(cur, doc_id, doc_date, dyehouse_id, parts, label, backdated_ok=False):
     """استلام من مصبغة: مخزون جاهز ← خام عند المصابغ + مستحق المصبغة.
 
     parts: [(total_cost, raw_cost, fees)] لكل سطر — والمجموع بيتبني هنا.
@@ -54,7 +55,8 @@ def dye_receipt(cur, doc_id, doc_date, dyehouse_id, parts, label):
     if fees_total:
         lines.append((dyer, 0, fees_total, "مستحق المصبغة"))
     return acc.post_entry(cur, doc_date, f"استلام من المصبغة {label}", lines,
-                          source_type="dye_receipts", source_id=doc_id)
+                          source_type="dye_receipts", source_id=doc_id,
+                          backdated_ok=backdated_ok)
 
 
 def sale(cur, doc_id, doc_date, payment, customer_id, total, cogs, label):

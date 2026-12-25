@@ -1,6 +1,6 @@
 """القفل الاختياري لتاريخ (§8.4): لو الأدمن قفل لحد تاريخ، مفيش مستند جديد أو تعديل قبله."""
 
-from datetime import date
+from datetime import date, timedelta
 
 from app import db
 from app.errors import BusinessError
@@ -31,6 +31,24 @@ def check(doc_date):
         raise BusinessError(
             f"التاريخ {doc_date} مقفول (القفل لحد {locked}) — كلّم المدير لو لازم يتفتح.")
     return True
+
+
+def first_open_date():
+    """أول يوم بعد القفل — تاريخ القيود اللي بتتعمل على مستندات قديمة (تسعير)."""
+    locked = lock_date()
+    return locked + timedelta(days=1) if locked else None
+
+
+def is_locked(doc_date):
+    locked = lock_date()
+    if not locked or not doc_date:
+        return False
+    if isinstance(doc_date, str):
+        try:
+            doc_date = date.fromisoformat(doc_date[:10])
+        except ValueError:
+            return False
+    return doc_date <= locked
 
 
 def set_lock(new_date, user=None):

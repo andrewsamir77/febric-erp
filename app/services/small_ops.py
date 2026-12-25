@@ -117,7 +117,7 @@ def add_costs(doc_date, receipt_id, notes, items):
                         (new_cost, r["lot_id"]))
             parts.append((new_total, raw_cost, new_total - raw_cost))
         entries.dye_receipt(cur, receipt_id, doc_date, doc["dyehouse_id"], parts,
-                            f"{doc['sys_no']} (تحديث {sys_no})")
+                            f"{doc['sys_no']} (تحديث {sys_no})", backdated_ok=True)
         audit.record(cur, "update", "dye_receipts", receipt_id, str(doc["sys_no"]),
                      f"إضافات {money(added)} — {len(items)} بند")
     return {"sys_no": sys_no, "doc_id": doc_id, "added": money(added)}

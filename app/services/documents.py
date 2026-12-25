@@ -107,7 +107,7 @@ def _balance_map(cur, rows):
     return seen
 
 
-def _reverse(cur, table, doc_id, reason):
+def _reverse(cur, table, doc_id, reason, doc_date=None):
     """يعكس أثر المستند على المخزون، وبيرفض لو هيكسر مستندات لاحقة."""
     rows = _rows(cur, table, doc_id)
     if not rows:
@@ -116,7 +116,7 @@ def _reverse(cur, table, doc_id, reason):
     for r in rows:
         stock.post(cur, f"{table}_reverse", doc_id, r["lot_id"], r["warehouse_id"],
                    -D(r["kilos"]), -int(r["count_tops"]),
-                   note=f"عكس أثر مستند: {reason}"[:200])
+                   note=f"عكس أثر مستند: {reason}"[:200], doc_date=doc_date)
     for (lot_id, warehouse_id), old in before.items():
         cur.execute("SELECT b.kilos, l.lot_no FROM stock_balances b "
                     "JOIN lots l ON l.id = b.lot_id "
@@ -142,9 +142,11 @@ def cancel_document(table, doc_id, reason):
         head = docs_repo.header(cur, table, doc_id)
         if head["status"] == "cancelled":
             raise BusinessError("المستند ملغي قبل كده.")
+        from app.services import lock as lock_svc
+        lock_svc.check(head["doc_date"])
         docs_repo.save_version(cur, table, doc_id, head["version"],
                                docs_repo.snapshot(cur, table, doc_id))
-        _reverse(cur, table, doc_id, f"إلغاء — {reason}")
+        _reverse(cur, table, doc_id, f"إلغاء — {reason}", head["doc_date"])
         entries.reverse_for(cur, table, doc_id, head["doc_date"], f"إلغاء — {reason}")
         docs_repo.set_status(cur, table, doc_id, "cancelled", reason,
                              _user_id())
@@ -167,15 +169,17 @@ def edit_sales_invoice(doc_id, doc_date, customer_id, sales_rep_id, payment, ser
         head = docs_repo.header(cur, "sales_invoices", doc_id)
         if head["status"] != "posted":
             raise BusinessError("الفاتورة ملغية، مينفعش تتعدل.")
+        from app.services import lock as lock_svc
+        lock_svc.check(doc_date)
         docs_repo.save_version(cur, "sales_invoices", doc_id, head["version"],
                                docs_repo.snapshot(cur, "sales_invoices", doc_id))
         entries.reverse_for(cur, "sales_invoices", doc_id, head["doc_date"],
                             "تعديل الفاتورة")
-        _reverse(cur, "sales_invoices", doc_id, "تعديل الفاتورة")
+        _reverse(cur, "sales_invoices", doc_id, "تعديل الفاتورة", head["doc_date"])
         sales_repo.delete_lines(cur, doc_id)
         sales_repo.update_header(cur, doc_id, doc_date, customer_id, sales_rep_id,
                                  warehouse_id, payment, serial, notes)
-        total = sales_svc.post_lines(cur, doc_id, lines, warehouse_id)
+        total = sales_svc.post_lines(cur, doc_id, lines, warehouse_id, doc_date)
         sales_repo.set_total(cur, doc_id, total)
         entries.sale(cur, doc_id, doc_date, payment, customer_id, total,
                      sales_svc.doc_cost(cur, doc_id), f"{head['sys_no']}/{serial}")

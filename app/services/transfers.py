@@ -13,6 +13,7 @@ def lots_in_warehouse(warehouse_id):
 
 def create_warehouse_transfer(doc_date, from_wh, to_wh, serial, notes, lines):
     perm.require("transfer_wh", "add")
+    lock.check(doc_date)
     if not from_wh or not to_wh:
         raise BusinessError("اختار المخزن اللي منه واللي إليه")
     if from_wh == to_wh:
@@ -44,9 +45,9 @@ def create_warehouse_transfer(doc_date, from_wh, to_wh, serial, notes, lines):
             if kilos == avail_k and count == avail_c and not elsewhere:
                 # اللوط كله بيتنقل بنفس رقمه: حركة خارج وداخل في الدفتر
                 stock.post(cur, "transfer_out", doc_id, lot["id"], from_wh, -kilos, -count,
-                           doc_line_id=lot["id"])
+                           doc_line_id=lot["id"], doc_date=doc_date)
                 stock.post(cur, "transfer_in", doc_id, lot["id"], to_wh, kilos, count,
-                           doc_line_id=lot["id"])
+                           doc_line_id=lot["id"], doc_date=doc_date)
                 repo.set_lot_warehouse(cur, lot["id"], to_wh)
                 new_lot_id = lot["id"]
             else:
@@ -58,9 +59,9 @@ def create_warehouse_transfer(doc_date, from_wh, to_wh, serial, notes, lines):
                     lot["cost_per_kg"], lot["received"], lot["id"],
                     lot.get("sale_price"))
                 stock.post(cur, "transfer_in", doc_id, new_lot_id, to_wh, kilos, count,
-                           doc_line_id=new_lot_id)
+                           doc_line_id=new_lot_id, doc_date=doc_date)
                 stock.post(cur, "transfer_out", doc_id, lot["id"], from_wh, -kilos, -count,
-                           doc_line_id=new_lot_id)
+                           doc_line_id=new_lot_id, doc_date=doc_date)
 
             repo.insert_line(cur, doc_id, lot["id"], new_lot_id, kilos, count)
         audit.record(cur, "create", "transfers", doc_id, f"{sys_no}/{serial}",

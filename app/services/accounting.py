@@ -92,12 +92,20 @@ def _next_sys_no(cur):
 
 
 def post_entry(cur, entry_date, description, lines, source_type="", source_id=None,
-               reverses_id=None):
+               reverses_id=None, backdated_ok=False):
     """بيسجل قيد متوازن. lines: [(account_id, debit, credit, note)] — المدين
     لازم يساوي الدائن بالظبط، وإلا BusinessError والمعاملة ترجع.
 
     بيرجع رقم القيد (id).
     """
+    # القفل بيتفحص هنا كمان، مش في الشاشات بس: أي قيد بتاريخ مقفول بيترفض.
+    # المستندات القديمة اللي بتتسعر بعد القفل (backdated_ok) بتتقيّد في أول يوم
+    # مفتوح، وتاريخ المستند نفسه ما بيتغيرش.
+    from app.services import lock as lock_svc
+    if lock_svc.is_locked(entry_date):
+        if not backdated_ok:
+            lock_svc.check(entry_date)
+        entry_date = lock_svc.first_open_date()
     if not lines:
         raise BusinessError("القيد من غير سطور.")
     if len(lines) < 2:

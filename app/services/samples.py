@@ -41,7 +41,7 @@ def create_sample(doc_date, customer_id, warehouse_id, serial, notes, lines):
                 raise BusinessError(f"سطر {i}: الكيلو لازم يكون أكبر من صفر")
             stock.check_available(cur, lot["id"], warehouse_id, kilos, count, lot["lot_no"])
             stock.post(cur, "sample", doc_id, lot["id"], warehouse_id, -kilos, -count,
-                       doc_line_id=lot["id"])
+                       doc_line_id=lot["id"], doc_date=doc_date)
             repo.insert_line(cur, doc_id, lot["id"], kilos, count)
             cost += kilos * D(lot["cost_per_kg"])
 

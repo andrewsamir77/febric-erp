@@ -85,7 +85,7 @@ def create_purchase(kind, doc_date, supplier_id, dest_id, serial, notes, lines):
             posted = kind != "ready" or price is not None
             if posted and kind == "ready":
                 stock.post(cur, "purchase_ready", doc_id, lot_id, dest_id, kilos, count,
-                           doc_line_id=lot_id)
+                           doc_line_id=lot_id, doc_date=doc_date)
             repo.insert_line(cur, doc_id, ln["product_id"], lot_color, kilos,
                              count, price, lot_id, stock_posted=posted)
         if priced:
@@ -175,7 +175,7 @@ def set_prices(doc_id, prices, sale_prices=None):
                 for row in cur.fetchall():
                     stock.post(cur, "purchase_ready", doc_id, row["lot_id"],
                                doc["warehouse_id"], row["kilos"], row["count_tops"],
-                               doc_line_id=row["lot_id"])
+                               doc_line_id=row["lot_id"], doc_date=head["doc_date"])
                     repo.mark_line_posted(cur, row["id"])
             repo.mark_priced(cur, doc_id, context.user_id())
         docs_repo.bump_version(cur, "purchases", doc_id)
@@ -195,7 +195,8 @@ def set_prices(doc_id, prices, sale_prices=None):
                 supplier_id = cur.fetchone()["supplier_id"]
                 entries.purchase(cur, doc_id, head["doc_date"], doc["kind"],
                                  supplier_id, total or 0,
-                                 f"{head['sys_no']}/{head['serial']}")
+                                 f"{head['sys_no']}/{head['serial']}",
+                                 backdated_ok=True)
         audit.record(cur, "price", "purchases", doc_id,
                      f"{head['sys_no']}/{head['serial']}",
                      f"تسعير {priced_lines} سطر — الإجمالي {money(total or 0)}"
