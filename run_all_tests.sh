@@ -72,6 +72,7 @@ SUITES=(
   "test_dye_basis_house.py:fab_db"
   "test_added_cost_split.py:fab_add"
   "test_returns_fixes.py:fab_ret"
+  "test_raw_no_warehouse.py:fab_raw"
 )
 
 total_pass=0

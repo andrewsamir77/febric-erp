@@ -38,7 +38,10 @@ def existing(kind):
     return _existing(kind)
 
 
-STOCK_KINDS = ("ready_stock", "raw_stock", "raw_at_dyers")
+# قرار العميل (25 ديسمبر): الخام ما يدخلش مخزن خالص — يا إما خام عند المصبغة
+# يا إما منتج جاهز في المخزن. «raw_stock» فضل بس لقراءة المستندات القديمة.
+STOCK_KINDS = ("ready_stock", "raw_at_dyers")
+LEGACY_STOCK_KINDS = ("ready_stock", "raw_stock", "raw_at_dyers")
 
 
 def save_opening(kind, doc_date, lines, notes=""):
@@ -82,7 +85,11 @@ def save_opening(kind, doc_date, lines, notes=""):
 def _save_lines(cur, kind, doc_id, doc_date, lines):
     """بيرجع إجمالي الطرف (مدين للعملاء، دائن للموردين/المصابغ/الشركاء)."""
     total = D(0)
-    if kind in STOCK_KINDS:
+    if kind in LEGACY_STOCK_KINDS:
+        if kind == "raw_stock":
+            raise BusinessError(
+                "الخام ما ينفعش يتسجل في مخزن — سجّله «خام داخل المصابغ» "
+                "واختار المصبغة اللي هو عندها.")
         for i, ln in enumerate(lines, 1):
             lot_no = str(ln.get("lot_no") or "").strip()
             if not lot_no:
@@ -181,6 +188,38 @@ def _post_entry(cur, kind, doc_id, doc_date, lines, total):
                      else (capital, total, 0, "رصيد افتتاحي"))
     return acc.post_entry(cur, doc_date, title, lines_out,
                           source_type="opening", source_id=doc_id)
+
+
+def raw_in_warehouses():
+    """لوطات خام اتسجلت زمان في مخزن (قبل قرار 25 ديسمبر) ولسه ما اتحولتش لمصبغة."""
+    return db.query(
+        "SELECT l.id, l.lot_no, l.kilos, l.cost_per_kg, l.warehouse_id, "
+        "w.name AS warehouse FROM lots l JOIN warehouses w ON w.id = l.warehouse_id "
+        "WHERE l.stage = 'raw' AND l.dyehouse_id IS NULL ORDER BY l.id")
+
+
+def move_raw_to_dyehouse(dyehouse_id):
+    """بينقل خام المخازن القديم لمصبغة مختارة، بنفس أرقام اللوطات وتكلفتها."""
+    perm.require("opening", "edit")
+    if not dyehouse_id:
+        raise BusinessError("اختار المصبغة اللي الخام هيتحول لها.")
+    rows = raw_in_warehouses()
+    if not rows:
+        return {"moved": 0, "dyehouse_id": dyehouse_id}
+    with db.transaction() as cur:
+        for r in rows:
+            cur.execute("SELECT warehouse_id, kilos, count_tops FROM stock_balances "
+                        "WHERE lot_id = %s AND kilos <> 0", (r["id"],))
+            for b in cur.fetchall():
+                stock.post(cur, "raw_move_to_dyer", r["id"], r["id"],
+                           b["warehouse_id"], -D(b["kilos"]),
+                           -int(b["count_tops"]))
+            cur.execute(
+                "UPDATE lots SET dyehouse_id = %s, warehouse_id = NULL, "
+                "received = FALSE WHERE id = %s", (dyehouse_id, r["id"]))
+        audit.record(cur, "update", "lots", None, "خام المخازن",
+                     f"تحويل {len(rows)} لوط خام لمصبغة رقم {dyehouse_id}")
+    return {"moved": len(rows), "dyehouse_id": dyehouse_id}
 
 
 def opening_summary():

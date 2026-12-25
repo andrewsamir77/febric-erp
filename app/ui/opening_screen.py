@@ -15,6 +15,7 @@ from app import erp
 from app.errors import BusinessError
 from app.services import codes as codes_svc
 from app.services import importer, opening
+from app.services import opening as opening_svc  # noqa: F401
 from app.ui.doc_common import (DecimalEdit, date_edit, fill_combo, money, put_row,
                                qty, table)
 
@@ -44,7 +45,7 @@ class OpeningTab(QWidget):
 
         row = FlowLayout()
         self.inputs = {}
-        if kind in opening.STOCK_KINDS:
+        if kind in opening.LEGACY_STOCK_KINDS:
             row.addWidget(QLabel("رقم اللوط"))
             self.inputs["lot_no"] = QLineEdit()
             self.inputs["lot_no"].setFixedWidth(120)
@@ -66,6 +67,9 @@ class OpeningTab(QWidget):
                 row.addWidget(QLabel("المصبغة"))
                 self.inputs["dyehouse_id"] = _combo(erp.dyehouses_list())
                 row.addWidget(self.inputs["dyehouse_id"])
+                move = QPushButton("حوّل خام المخازن القديم للمصبغة دي")
+                move.clicked.connect(self.move_raw)
+                row.addWidget(move)
             row.addWidget(QLabel("كيلو"))
             self.inputs["kilos"] = DecimalEdit(places=3, width=110, label="الكيلو",
                                                example="100.000")
@@ -100,7 +104,7 @@ class OpeningTab(QWidget):
         row.addStretch(1)
         lay.addLayout(row)
 
-        if kind in opening.STOCK_KINDS:
+        if kind in opening.LEGACY_STOCK_KINDS:
             headers = (["اللوط", "الصنف", "اللون",
                         "المصبغة" if kind == "raw_at_dyers" else "المخزن",
                         "كيلو", "عدد", "تكلفة الكيلو", "القيمة"])
@@ -134,6 +138,32 @@ class OpeningTab(QWidget):
         if isinstance(widget, QComboBox):
             return widget.currentText() or "—"
         return None
+
+    def move_raw(self):
+        """الخام اللي اتسجل زمان في مخزن: بيتحول لمصبغة مختارة بدل ما يفضل معلق."""
+        dh = self.inputs["dyehouse_id"].currentData()
+        if not dh:
+            QMessageBox.warning(self, "تنبيه", "اختار المصبغة الأول.")
+            return
+        rows = opening_svc.raw_in_warehouses()
+        if not rows:
+            QMessageBox.information(self, "تمام", "مفيش خام متسجل في مخزن.")
+            return
+        ans = QMessageBox.question(
+            self, "تحويل خام المخازن",
+            f"فيه {len(rows)} لوط خام في مخزن. هيتحولوا للمصبغة المختارة "
+            "بنفس أرقامهم وتكلفتهم، ويبقوا خام عند المصبغة. نكمل؟")
+        if ans != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            res = opening_svc.move_raw_to_dyehouse(dh)
+        except BusinessError as ex:
+            QMessageBox.warning(self, "تنبيه", str(ex))
+            return
+        except Exception as ex:
+            show_error(self, "خطأ", ex)
+            return
+        QMessageBox.information(self, "تم", f"اتحول {res['moved']} لوط خام للمصبغة.")
 
     def add_line(self):
         if self.kind in ("ready_stock", "raw_at_dyers"):
@@ -241,6 +271,9 @@ class OpeningScreen(QWidget):
         lay.addWidget(self.tabs)
         self.pages = {}
         for kind, title in opening.KINDS.items():
+            if kind == "raw_stock":
+                # قرار العميل: الخام ما يدخلش مخزن — التبويب اتشال
+                continue
             page = OpeningTab(kind, session)
             self.pages[kind] = page
             self.tabs.addTab(page, title)
