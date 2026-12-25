@@ -181,7 +181,7 @@ def create_payment(doc_date, party_type, party_id, amount, method, treasury_id=N
     perm.require("payments", "add")
     lock.check(doc_date)
     amount = money(amount)
-    if party_type not in ("supplier", "dyehouse", "partner"):
+    if party_type not in ("supplier", "dyehouse", "partner", "customer"):
         raise BusinessError("اختار نوع الطرف.")
     if not party_id:
         raise BusinessError("اختار الطرف.")

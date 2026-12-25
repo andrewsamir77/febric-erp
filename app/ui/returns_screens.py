@@ -511,7 +511,7 @@ class CustomerReturnScreen(QWidget):
         self.lot_hint.setText(
             f"اللوط {lot['lot_no']}: الباقي للرجوع {qty(lot['left_kilos'])} كيلو، "
             f"{lot['left_count']} توب، سعر اللوط "
-            f"{money(lot.get('sale_price') or lot.get('cost_per_kg')) if (lot.get('sale_price') or lot.get('cost_per_kg')) else '— لسه ما اتحددش سعر بيعه'} ج.م/كيلو "
+            f"{money(lot.get('last_sale_price') or lot.get('sale_price') or lot.get('cost_per_kg')) if (lot.get('last_sale_price') or lot.get('sale_price') or lot.get('cost_per_kg')) else '— لسه ما اتحددش سعر بيعه'} ج.م/كيلو "
             f"— {where}، {landing}")
 
     def add_line(self):
@@ -523,7 +523,9 @@ class CustomerReturnScreen(QWidget):
         if k <= 0:
             QMessageBox.warning(self, "تنبيه", "اكتب الكيلو")
             return
-        lot_price = lot.get("sale_price") or lot.get("cost_per_kg")
+        # سعر المرتجع = سعر آخر فاتورة بيع للعميل على اللوط ده (قرار 25 ديسمبر)
+        lot_price = (lot.get("last_sale_price") or lot.get("sale_price")
+                     or lot.get("cost_per_kg"))
         if not lot_price or Decimal(str(lot_price)) <= 0:
             QMessageBox.warning(
                 self, "تنبيه",

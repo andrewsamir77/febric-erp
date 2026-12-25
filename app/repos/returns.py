@@ -36,11 +36,12 @@ def insert_customer(cur, sys_no, serial, doc_date, customer_id, sales_rep_id,
     return cur.fetchone()["id"]
 
 
-def insert_customer_line(cur, doc_id, lot_id, warehouse_id, kilos, count_tops, price, total):
+def insert_customer_line(cur, doc_id, lot_id, warehouse_id, kilos, count_tops, price,
+                         total, sale_line_id=None):
     cur.execute(
         "INSERT INTO return_customer_lines(doc_id, lot_id, warehouse_id, kilos, "
-        "count_tops, price, total) VALUES (%s,%s,%s,%s,%s,%s,%s)",
-        (doc_id, lot_id, warehouse_id, kilos, count_tops, price, total))
+        "count_tops, price, total, sale_line_id) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
+        (doc_id, lot_id, warehouse_id, kilos, count_tops, price, total, sale_line_id))
 
 
 def set_customer_total(cur, doc_id, total):
@@ -100,6 +101,10 @@ def lots_for_customer_return(customer_id):
     rows = db.query(
         "SELECT l.id, l.lot_no, l.stage, p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, "
         "l.cost_per_kg, l.sale_price, w.name AS warehouse, "
+        "(SELECT sl2.price FROM sales_invoice_lines sl2 "
+        " JOIN sales_invoices si2 ON si2.id = sl2.doc_id "
+        " WHERE sl2.lot_id = l.id AND si2.customer_id = %s "
+        " ORDER BY sl2.id DESC LIMIT 1) AS last_sale_price, "
         "SUM(sl.kilos) AS sold_kilos, SUM(sl.count_tops) AS sold_count, "
         "COALESCE((SELECT SUM(rl.kilos) FROM return_customer_lines rl "
         "          JOIN returns_customer rc ON rc.id = rl.doc_id "
@@ -115,7 +120,7 @@ def lots_for_customer_return(customer_id):
         "LEFT JOIN warehouses w ON w.id = l.warehouse_id "
         "WHERE i.customer_id = %s AND i.status = 'posted' "
         "GROUP BY l.id, p.name, c.name, w.name ORDER BY l.id",
-        (customer_id, customer_id, customer_id))
+        (customer_id, customer_id, customer_id, customer_id))
     out = []
     for r in rows:
         left_k = r["sold_kilos"] - r["back_kilos"]

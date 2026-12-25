@@ -89,7 +89,7 @@ def dye_receipt(cur, doc_id, doc_date, dyehouse_id, parts, label, backdated_ok=F
 
 
 def sale(cur, doc_id, doc_date, payment, customer_id, total, cogs, label,
-         treasury_id=None):
+         treasury_id=None, gross=None, discount=None):
     """بيع: خزينة/عملاء ← إيرادات، وقيد تكلفة منفصل: COGS ← مخزون.
 
     الفاتورة النقدية بتدخل الخزينة المختارة في الفاتورة، والخزينة الرئيسية
@@ -104,11 +104,15 @@ def sale(cur, doc_id, doc_date, payment, customer_id, total, cogs, label,
     else:
         side = acc.party_account(cur, "customer", customer_id)
         side_note = "مستحق على العميل"
-    entry = acc.post_entry(
-        cur, doc_date, f"فاتورة بيع {label}", [
-            (side, total, 0, side_note),
-            (revenue, 0, total, "إيراد البيع"),
-        ], source_type="sales_invoices", source_id=doc_id)
+    disc = money(discount or 0)
+    gross = money(gross if gross is not None else total + disc)
+    lines = [(side, total, 0, side_note),
+             (revenue, 0, gross, "إيراد البيع (قبل الخصم)")]
+    if disc:
+        lines.append((acc.account(acc.DISCOUNT_ALLOWED)["id"], disc, 0,
+                      "خصم على الفاتورة"))
+    entry = acc.post_entry(cur, doc_date, f"فاتورة بيع {label}", lines,
+                           source_type="sales_invoices", source_id=doc_id)
     cogs = money(cogs)
     if cogs:
         acc.post_entry(
@@ -120,11 +124,14 @@ def sale(cur, doc_id, doc_date, payment, customer_id, total, cogs, label,
 
 
 def customer_return(cur, doc_id, doc_date, customer_id, payment, total, cost, label):
-    """مرتجع من عميل: مردودات المبيعات ← العميل/الخزينة، ورجوع المخزون بتكلفته."""
+    """مرتجع من عميل: مردودات المبيعات ← العميل، ورجوع المخزون بتكلفته.
+
+    قرار العميل (25 ديسمبر): المرتجع بيفضل رصيد للعميل حتى لو كان نقدي —
+    الخزينة ما تتلمسش هنا؛ السداد بيتعمل بسند صرف منفصل.
+    """
     total, cost = money(total), money(cost)
     returns_acc = acc.account(acc.SALES_RETURNS)["id"]
-    side = _treasury(cur) if payment == "cash" else acc.party_account(
-        cur, "customer", customer_id)
+    side = acc.party_account(cur, "customer", customer_id)
     entry = acc.post_entry(
         cur, doc_date, f"مرتجع من العميل {label}", [
             (returns_acc, total, 0, "مردودات مبيعات"),
@@ -139,16 +146,26 @@ def customer_return(cur, doc_id, doc_date, customer_id, payment, total, cost, la
     return entry
 
 
-def supplier_return(cur, doc_id, doc_date, supplier_id, total, kind, label):
-    """مرتجع للمورد: الموردين ← مخزون جاهز (أو خام عند المصابغ)."""
+def supplier_return(cur, doc_id, doc_date, supplier_id, total, kind, label,
+                    stock_value=None):
+    """مرتجع للمورد: الموردين ← مخزون جاهز (أو خام عند المصابغ).
+
+    المرتجع بيتقيد بسعر الشراء الأصلي، والبضاعة بتخرج من المخزن بتكلفتها
+    الحالية؛ الفرق بين الاتنين بيتحمل على 5200 (فرق تكلفة).
+    """
     total = money(total)
+    stock_value = money(stock_value if stock_value is not None else total)
     supplier = acc.party_account(cur, "supplier", supplier_id)
     credit = acc.account(acc.INVENTORY if kind == "ready" else acc.RAW_AT_DYERS)["id"]
-    return acc.post_entry(
-        cur, doc_date, f"مرتجع للمورد {label}", [
-            (supplier, total, 0, "خصم من مستحق المورد"),
-            (credit, 0, total, "خروج من المخزن"),
-        ], source_type="returns_supplier", source_id=doc_id)
+    diff = money(stock_value - total)
+    lines = [(supplier, total, 0, "خصم من مستحق المورد"),
+             (credit, 0, stock_value, "خروج من المخزن")]
+    if diff > 0:
+        lines.append((acc.account(acc.COST_DIFF)["id"], diff, 0, "فرق تكلفة المرتجع"))
+    elif diff < 0:
+        lines.append((acc.account(acc.COST_DIFF)["id"], 0, -diff, "فرق تكلفة المرتجع"))
+    return acc.post_entry(cur, doc_date, f"مرتجع للمورد {label}", lines,
+                          source_type="returns_supplier", source_id=doc_id)
 
 
 def reverse_for(cur, source_type, source_id, doc_date, reason=""):

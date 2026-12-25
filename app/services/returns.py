@@ -10,6 +10,24 @@ from app.services import lock, audit, lock, entries, perm, stock
 
 
 # ================= 12 و 13: مرتجع للمورد =================
+def _purchase_price(cur, lot):
+    """سعر الشراء الأصلي للوط من أمر الشراء اللي عمله (مش تكلفته الحالية)."""
+    cur.execute("SELECT price FROM purchase_lines WHERE lot_id = %s "
+                "AND price IS NOT NULL ORDER BY id LIMIT 1", (lot["id"],))
+    row = cur.fetchone()
+    return D(row["price"]) if row else None
+
+
+def _sale_line(cur, lot_id, customer_id):
+    """سطر الفاتورة اللي العميل اشترى بيه اللوط ده (الأحدث)."""
+    cur.execute(
+        "SELECT sl.id, sl.price FROM sales_invoice_lines sl "
+        "JOIN sales_invoices si ON si.id = sl.doc_id "
+        "WHERE sl.lot_id = %s AND si.customer_id = %s "
+        "ORDER BY sl.id DESC LIMIT 1", (lot_id, customer_id))
+    return cur.fetchone()
+
+
 def dyehouses_with_lots(supplier_id):
     return repo.dyehouses_with_lots(supplier_id)
 
@@ -40,6 +58,7 @@ def create_supplier_return(kind, doc_date, supplier_id, serial, notes, lines,
             dyehouse_id if kind == "raw" else None,
             warehouse_id if kind == "ready" else None, notes)
         total = Decimal("0")
+        stock_value = Decimal("0")
 
         for i, ln in enumerate(lines, 1):
             cur.execute("SELECT * FROM lots WHERE id = %s FOR UPDATE", (ln["lot_id"],))
@@ -57,13 +76,17 @@ def create_supplier_return(kind, doc_date, supplier_id, serial, notes, lines,
                 raise BusinessError(f"سطر {i}: الكيلو لازم يكون أكبر من صفر")
             if count < 0:
                 raise BusinessError(f"سطر {i}: العدد ما ينفعش يكون سالب")
-            # مبلغ المرتجع بيتحسب بتكلفة اللوط الأصلية (سعر الشراء)، مش بسعر
-            # يتكتب هنا. لو أمر الشراء لسه ما اتسعرش، مفيش تكلفة تتقيم بيها.
+            # قرار العميل (25 ديسمبر): المرتجع بسعر الشراء الأصلي — «اتشرى
+            # بجنيه يرجع بجنيه» — مش بتكلفة اللوط الحالية. الفرق بين سعر الشراء
+            # وتكلفة اللوط (تقييم/إضافات) بيتحمل على 5200.
             if lot["cost_per_kg"] is None or D(lot["cost_per_kg"]) <= 0:
                 raise BusinessError(
                     f"سطر {i}: اللوط {lot['lot_no']} سعره لسه ما اتحددش — "
                     "سعّر أمر الشراء الأول علشان مبلغ المرتجع يتحسب صح.")
-            price = D(lot["cost_per_kg"])
+            price = _purchase_price(cur, lot)
+            if price is None:
+                price = D(lot["cost_per_kg"])
+            stock_value += money(kilos * D(lot["cost_per_kg"]))
 
             if kind == "ready":
                 if lot["stage"] != "ready":
@@ -99,7 +122,7 @@ def create_supplier_return(kind, doc_date, supplier_id, serial, notes, lines,
 
         repo.set_supplier_total(cur, doc_id, total)
         entries.supplier_return(cur, doc_id, doc_date, supplier_id, total, kind,
-                                f"{sys_no}/{serial}")
+                                f"{sys_no}/{serial}", stock_value=stock_value)
         audit.record(cur, "create", "returns_supplier", doc_id, f"{sys_no}/{serial}",
                      f"{kind} — {len(lines)} سطر — {money(total)}")
     return {"sys_no": sys_no, "doc_id": doc_id, "total": total}
@@ -147,16 +170,15 @@ def create_customer_return(doc_date, customer_id, sales_rep_id, serial, notes, l
                 raise BusinessError(f"سطر {i}: اللوط {lot['lot_no']} مش منتج جاهز")
             kilos = D(ln["kilos"])
             count = int(ln["count_tops"])
-            # السعر من سعر اللوط نفسه (تسعير الجاهز) — مش بيتكتب في المرتجع
-            sale = lot.get("sale_price")
-            if sale is None:
-                sale = lot.get("cost_per_kg")
-            if not ln.get("price") and not sale:
-                from app.services.sales import pricing_screen_for
+            # قرار العميل (25 ديسمبر): سعر المرتجع هو سعر الفاتورة اللي
+            # العميل اشترى بيها فعلًا — مش سعر اللوط الحالي — وسطر المرتجع
+            # بيتربط بسطر الفاتورة.
+            sale_line = _sale_line(cur, lot["id"], customer_id)
+            if sale_line is None:
                 raise BusinessError(
-                    f"سطر {i}: اللوط {lot['lot_no']} لسه ما اتحددش سعره — "
-                    f"سعّره من شاشة {pricing_screen_for(lot)} الأول.")
-            price = D(ln.get("price") or sale)
+                    f"سطر {i}: مفيش فاتورة بيع للعميل ده على اللوط "
+                    f"{lot['lot_no']} — المرتجع بيتسعر بسعر الفاتورة.")
+            price = D(sale_line["price"])
             if kilos <= 0:
                 raise BusinessError(f"سطر {i}: الكيلو لازم يكون أكبر من صفر")
             if count < 0 or price < 0:
@@ -178,7 +200,8 @@ def create_customer_return(doc_date, customer_id, sales_rep_id, serial, notes, l
             line_total = money(kilos * price)
             total += line_total
             repo.insert_customer_line(cur, doc_id, lot["id"], warehouse_id, kilos, count,
-                                      price, line_total)
+                                      price, line_total,
+                                      sale_line_id=sale_line["id"])
 
         repo.set_customer_total(cur, doc_id, total)
         cur.execute(
