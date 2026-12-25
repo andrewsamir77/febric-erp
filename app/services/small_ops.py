@@ -236,8 +236,10 @@ def add_costs(doc_date, receipt_id, notes, items, party_type="dyehouse", party_i
             # الباقي الخام اللي لسه عند المصبغة: ده بيتقيّم بسعر شراء الخام
             # (قرار العميل 25 ديسمبر)، مش بتكلفة اللوط بعد الصباغة.
             cur.execute(TREE_SQL + "UPDATE lots SET cost_per_kg = %s "
-                        "WHERE id IN (SELECT id FROM tree) AND stage <> 'raw'",
-                        (r["lot_id"], new_cost))
+                        "WHERE id IN (SELECT id FROM tree) AND stage <> 'raw' "
+                        "AND id NOT IN (SELECT lot_id FROM dye_receipt_lines "
+                        "WHERE doc_id <> %s)",
+                        (r["lot_id"], new_cost, receipt_id))
             # قيمة اللي فضل في المخزن بعد التكلفة الجديدة — بنفس تقريب التقرير
             # (ROUND لكل لوط)، والفرق كله بيتحمل على تكلفة المبيعات. كده 1300
             # بيساوي تقرير المخزون بالقرش بعد كل إضافة.
@@ -246,7 +248,9 @@ def add_costs(doc_date, receipt_id, notes, items, party_type="dyehouse", party_i
                 FROM tree t
                 JOIN stock_balances b ON b.lot_id = t.id
                 JOIN lots l ON l.id = t.id
-                WHERE l.stage <> 'raw' AND b.kilos <> 0""", (r["lot_id"],))
+                WHERE l.stage <> 'raw' AND b.kilos <> 0
+                AND l.id NOT IN (SELECT lot_id FROM dye_receipt_lines
+                                 WHERE doc_id <> %s)""", (r["lot_id"], receipt_id))
             old_c = D(r["cost_per_kg"] or 0)
             inv_share = sum((money(D(x["kilos"]) * D(x["new_cost"]))
                              - money(D(x["kilos"]) * old_c)
