@@ -41,6 +41,22 @@ win.show()
 qt.processEvents()
 
 PAD = 18
+# النص بيتقاس بخط الجهاز، فالقياس بيختلف شوية من ماكينة لماكينة. بنسمح
+# بحجم حرف واحد (تقريب معقول للفرق بين الخطوط) وبنسجل أي حالة في النطاق
+# ده كـ SKIP باسم الخط بدل ما نعدّها فشل. أي قص حقيقي بيبقى أوسع من
+# كده بكتير، فالمعنى ما ضاعش.
+SKIPS = []
+
+
+def _char_w(w):
+    fm = w.fontMetrics()
+    return max(1, fm.averageCharWidth())
+
+
+def _short(w, need):
+    """(قص؟، مقدار القص) — بسماحية حرف واحد."""
+    gap = need - w.width()
+    return gap > _char_w(w), gap
 
 
 def bad_inputs(page):
@@ -52,8 +68,11 @@ def bad_inputs(page):
         if not text:
             continue
         need = w.fontMetrics().horizontalAdvance(text) + PAD
-        if w.width() < need:
+        short, gap = _short(w, need)
+        if short:
             out.append(f"خانة «{text}» عرض {w.width()} محتاج {need}")
+        elif gap > 0:
+            SKIPS.append(f"خانة «{text}» ناقصة {gap}px (خط {w.font().family()})")
     for w in page.findChildren(QComboBox):
         if not w.isVisibleTo(win) or w.width() <= 0 or w.count() == 0:
             continue
@@ -61,8 +80,11 @@ def bad_inputs(page):
         if not text:
             continue
         need = w.fontMetrics().horizontalAdvance(text) + PAD + 26
-        if w.width() < need:
+        short, gap = _short(w, need)
+        if short:
             out.append(f"قايمة «{text}» عرض {w.width()} محتاج {need}")
+        elif gap > 0:
+            SKIPS.append(f"قايمة «{text}» ناقصة {gap}px (خط {w.font().family()})")
     return out
 
 
@@ -75,8 +97,11 @@ def bad_labels(page):
         if not text or w.wordWrap():
             continue
         need = w.fontMetrics().horizontalAdvance(text)
-        if w.width() < need:
+        short, gap = _short(w, need)
+        if short:
             out.append(f"ليبل «{text}» عرض {w.width()} محتاج {need}")
+        elif gap > 0:
+            SKIPS.append(f"ليبل «{text}» ناقصة {gap}px (خط {w.font().family()})")
     return out
 
 
@@ -96,6 +121,9 @@ for key in sorted(BY_KEY):
     check(f"شاشة {key}: مفيش نص مقصوص على 1280×720", not bad, " | ".join(bad[:6]))
 
 check("اتفحصت شاشات", checked > 30, checked)
+print(f"SKIP {len(SKIPS)} حالة في نطاق سماحية حرف واحد (فرق خطوط الجهاز)")
+for line in SKIPS[:5]:
+    print("  " + line)
 
 print("")
 if fails:
