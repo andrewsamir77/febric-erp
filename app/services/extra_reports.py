@@ -37,7 +37,8 @@ def customer_profits(start, end, customer_id=None):
     args = [start, end]
     where = ""
     if customer_id:
-        where = " AND i.customer_id = %s"
+        # الفلتر على جدول العملاء في الاستعلام الخارجي (i جوّه الاستعلامات الفرعية)
+        where = " AND c.id = %s"
     rows = db.query(
         "SELECT c.name AS customer, "
         "COALESCE(s.k, 0) - COALESCE(r.k, 0) AS kilos, "
@@ -52,12 +53,14 @@ def customer_profits(start, end, customer_id=None):
         "  FROM return_customer_lines l JOIN returns_customer r ON r.id = l.doc_id "
         "  WHERE r.status = 'posted' AND r.doc_date BETWEEN %s AND %s "
         "  GROUP BY 1) r ON r.customer_id = c.id "
-        "LEFT JOIN (SELECT i.customer_id, sum(l.kilos * lt.cost_per_kg) c "
+        "LEFT JOIN (SELECT i.customer_id, "
+        "  sum(l.kilos * COALESCE(l.cost_per_kg, lt.cost_per_kg)) c "
         "  FROM sales_invoice_lines l JOIN sales_invoices i ON i.id = l.doc_id "
         "  JOIN lots lt ON lt.id = l.lot_id "
         "  WHERE i.status = 'posted' AND i.doc_date BETWEEN %s AND %s "
         "  GROUP BY 1) sc ON sc.customer_id = c.id "
-        "LEFT JOIN (SELECT r.customer_id, sum(l.kilos * lt.cost_per_kg) c "
+        "LEFT JOIN (SELECT r.customer_id, "
+        "  sum(l.kilos * COALESCE(l.cost_per_kg, lt.cost_per_kg)) c "
         "  FROM return_customer_lines l JOIN returns_customer r ON r.id = l.doc_id "
         "  JOIN lots lt ON lt.id = l.lot_id "
         "  WHERE r.status = 'posted' AND r.doc_date BETWEEN %s AND %s "

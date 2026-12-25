@@ -98,7 +98,8 @@ def post_lines(cur, doc_id, lines, warehouse_id, doc_date=None):
 
         stock.check_available(cur, lot["id"], wh, kilos, count, lot["lot_no"],
                               allow_kilos=OVERSELL_KG)
-        repo.insert_line(cur, doc_id, lot["id"], wh, kilos, count, price)
+        repo.insert_line(cur, doc_id, lot["id"], wh, kilos, count, price,
+                         lot["cost_per_kg"])
         stock.post(cur, "sale", doc_id, lot["id"], wh, -kilos, -count,
                        doc_date=doc_date)
         total += kilos * price
@@ -107,8 +108,9 @@ def post_lines(cur, doc_id, lines, warehouse_id, doc_date=None):
 
 def doc_cost(cur, doc_id):
     """تكلفة البضاعة المباعة في الفاتورة (كيلو × تكلفة اللوط)."""
+    # تكلفة السطر وقت البيع (محفوظة على السطر) — مش تكلفة اللوط الحالية
     cur.execute(
-        "SELECT COALESCE(SUM(l.kilos * lt.cost_per_kg), 0) AS c "
+        "SELECT COALESCE(SUM(l.kilos * COALESCE(l.cost_per_kg, lt.cost_per_kg)), 0) AS c "
         "FROM sales_invoice_lines l JOIN lots lt ON lt.id = l.lot_id "
         "WHERE l.doc_id = %s", (doc_id,))
     return D(cur.fetchone()["c"])

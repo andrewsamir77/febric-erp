@@ -15,11 +15,12 @@ def insert(cur, sys_no, serial, doc_date, customer_id, sales_rep_id, warehouse_i
     return cur.fetchone()["id"]
 
 
-def insert_line(cur, doc_id, lot_id, warehouse_id, kilos, count_tops, price):
+def insert_line(cur, doc_id, lot_id, warehouse_id, kilos, count_tops, price,
+                cost_per_kg=None):
     cur.execute(
         "INSERT INTO sales_invoice_lines(doc_id, lot_id, warehouse_id, kilos, count_tops, "
-        "price) VALUES (%s,%s,%s,%s,%s,%s)", (doc_id, lot_id, warehouse_id, kilos,
-                                              count_tops, price))
+        "price, cost_per_kg) VALUES (%s,%s,%s,%s,%s,%s,%s)",
+        (doc_id, lot_id, warehouse_id, kilos, count_tops, price, cost_per_kg))
 
 
 def delete_lines(cur, doc_id):
