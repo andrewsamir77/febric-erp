@@ -67,6 +67,7 @@ SUITES=(
   "test_adjust_negative.py:fab_adj"
   "test_cancelled_return.py:fab_cr"
   "test_sale_treasury.py:fab_tr"
+  "test_statement_cancelled.py:fab_sc"
 )
 
 total_pass=0

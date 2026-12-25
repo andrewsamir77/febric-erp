@@ -42,6 +42,17 @@ _LINES_SQL = {
                         "WHERE doc_id = ANY(%s) GROUP BY doc_id",
 }
 
+# المستند الملغي ما بيظهرش في الكشف (الأصل وعكسه بيتشالوا مع بعض)
+_STATUS_SQL = {
+    "purchases": "SELECT id FROM purchases WHERE status = 'cancelled' AND id = ANY(%s)",
+    "sales_invoices": "SELECT id FROM sales_invoices WHERE status = 'cancelled' "
+                      "AND id = ANY(%s)",
+    "returns_supplier": "SELECT id FROM returns_supplier WHERE status = 'cancelled' "
+                        "AND id = ANY(%s)",
+    "returns_customer": "SELECT id FROM returns_customer WHERE status = 'cancelled' "
+                        "AND id = ANY(%s)",
+}
+
 _REP_SQL = {
     "sales_invoices": "SELECT d.id, COALESCE(r.name, '—') AS rep FROM sales_invoices d "
                       "LEFT JOIN sales_reps r ON r.id = d.sales_rep_id "
@@ -60,7 +71,7 @@ def _doc_info(rows):
         if r["source_id"] is None or r["source_type"] not in _DOCS:
             continue
         by_type.setdefault(r["source_type"], set()).add(r["source_id"])
-    info, qty, reps, pays = {}, {}, {}, {}
+    info, qty, reps, pays, cancelled = {}, {}, {}, {}, set()
     for source_type, ids in by_type.items():
         sql = _DOCS[source_type][0]
         for row in db.query(sql, (list(ids),)):
@@ -80,7 +91,11 @@ def _doc_info(rows):
         elif source_type == "returns_customer":
             for doc_id in ids:
                 pays[(source_type, doc_id)] = "return"
-    return info, qty, reps, pays
+        sql = _STATUS_SQL.get(source_type)
+        if sql:
+            for row in db.query(sql, (list(ids),)):
+                cancelled.add((source_type, row["id"]))
+    return info, qty, reps, pays, cancelled
 
 
 def party_ledger(party_type, party_id):
@@ -90,10 +105,12 @@ def party_ledger(party_type, party_id):
     (اللي ليهم).
     """
     rows = repo.party_ledger(party_type, party_id)
-    info, qty, reps, pays = _doc_info(rows)
+    info, qty, reps, pays, cancelled = _doc_info(rows)
     out = []
     balance = Decimal("0")
     for r in rows:
+        if (r["source_type"], r["source_id"]) in cancelled:
+            continue
         debit, credit = D(r["debit"]), D(r["credit"])
         amount = (debit - credit) if party_type == "customer" else (credit - debit)
         balance += amount
