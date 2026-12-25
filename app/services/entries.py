@@ -34,26 +34,55 @@ def purchase(cur, doc_id, doc_date, kind, supplier_id, total, label,
         ], source_type="purchases", source_id=doc_id, backdated_ok=backdated_ok)
 
 
-def dye_receipt(cur, doc_id, doc_date, dyehouse_id, parts, label, backdated_ok=False):
-    """استلام من مصبغة: مخزون جاهز ← خام عند المصابغ + مستحق المصبغة.
+PARTY_NOTE = {"dyehouse": "مستحق المصبغة", "supplier": "مستحق المورد",
+              "treasury": "دفع من الخزينة"}
 
-    parts: [(total_cost, raw_cost, fees)] لكل سطر — والمجموع بيتبني هنا.
+
+def dye_receipt(cur, doc_id, doc_date, dyehouse_id, parts, label, backdated_ok=False,
+                party=None):
+    """استلام من مصبغة: مخزون جاهز ← خام عند المصابغ + مستحق الطرف.
+
+    parts: [(total_cost, raw_cost, fees)] أو [(total_cost, raw_cost, fees, cogs, party_fees)]
+    لكل سطر — والمجموع بيتبني هنا. الجزء الرابع هو حصة الكيلو اللي اتباع
+    قبل التكلفة المضافة: بيتحمّل على تكلفة المبيعات بدل المخزون. والخامس هو
+    الجزء من الأجرة اللي بيتحمّل على الطرف المختار (إضافات) — والباقي على المصبغة.
+    party: (النوع، الرقم) للطرف اللي التكلفة المضافة عليه — الافتراضي المصبغة.
     """
-    total = raw_total = fees_total = D(0)
-    for t, r, f in parts:
-        total += money(t)
-        raw_total += money(r)
-        fees_total += money(f)
+    total = raw_total = fees_total = cogs_total = D(0)
+    other_by_party = {}
+    for p in parts:
+        total += money(p[0])
+        raw_total += money(p[1])
+        fees_total += money(p[2])
+        if len(p) > 3:
+            cogs_total += money(p[3])
+        if len(p) > 4 and p[4]:
+            # { (نوع الطرف، رقمه): المبلغ } — الإضافات اللي على كل طرف
+            for key, amt in p[4].items():
+                if key == ("dyehouse", dyehouse_id):
+                    continue
+                other_by_party[key] = other_by_party.get(key, D(0)) + money(amt)
     if fees_total != total - raw_total:
-        # فرق تقريب سنت: بيتحمّل على المصبغة علشان القيد يفضل متوازن
+        # فرق تقريب سنت: بيتحمّل على الطرف علشان القيد يفضل متوازن
         fees_total = total - raw_total
     inventory = acc.account(acc.INVENTORY)["id"]
     raw_acc = acc.account(acc.RAW_AT_DYERS)["id"]
     dyer = acc.party_account(cur, "dyehouse", dyehouse_id)
-    lines = [(inventory, total, 0, "تكلفة الشغل المستلم"),
-             (raw_acc, 0, raw_total, "خام اتحوّل لمنتج")]
-    if fees_total:
-        lines.append((dyer, 0, fees_total, "مستحق المصبغة"))
+    # الإضافات بس هي اللي بتتحمل على الأطراف التانية؛ أجرة الصباغة الأصلية
+    # تفضل على المصبغة زي ما هي.
+    other_total = sum(other_by_party.values(), D(0))
+    lines = [(inventory, total - cogs_total, 0, "تكلفة الشغل المستلم")]
+    if cogs_total:
+        lines.append((acc.account(acc.COGS)["id"], cogs_total, 0, "فرق تكلفة المباع"))
+    lines.append((raw_acc, 0, raw_total, "خام اتحوّل لمنتج"))
+    if fees_total - other_total:
+        lines.append((dyer, 0, fees_total - other_total, "مستحق المصبغة"))
+    for (ptype, pid), amt in other_by_party.items():
+        if amt <= 0:
+            continue
+        target = (acc.treasury_account(cur, pid) if ptype == "treasury"
+                  else acc.party_account(cur, ptype, pid))
+        lines.append((target, 0, amt, PARTY_NOTE.get(ptype, "مستحق الطرف")))
     return acc.post_entry(cur, doc_date, f"استلام من المصبغة {label}", lines,
                           source_type="dye_receipts", source_id=doc_id,
                           backdated_ok=backdated_ok)

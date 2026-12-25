@@ -57,7 +57,10 @@ class DyeUpdateScreen(QWidget):
         lay.setSpacing(10)
         note = QLabel("التحديث بيضيف بنود تكلفة (تعبئة / إضافات / تجهيز) على استلام "
                       "مصبغة اتسعّر خلاص. القيد القديم بيتعكس ويتكتب قيد جديد بالتكلفة "
-                      "المعدلة في نفس المعاملة، والتكلفة الجديدة بتتوزع على كيلو اللوط.")
+                      "المعدلة في نفس المعاملة، والتكلفة الجديدة بتتوزع على كيلو اللوط "
+                      "وطبقاته الفرعية. حصة الكيلو اللي اتباع خلاص بتتحمل على تكلفة "
+                      "المبيعات، والباقي على المخزون — والطرف اللي التكلفة عليه هو اللي "
+                      "بتختاره هنا.")
         note.setObjectName("Hint")
         note.setWordWrap(True)
         lay.addWidget(note)
@@ -78,6 +81,21 @@ class DyeUpdateScreen(QWidget):
         head.addWidget(self.notes)
         head.addStretch(1)
         lay.addLayout(head)
+
+        party_row = QHBoxLayout()
+        party_row.setSpacing(8)
+        party_row.addWidget(QLabel("الطرف المستحق على التكلفة"))
+        self.party_type = SearchCombo()
+        self.party_type.setFixedWidth(100)
+        for code, label in ops.PARTY_TYPES:
+            self.party_type.addItem(label, code)
+        self.party_type.currentIndexChanged.connect(self.load_parties)
+        party_row.addWidget(self.party_type)
+        self.party = SearchCombo()
+        self.party.setFixedWidth(170)
+        party_row.addWidget(self.party)
+        party_row.addStretch(1)
+        lay.addLayout(party_row)
 
         self.info = QLabel("اختار الإذن علشان تشوف سطوره وتكلفته الحالية.")
         self.info.setObjectName("Hint")
@@ -122,8 +140,17 @@ class DyeUpdateScreen(QWidget):
         save.setEnabled(self.can_edit)
         foot.addWidget(save)
         lay.addLayout(foot)
+        self.load_parties()
         self.load_receipts()
         return page
+
+    def load_parties(self):
+        """قايمة الطرف المستحق على التكلفة المضافة (مصابغ / موردين / خزائن)."""
+        kind = self.party_type.currentData()
+        rows = (erp.dyehouses_list() if kind == "dyehouse"
+                else erp.suppliers_list() if kind == "supplier"
+                else erp.treasuries_list())
+        fill_combo(self.party, rows, lambda r: r["name"], keep_empty=True)
 
     def load_receipts(self):
         self._receipts = ops.priced_receipts()
@@ -146,6 +173,11 @@ class DyeUpdateScreen(QWidget):
         parts = [f"{x['lot_no']}: {qty(x['finished_kilos'])} كيلو بتكلفة "
                  f"{money(x['cost_per_kg'])}/كيلو" for x in rows]
         self.info.setText("سطور الإذن — " + " | ".join(parts))
+        # الافتراضي: مصبغة الإذن نفسها
+        if self.party_type.currentData() == "dyehouse" and r.get("dyehouse_id"):
+            idx = self.party.findData(r["dyehouse_id"])
+            if idx >= 0:
+                self.party.setCurrentIndex(idx)
 
     def add_item(self):
         amount = self.amount.value()
@@ -182,7 +214,9 @@ class DyeUpdateScreen(QWidget):
             return
         try:
             res = ops.add_costs(self.date.date().toPython(), r["id"],
-                                self.notes.text().strip(), self.items)
+                                self.notes.text().strip(), self.items,
+                                party_type=self.party_type.currentData(),
+                                party_id=self.party.currentData())
         except BusinessError as ex:
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
@@ -192,7 +226,8 @@ class DyeUpdateScreen(QWidget):
         QMessageBox.information(
             self, "تم الحفظ",
             f"اتحفظ التحديث برقم آلي {res['sys_no']} — إجمالي الإضافات "
-            f"{money(res['added'])} واتوزّعت على تكلفة اللوط.")
+            f"{money(res['added'])} واتوزّعت على تكلفة اللوط، وحصة المباع منها "
+            f"اتحملت على تكلفة المبيعات.")
         self.items = []
         self.fill_items()
         self.notes.clear()
