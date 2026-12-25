@@ -42,13 +42,15 @@ def _parent_mismatch():
 def _stock_value_diff():
     """قيمة المخزون في الحسابات (1300 + 1310) مقابل قيمة دفتر المخزون."""
     inventory = D(acc.account_balance(acc.INVENTORY)) + D(acc.account_balance(acc.RAW_AT_DYERS))
+    # بنفس تقريب تقرير المخزون: ROUND لكل لوط في كل مخزن، مش تقريب واحد على
+    # الإجمالي — وإلا الفحص الذاتي هيفرق قروش عن القيود اللي بتقرّب كده.
     ledger = db.query(
-        "SELECT COALESCE(SUM(b.kilos * l.cost_per_kg), 0) AS ready FROM stock_balances b "
-        "JOIN lots l ON l.id = b.lot_id")
+        "SELECT COALESCE(SUM(ROUND(b.kilos * COALESCE(l.cost_per_kg, 0), 2)), 0) AS ready "
+        "FROM stock_balances b JOIN lots l ON l.id = b.lot_id")
     ready = D(ledger[0]["ready"]) if ledger else D(0)
     raw = db.query(
-        "SELECT COALESCE(SUM(l.kilos_available * l.cost_per_kg), 0) AS raw FROM lots l "
-        "WHERE l.stage = 'raw' AND l.status = 'active'")
+        "SELECT COALESCE(SUM(ROUND(l.kilos_available * COALESCE(l.cost_per_kg, 0), 2)), 0) "
+        "AS raw FROM lots l WHERE l.stage = 'raw' AND l.status = 'active'")
     raw_value = D(raw[0]["raw"]) if raw else D(0)
     return {"accounts": inventory, "ledger": ready + raw_value,
             "diff": inventory - (ready + raw_value)}
