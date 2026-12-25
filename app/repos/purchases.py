@@ -37,7 +37,15 @@ def set_line_price(cur, line_id, price):
 
 
 def set_lot_cost(cur, lot_id, price):
-    cur.execute("UPDATE lots SET cost_per_kg = %s WHERE id = %s", (price, lot_id))
+    """تكلفة اللوط — وكل اللوطات الفرعية اللي اتقسمت منه (تحويل أو باقي
+    استلام) بتاخد نفس التكلفة، وإلا الجزء المتحوّل يفضل بلا تكلفة."""
+    cur.execute(
+        "WITH RECURSIVE tree(id) AS ("
+        "  SELECT id FROM lots WHERE id = %s"
+        "  UNION ALL"
+        "  SELECT l.id FROM lots l JOIN tree t ON l.parent_lot_id = t.id"
+        ") UPDATE lots SET cost_per_kg = %s WHERE id IN (SELECT id FROM tree)",
+        (lot_id, price))
 
 
 def set_lot_sale_price(cur, lot_id, price):
