@@ -12,7 +12,7 @@ CODE_TABLES = {
     "suppliers": ("suppliers", ["name", "phone"]),
     "customers": ("customers", ["name", "phone", "credit_limit"]),
     "warehouses": ("warehouses", ["name", "address"]),
-    "dyehouses": ("dyehouses", ["name", "address"]),
+    "dyehouses": ("dyehouses", ["name", "address", "dye_basis"]),
     "branches": ("branches", ["name"]),
     "sales_reps": ("sales_reps", ["name", "phone"]),
     "treasuries": ("treasuries", ["name", "kind"]),
@@ -24,6 +24,9 @@ CODE_TABLES = {
 # أعمدة رقمية: الفاضي بيتخزن NULL مش نص فاضي
 NUMERIC_COLS = {"min_kilos", "credit_limit"}
 
+# أعمدة ليها قيمة افتراضية لو اتسابت فاضية
+DEFAULTS = {"dye_basis": "ready"}
+
 
 def _clean(cols, values):
     out = []
@@ -31,6 +34,8 @@ def _clean(cols, values):
         v = values.get(c, "")
         if c in NUMERIC_COLS and (v is None or str(v).strip() == ""):
             out.append(None)
+        elif c in DEFAULTS and (v is None or str(v).strip() == ""):
+            out.append(DEFAULTS[c])
         else:
             out.append("" if v is None else v)
     return tuple(out)

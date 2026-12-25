@@ -69,6 +69,7 @@ SUITES=(
   "test_sale_treasury.py:fab_tr"
   "test_statement_cancelled.py:fab_sc"
   "test_profit_snapshot.py:fab_ps"
+  "test_dye_basis_house.py:fab_db"
 )
 
 total_pass=0

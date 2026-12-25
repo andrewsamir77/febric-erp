@@ -12,6 +12,7 @@ from app.ui.flow import FlowLayout
 from app.ui.search_combo import SearchCombo
 from app.ui.errors import show_error
 from app import erp
+from app.services import dye
 from app.services import codes as codes_svc
 from app.ui import print_flow
 from app.ui.doc_common import (HistoryPanel, date_edit, dec, fill_combo, money,
@@ -75,7 +76,7 @@ class DyeReceiptScreen(QWidget):
         self.dyehouse = SearchCombo()
         self.dyehouse.setMinimumWidth(150)
         fill_combo(self.dyehouse, erp.dyehouses_list(), lambda r: r["name"], keep_empty=True)
-        self.dyehouse.currentIndexChanged.connect(self.load_lots)
+        self.dyehouse.currentIndexChanged.connect(self.on_dyehouse)
         head.addWidget(self.dyehouse)
 
         head.addWidget(QLabel("المخزن"))
@@ -174,6 +175,19 @@ class DyeReceiptScreen(QWidget):
             for w in (self.btn_add, self.btn_save, self.btn_del):
                 w.setEnabled(False)
         return page
+
+    def on_dyehouse(self):
+        """أساس الأجر بييجي من المصبغة المختارة — ويتغيّر لو المستخدم عدّله."""
+        did = self.dyehouse.currentData()
+        if did:
+            b = dye.dyehouse_basis(did)
+            idx = self.basis.findData(b)
+            if idx >= 0:
+                self.basis.blockSignals(True)
+                self.basis.setCurrentIndex(idx)
+                self.basis.blockSignals(False)
+                self.on_basis()
+        self.load_lots()
 
     def on_basis(self):
         """على الخام: الكيلو النهائي بيتساوى بالخام افتراضيًا — والخانة بتفضل مفتوحة.

@@ -45,13 +45,23 @@ def _entry_parts(rows):
 BASIS_LABEL = {"ready": "على الجاهز (بعد الصباغة)", "raw": "على الخام (قبل الصباغة)"}
 
 
+def dyehouse_basis(dyehouse_id):
+    """أساس أجر الصباغة اللي المصبغة بتشتغل بيه (جاهز أو خام)."""
+    rows = db.query("SELECT COALESCE(dye_basis, 'ready') AS b FROM dyehouses "
+                    "WHERE id = %s", (dyehouse_id,))
+    return rows[0]["b"] if rows else "ready"
+
+
 def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines,
-                       basis="ready"):
+                       basis=None):
     """basis: «ready» الاستلام على الجاهز بعد الصباغة (الافتراضي)، أو «raw» على الخام
     قبل الصباغة — في الحالة التانية مفيش كيلو نهائي منفصل، والتكلفة بتتوزع على
     الكيلو الخام نفسه (مفيش هالك في الصباغة)."""
     perm.require("dye_receipt", "add")
     lock.check(doc_date)
+    # الأساس بييجي من المصبغة نفسها؛ الإذن يقدر يغيّره لو الحالة شاذة.
+    if basis in (None, ""):
+        basis = dyehouse_basis(dyehouse_id)
     if basis not in BASIS_LABEL:
         raise BusinessError("أساس الاستلام لازم يكون «على الخام» أو «على الجاهز».")
     if not dyehouse_id:
