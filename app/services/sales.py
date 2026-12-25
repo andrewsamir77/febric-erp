@@ -178,14 +178,26 @@ def post_lines(cur, doc_id, lines, warehouse_id, doc_date=None):
 
 
 def doc_cost(cur, doc_id):
-    """تكلفة البضاعة المباعة = تغيّر قيمة اللوط المقرّبة قبل الحركة وبعدها.
+    """تكلفة البضاعة المباعة = فرق قيمة اللوط المقرّبة قبل الحركة وبعدها.
 
-    الطريقة القديمة كانت بتقرّب (كيلو × تكلفة) مرة واحدة على مستوى الفاتورة،
-    والتقرير بيقرّب كل لوط لوحده — فالفرق كان بيوصل قرشين على رصيد 41 ألف.
-    دلوقتي القيد بيمشي ورا تقييم المخزون نفسه، فـ1300 بيساوي التقرير بالقرش.
+    بنحسبها من سطور الفاتورة الحالية (بعد الترحيل) مش من تاريخ حركات المستند،
+    علشان التعديل اللي بيعكس القديم ويحط الجديد يتحسب مرة واحدة صح.
     """
-    from app.services import stock_value
-    return -stock_value.movement_value(cur, "sale", doc_id)
+    cur.execute(
+        "SELECT lot_id, warehouse_id, sum(kilos) AS k FROM sales_invoice_lines "
+        "WHERE doc_id = %s GROUP BY lot_id, warehouse_id", (doc_id,))
+    rows = cur.fetchall()
+    total = Decimal("0")
+    for r in rows:
+        cur.execute("SELECT kilos FROM stock_balances WHERE lot_id = %s "
+                    "AND warehouse_id = %s", (r["lot_id"], r["warehouse_id"]))
+        bal = cur.fetchone()
+        after = D(bal["kilos"]) if bal else Decimal("0")
+        before = after + D(r["k"])
+        cur.execute("SELECT cost_per_kg FROM lots WHERE id = %s", (r["lot_id"],))
+        cost = D(cur.fetchone()["cost_per_kg"] or 0)
+        total += money(before * cost) - money(after * cost)
+    return total
 
 
 def doc_header(doc_id):

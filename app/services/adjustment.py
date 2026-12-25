@@ -17,7 +17,7 @@ from app.errors import BusinessError, NotAllowed
 from app.money import D, money, qty
 from app.repos import docs
 from app.services import accounting as acc
-from app.services import stock_value
+from app.services import stock_value as sv
 from app.services import audit, context, lock, perm, stock
 
 ACCT_ADJUST = "5150"
@@ -137,7 +137,7 @@ def create(doc_date, warehouse_id, kind, reason_code, reason_text, notes, lines)
             total += D(value)
             total_k += k
         # القيمة = تغيّر قيمة اللوط المقرّبة من حركة المخزن نفسها
-        total = abs(stock_value.movement_value(cur, "adjustment", doc_id))
+        total = abs(sv.movement_value(cur, "adjustment", doc_id))
         cur.execute("UPDATE adjustments SET total_value = %s WHERE id = %s",
                     (total, doc_id))
         if total > 0:

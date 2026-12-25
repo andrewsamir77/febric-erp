@@ -4,7 +4,8 @@ from app import db
 from app.errors import BusinessError
 from app.money import D
 from app.repos import docs, samples as repo
-from app.services import audit, lock, entries, perm, stock, stock_value
+from app.services import audit, lock, entries, perm, stock
+from app.services import stock_value as sv
 
 
 def lots_for_sample(warehouse_id):
@@ -46,7 +47,7 @@ def create_sample(doc_date, customer_id, warehouse_id, serial, notes, lines):
             cost += kilos * D(lot["cost_per_kg"])
 
         # تكلفة العينة = تغيّر قيمة اللوط المقرّبة من حركة المخزن نفسها
-        cost = -stock_value.movement_value(cur, "sample", doc_id)
+        cost = -sv.movement_value(cur, "sample", doc_id)
         customer_name = ""
         if customer_id:
             rows = db.query("SELECT name FROM customers WHERE id = %s", (customer_id,))
