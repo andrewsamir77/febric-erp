@@ -4,9 +4,9 @@ from decimal import Decimal
 
 from app import db
 from app.errors import BusinessError
-from app.money import D, money, price as price_of
+from app.money import D, fmt_money, money, price as price_of
 from app.repos import docs, sales as repo
-from app.services import audit, lock, entries, perm, stock
+from app.services import audit, context, lock, entries, perm, stock
 from app.services.purchases import CASH, CREDIT, OVERSELL_KG, _check_line
 
 
@@ -23,7 +23,7 @@ def lots_for_sale(warehouse_id=None):
 
 
 def create_sale(doc_date, customer_id, sales_rep_id, payment, serial, notes, lines,
-                warehouse_id=None, treasury_id=None):
+                warehouse_id=None, treasury_id=None, discount=0):
     perm.require("sales_invoice", "add")
     lock.check(doc_date)
     if not customer_id:
@@ -37,13 +37,26 @@ def create_sale(doc_date, customer_id, sales_rep_id, payment, serial, notes, lin
         sys_no = docs.next_sys_no(cur, "sales_invoices")
         doc_id = repo.insert(cur, sys_no, serial, doc_date, customer_id, sales_rep_id,
                              warehouse_id, payment, notes, treasury_id)
-        total = post_lines(cur, doc_id, lines, warehouse_id, doc_date)
+        gross = post_lines(cur, doc_id, lines, warehouse_id, doc_date)
+        # خصم على إجمالي الفاتورة: بيتقيد على 4300 لوحده، والصافي هو اللي
+        # بيتحصل من العميل أو يدخل الخزينة.
+        disc = money(D(discount or 0))
+        if disc < 0:
+            raise BusinessError("الخصم ما ينفعش يكون سالب.")
+        if disc > gross:
+            raise BusinessError("الخصم أكبر من إجمالي الفاتورة.")
+        total = money(gross - disc)
+        cur.execute("UPDATE sales_invoices SET gross_total = %s, discount = %s "
+                    "WHERE id = %s", (gross, disc, doc_id))
         repo.set_total(cur, doc_id, total)
         entries.sale(cur, doc_id, doc_date, payment, customer_id, total,
-                     doc_cost(cur, doc_id), f"{sys_no}/{serial}", treasury_id)
+                     doc_cost(cur, doc_id), f"{sys_no}/{serial}", treasury_id,
+                     gross=gross, discount=disc)
         audit.record(cur, "create", "sales_invoices", doc_id, f"{sys_no}/{serial}",
-                     f"{len(lines)} سطر — إجمالي {money(total)}")
-    return {"sys_no": sys_no, "doc_id": doc_id, "total": total}
+                     f"{len(lines)} سطر — إجمالي {money(gross)}"
+                     + (f" — خصم {money(disc)}" if disc else ""))
+    return {"sys_no": sys_no, "doc_id": doc_id, "total": total, "gross": gross,
+            "discount": disc}
 
 
 def resolve_customer(customer_id, typed_name="", typed_code=None):
@@ -58,6 +71,34 @@ def resolve_customer(customer_id, typed_name="", typed_code=None):
         raise BusinessError("اختار العميل")
     from app.services import codes as codes_svc
     return codes_svc.quick_customer(name, "", typed_code, screen="sales_invoice")
+
+
+def below_cost_warning(lines):
+    """سطور بتتباع بأقل من تكلفتها — الشاشة بتعرضها كتحذير قبل الحفظ."""
+    out = []
+    for ln in lines or []:
+        lot = db.query("SELECT lot_no, sale_price, cost_per_kg FROM lots WHERE id = %s",
+                       (ln.get("lot_id"),))
+        if not lot:
+            continue
+        lot = lot[0]
+        cost = D(lot["cost_per_kg"] or 0)
+        price = D(ln.get("price") or lot["sale_price"] or 0)
+        if cost > 0 and price > 0 and price < cost:
+            out.append(f"{lot['lot_no']}: السعر {fmt_money(price)} أقل من التكلفة "
+                       f"{fmt_money(cost)}")
+    return out
+
+
+def _allow_below_cost(cur, doc_id, lot, idx, price, cost):
+    user = context.current_user()
+    if user is not None and not getattr(user, "is_admin", False):
+        raise BusinessError(
+            f"سطر {idx}: سعر البيع {fmt_money(price)} أقل من تكلفة اللوط "
+            f"{fmt_money(cost)} — البيع بأقل من التكلفة للمدير بس.")
+    audit.record(cur, "below_cost", "sales_invoices", doc_id, str(lot["lot_no"]),
+                 f"بيع بأقل من التكلفة: السعر {fmt_money(price)} والتكلفة "
+                 f"{fmt_money(cost)}")
 
 
 def post_lines(cur, doc_id, lines, warehouse_id, doc_date=None):
@@ -95,6 +136,11 @@ def post_lines(cur, doc_id, lines, warehouse_id, doc_date=None):
                 f"سطر {i}: اللوط {lot['lot_no']} لسه ما اتحددش سعر بيعه — "
                 f"حدده من شاشة {pricing_screen_for(lot)} الأول قبل البيع.")
         _check_line(i, kilos, count, price)
+        # قرار العميل (25 ديسمبر): البيع بأقل من التكلفة للمدير بس، بتحذير
+        # على الشاشة وسطر في سجل التدقيق؛ أي حد تاني بيترفض.
+        cost = D(lot["cost_per_kg"] or 0)
+        if cost > 0 and price < cost:
+            _allow_below_cost(cur, doc_id, lot, i, price, cost)
 
         stock.check_available(cur, lot["id"], wh, kilos, count, lot["lot_no"],
                               allow_kilos=OVERSELL_KG)

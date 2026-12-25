@@ -16,7 +16,7 @@ from app.services import sales as sales_svc
 from app.ui import print_flow
 from app.ui.doc_common import (HistoryPanel, code_field, date_edit, dec, fill_combo,
                                money, put_row, qty, table)
-from app.ui.purchase_screen import count_spin, kilos_spin
+from app.ui.purchase_screen import count_spin, kilos_spin, price_spin
 
 
 class SalesScreen(QWidget):
@@ -113,28 +113,37 @@ class SalesScreen(QWidget):
         head2.setSpacing(8)
         head2.addWidget(QLabel("المخزن اللي هتخرج منه"))
         self.warehouse = SearchCombo()
-        self.warehouse.setMinimumWidth(150)
+        self.warehouse.setMinimumWidth(120)
         fill_combo(self.warehouse, erp.warehouses_list(), lambda r: r["name"],
                    keep_empty=True)
         self.warehouse.currentIndexChanged.connect(self.load_lots)
         head2.addWidget(self.warehouse)
         head2.addWidget(QLabel("الخزينة"))
         self.treasury = SearchCombo()
-        self.treasury.setMinimumWidth(120)
+        self.treasury.setMinimumWidth(100)
         self.treasury.setToolTip("الخزينة اللي الفلوس دخلتها — للبيع النقدي بس")
         fill_combo(self.treasury, erp.treasuries_list(), lambda r: r["name"],
                    keep_empty=True)
         head2.addWidget(self.treasury)
+        head2.addWidget(QLabel("خصم"))
+        self.discount = price_spin()
+        self.discount.setFixedWidth(80)
+        head2.addWidget(self.discount)
         head2.addWidget(QLabel("رقم الفاتورة"))
         self.serial = QLineEdit()
-        self.serial.setFixedWidth(140)
+        self.serial.setFixedWidth(110)
         head2.addWidget(self.serial)
         head2.addWidget(QLabel("ملاحظات"))
         self.notes = QLineEdit()
-        self.notes.setMinimumWidth(150)
+        self.notes.setMinimumWidth(100)
         head2.addWidget(self.notes)
         head2.addStretch(1)
         lay.addLayout(head2)
+
+        self.warn_lbl = QLabel("")
+        self.warn_lbl.setObjectName("Hint")
+        self.warn_lbl.setWordWrap(True)
+        lay.addWidget(self.warn_lbl)
 
         line = QHBoxLayout()
         line.setSpacing(8)
@@ -404,6 +413,12 @@ class SalesScreen(QWidget):
         if not self.lines:
             QMessageBox.warning(self, "تنبيه", "ضيف سطر واحد على الأقل")
             return
+        # تحذير على الشاشة (مش نافذة بتوقف الحفظ): البيع بأقل من التكلفة
+        # للمدير بس، والخدمة بترفض غير المدير وبتسجل السطر في التدقيق.
+        warn = sales_svc.below_cost_warning(self.lines)
+        if hasattr(self, "warn_lbl"):
+            self.warn_lbl.setText(
+                ("تحذير — بيع بأقل من التكلفة: " + " | ".join(warn)) if warn else "")
         cid = self.resolve_customer()
         if cid is None:
             return
@@ -415,14 +430,16 @@ class SalesScreen(QWidget):
                     self.rep.currentData(), self.payment.currentData(),
                     self.serial.text().strip(), self.notes.text().strip(),
                     self.lines, warehouse_id=self.warehouse.currentData(),
-                    treasury_id=self._treasury_id())
+                    treasury_id=self._treasury_id(),
+                    discount=self.discount.value())
             else:
                 res = erp.create_sale(
                     self.date.date().toPython(), cid,
                     self.rep.currentData(), self.payment.currentData(),
                     self.serial.text().strip(), self.notes.text().strip(),
                     self.lines, warehouse_id=self.warehouse.currentData(),
-                    treasury_id=self._treasury_id())
+                    treasury_id=self._treasury_id(),
+                    discount=self.discount.value())
         except erp.BusinessError as ex:
             QMessageBox.warning(self, "تنبيه", str(ex))
             return

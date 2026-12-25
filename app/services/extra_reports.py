@@ -43,12 +43,18 @@ def customer_profits(start, end, customer_id=None):
         "SELECT c.name AS customer, "
         "COALESCE(s.k, 0) - COALESCE(r.k, 0) AS kilos, "
         "COALESCE(s.v, 0) - COALESCE(r.v, 0) AS value, "
-        "COALESCE(sc.c, 0) - COALESCE(rc.c, 0) AS cost "
+        "COALESCE(sc.c, 0) - COALESCE(rc.c, 0) AS cost, "
+        "COALESCE(d.v, 0) AS discount "
         "FROM customers c "
-        "LEFT JOIN (SELECT i.customer_id, sum(l.kilos) k, sum(l.kilos * l.price) v "
-        "  FROM sales_invoice_lines l JOIN sales_invoices i ON i.id = l.doc_id "
+        "LEFT JOIN (SELECT x.customer_id, sum(x.k) k, sum(x.v) v FROM ("
+        "    SELECT i.customer_id, i.id, sum(l.kilos) k, "
+        "           sum(l.kilos * l.price) - COALESCE(max(i.discount), 0) v "
+        "    FROM sales_invoice_lines l JOIN sales_invoices i ON i.id = l.doc_id "
+        "    WHERE i.status = 'posted' AND i.doc_date BETWEEN %s AND %s "
+        "    GROUP BY i.customer_id, i.id) x GROUP BY 1) s ON s.customer_id = c.id "
+        "LEFT JOIN (SELECT i.customer_id, sum(i.discount) v FROM sales_invoices i "
         "  WHERE i.status = 'posted' AND i.doc_date BETWEEN %s AND %s "
-        "  GROUP BY 1) s ON s.customer_id = c.id "
+        "  GROUP BY 1) d ON d.customer_id = c.id "
         "LEFT JOIN (SELECT r.customer_id, sum(l.kilos) k, sum(l.kilos * l.price) v "
         "  FROM return_customer_lines l JOIN returns_customer r ON r.id = l.doc_id "
         "  WHERE r.status = 'posted' AND r.doc_date BETWEEN %s AND %s "
@@ -67,12 +73,12 @@ def customer_profits(start, end, customer_id=None):
         "  GROUP BY 1) rc ON rc.customer_id = c.id "
         "WHERE (COALESCE(s.k, 0) <> 0 OR COALESCE(s.v, 0) <> 0" + where + ") "
         "ORDER BY value DESC",
-        (start, end, start, end, start, end, start, end) +
+        (start, end, start, end, start, end, start, end, start, end) +
         ((customer_id,) if customer_id else ()))
     see = perm.can_see_prices()
-    headers = ["العميل", "كيلو", "قيمة البيع"]
+    headers = ["العميل", "كيلو", "قيمة البيع (بعد الخصم)"]
     if see:
-        headers += ["التكلفة", "الربح", "نسبة الربح %"]
+        headers += ["التكلفة", "الربح", "نسبة الربح %", "خصم على الفواتير"]
     out = []
     for r in rows:
         k, v, c = D(r["kilos"]), money(r["value"]), money(r["cost"])
@@ -80,14 +86,15 @@ def customer_profits(start, end, customer_id=None):
         if see:
             profit = money(D(v) - D(c))
             margin = (money(D(profit) * 100 / D(v)) if D(v) else money(0))
-            line += [money(c), money(profit), margin]
+            line += [money(c), money(profit), margin, money(r["discount"])]
         out.append(line)
     cols = [(1,), (2,)][0]
     totals = ["الإجمالي", qty(sum((D(r[1]) for r in out), D(0))),
               money(sum((D(r[2]) for r in out), D(0)))]
     if see:
         totals += [money(sum((D(r[3]) for r in out), D(0))),
-                   money(sum((D(r[4]) for r in out), D(0))), ""]
+                   money(sum((D(r[4]) for r in out), D(0))), "",
+                   money(sum((D(r[6]) for r in out), D(0)))]
     return {"headers": headers, "rows": out, "totals": totals}
 
 

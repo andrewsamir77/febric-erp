@@ -73,6 +73,8 @@ SUITES=(
   "test_added_cost_split.py:fab_add"
   "test_returns_fixes.py:fab_ret"
   "test_raw_no_warehouse.py:fab_raw"
+  "test_below_cost.py:fab_bc"
+  "test_invoice_discount.py:fab_disc"
 )
 
 total_pass=0
