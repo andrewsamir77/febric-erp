@@ -22,7 +22,7 @@ def lots_with_cost(warehouse_id=None, stage=None):
     sql = (
         "SELECT l.id, l.lot_no, p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, l.stage, "
         "w.name AS warehouse, b.kilos, b.count_tops, l.cost_per_kg, "
-        "(b.kilos * COALESCE(l.cost_per_kg, 0)) AS value "
+        "ROUND(b.kilos * COALESCE(l.cost_per_kg, 0), 2) AS value "
         "FROM stock_balances b JOIN lots l ON l.id = b.lot_id "
         "JOIN products p ON p.id = l.product_id "
         "LEFT JOIN colors c ON c.id = l.color_id "
@@ -43,7 +43,7 @@ def _raw_with_cost(warehouse_id=None):
     sql = (
         "SELECT l.id, l.lot_no, p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, l.stage, "
         "w.name AS warehouse, b.kilos, b.count_tops, l.cost_per_kg, "
-        "(b.kilos * COALESCE(l.cost_per_kg, 0)) AS value "
+        "ROUND(b.kilos * COALESCE(l.cost_per_kg, 0), 2) AS value "
         "FROM stock_balances b JOIN lots l ON l.id = b.lot_id "
         "JOIN products p ON p.id = l.product_id "
         "LEFT JOIN colors c ON c.id = l.color_id "
@@ -58,7 +58,7 @@ def _raw_with_cost(warehouse_id=None):
     dyeh = db.query(
         "SELECT l.id, l.lot_no, p.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, l.stage, "
         "('مصبغة: ' || d.name) AS warehouse, l.kilos, l.count_tops, "
-        "l.cost_per_kg, (l.kilos * COALESCE(l.cost_per_kg, 0)) AS value "
+        "l.cost_per_kg, ROUND(l.kilos * COALESCE(l.cost_per_kg, 0), 2) AS value "
         "FROM lots l JOIN products p ON p.id = l.product_id "
         "LEFT JOIN colors c ON c.id = l.color_id "
         "JOIN dyehouses d ON d.id = l.dyehouse_id "

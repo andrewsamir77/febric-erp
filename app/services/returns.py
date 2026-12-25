@@ -11,11 +11,23 @@ from app.services import lock, audit, lock, entries, perm, stock
 
 # ================= 12 و 13: مرتجع للمورد =================
 def _purchase_price(cur, lot):
-    """سعر الشراء الأصلي للوط من أمر الشراء اللي عمله (مش تكلفته الحالية)."""
-    cur.execute("SELECT price FROM purchase_lines WHERE lot_id = %s "
-                "AND price IS NOT NULL ORDER BY id LIMIT 1", (lot["id"],))
-    row = cur.fetchone()
-    return D(row["price"]) if row else None
+    """سعر الشراء الأصلي للوط من أمر الشراء اللي عمله (مش تكلفته الحالية).
+
+    اللوط الفرعي (باقي خام أو تقسيم) ملوش أمر شراء، فبنطلع للوط الأصلي.
+    """
+    lot_id = lot["id"]
+    for _ in range(20):
+        cur.execute("SELECT price FROM purchase_lines WHERE lot_id = %s "
+                    "AND price IS NOT NULL ORDER BY id LIMIT 1", (lot_id,))
+        row = cur.fetchone()
+        if row and row["price"] is not None:
+            return D(row["price"])
+        cur.execute("SELECT parent_lot_id FROM lots WHERE id = %s", (lot_id,))
+        up = cur.fetchone()
+        if not up or not up["parent_lot_id"] or up["parent_lot_id"] == lot_id:
+            return None
+        lot_id = up["parent_lot_id"]
+    return None
 
 
 def _sale_line(cur, lot_id, customer_id):
@@ -99,12 +111,10 @@ def create_supplier_return(kind, doc_date, supplier_id, serial, notes, lines,
                 if lot["stage"] != "raw" or lot["received"]:
                     raise BusinessError(
                         f"سطر {i}: اللوط {lot['lot_no']} مش خام مستني عند المصبغة")
-                cur.execute(
-                    "SELECT COALESCE(SUM(kilos),0) AS k, COALESCE(SUM(count_tops),0) AS c "
-                    "FROM return_supplier_lines WHERE lot_id = %s", (lot["id"],))
-                done = cur.fetchone()
-                left_k = D(lot["kilos"]) - D(done["k"])
-                left_c = int(lot["count_tops"]) - int(done["c"])
+                # رصيد اللوط عند المصبغة بينقص بالمرتجع نفسه (الخام مش في
+                # دفتر المخزون، فالكيلو بيتخصم من اللوط على طول).
+                left_k = D(lot["kilos"])
+                left_c = int(lot["count_tops"])
                 if kilos > left_k:
                     raise BusinessError(
                         f"سطر {i}: المتبقي من اللوط {lot['lot_no']} عند المصبغة "
@@ -113,6 +123,8 @@ def create_supplier_return(kind, doc_date, supplier_id, serial, notes, lines,
                     raise BusinessError(
                         f"سطر {i}: المتبقي من اللوط {lot['lot_no']} عند المصبغة "
                         f"{left_c} توب بس")
+                cur.execute("UPDATE lots SET kilos = kilos - %s, count_tops = count_tops - %s "
+                            "WHERE id = %s", (kilos, count, lot["id"]))
 
             line_total = money(kilos * price)
             total += line_total
@@ -199,9 +211,12 @@ def create_customer_return(doc_date, customer_id, sales_rep_id, serial, notes, l
                        doc_line_id=lot["id"], doc_date=doc_date)
             line_total = money(kilos * price)
             total += line_total
+            # تكلفة الكيلو وقت المرتجع بتتحفظ على السطر: حساب حصة التكاليف
+            # المضافة بعد كده بيعتمد عليها، مش على تكلفة اللوط الحالية.
             repo.insert_customer_line(cur, doc_id, lot["id"], warehouse_id, kilos, count,
                                       price, line_total,
-                                      sale_line_id=sale_line["id"])
+                                      sale_line_id=sale_line["id"],
+                                      cost_per_kg=lot["cost_per_kg"])
 
         repo.set_customer_total(cur, doc_id, total)
         cur.execute(

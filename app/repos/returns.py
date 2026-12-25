@@ -37,11 +37,13 @@ def insert_customer(cur, sys_no, serial, doc_date, customer_id, sales_rep_id,
 
 
 def insert_customer_line(cur, doc_id, lot_id, warehouse_id, kilos, count_tops, price,
-                         total, sale_line_id=None):
+                         total, sale_line_id=None, cost_per_kg=None):
     cur.execute(
         "INSERT INTO return_customer_lines(doc_id, lot_id, warehouse_id, kilos, "
-        "count_tops, price, total, sale_line_id) VALUES (%s,%s,%s,%s,%s,%s,%s,%s)",
-        (doc_id, lot_id, warehouse_id, kilos, count_tops, price, total, sale_line_id))
+        "count_tops, price, total, sale_line_id, cost_per_kg) "
+        "VALUES (%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+        (doc_id, lot_id, warehouse_id, kilos, count_tops, price, total, sale_line_id,
+         cost_per_kg))
 
 
 def set_customer_total(cur, doc_id, total):

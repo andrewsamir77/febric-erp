@@ -61,7 +61,7 @@ def _sold_cogs(cur, lot_id, finished, new_cost, new_total):
         FROM tree t JOIN sales_invoice_lines l ON l.lot_id = t.id""", (lot_id,))
     booked = D(cur.fetchone()["booked"])
     cur.execute(TREE_SQL + """
-        SELECT COALESCE(sum(l.kilos * lt.cost_per_kg), 0) AS back
+        SELECT COALESCE(sum(l.kilos * COALESCE(l.cost_per_kg, lt.cost_per_kg)), 0) AS back
         FROM tree t JOIN return_customer_lines l ON l.lot_id = t.id
         JOIN lots lt ON lt.id = l.lot_id""", (lot_id,))
     booked -= D(cur.fetchone()["back"])
@@ -204,9 +204,11 @@ def add_costs(doc_date, receipt_id, notes, items, party_type="dyehouse", party_i
             new_cost = (new_total / fin).quantize(Decimal("0.0001"))
             cur.execute("UPDATE dye_receipt_lines SET total_cost = %s, cost_per_kg = %s "
                         "WHERE id = %s", (new_total, new_cost, r["id"]))
-            # التكلفة الجديدة لازم توصل لكل اللوطات الفرعية كمان
+            # التكلفة الجديدة لازم توصل لكل اللوطات الفرعية كمان — ما عدا
+            # الباقي الخام اللي لسه عند المصبغة: ده بيتقيّم بسعر شراء الخام
+            # (قرار العميل 25 ديسمبر)، مش بتكلفة اللوط بعد الصباغة.
             cur.execute(TREE_SQL + "UPDATE lots SET cost_per_kg = %s "
-                        "WHERE id IN (SELECT id FROM tree)",
+                        "WHERE id IN (SELECT id FROM tree) AND stage <> 'raw'",
                         (r["lot_id"], new_cost))
             # حصة الكيلو اللي اتباع خلاص بتتحمل على تكلفة المبيعات، مش المخزون
             sold_share = _sold_cogs(cur, r["lot_id"], fin, new_cost, new_total)
