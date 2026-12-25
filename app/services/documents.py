@@ -144,6 +144,15 @@ def cancel_document(table, doc_id, reason):
             raise BusinessError("المستند ملغي قبل كده.")
         from app.services import lock as lock_svc
         lock_svc.check(head["doc_date"])
+        if table == "purchases":
+            from app.services import purchases as purchases_svc
+            cur.execute("SELECT lot_id, lot_no FROM purchase_lines l "
+                        "JOIN lots ON lots.id = l.lot_id WHERE l.doc_id = %s", (doc_id,))
+            for row in cur.fetchall():
+                if row["lot_id"] and purchases_svc.lot_moved(cur, row["lot_id"], doc_id):
+                    raise BusinessError(
+                        f"اللوط {row['lot_no']} اتحرك بعد الشراء (بيع أو صباغة أو "
+                        "تحويل) — أمر الشراء ما ينفعش يتلغي بعد كده.")
         docs_repo.save_version(cur, table, doc_id, head["version"],
                                docs_repo.snapshot(cur, table, doc_id))
         _reverse(cur, table, doc_id, f"إلغاء — {reason}", head["doc_date"])

@@ -63,6 +63,7 @@ SUITES=(
   "test_edit_cancel_ui.py:fabric_ecu"
   "test_period_lock.py:fabric_lock"
   "test_pricing_sublots.py:fabric_sub"
+  "test_moved_lot_lock.py:fabric_mv"
 )
 
 total_pass=0

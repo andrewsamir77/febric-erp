@@ -99,6 +99,29 @@ def create_purchase(kind, doc_date, supplier_id, dest_id, serial, notes, lines):
     return {"sys_no": sys_no, "doc_id": doc_id, "priced": priced}
 
 
+def lot_moved(cur, lot_id, doc_id, include_split=True):
+    """هل اللوط اتحرك بعد الشراء؟ (بيع أو صباغة أو تحويل)
+
+    التكلفة بعد كده ما ينفعش تتغير ولا المستند يتلغي، لأن كل الحركات اللي
+    اتعملت كانت على التكلفة القديمة. القسمة لوحدها (لوط فرعي لسه ما اتحركش)
+    ما بتمنعش التسعير — التسعير بيوصّل تكلفته للفرعي، وده المطلوب.
+    """
+    cur.execute(
+        "SELECT 1 FROM stock_ledger WHERE lot_id = %s "
+        "AND NOT (doc_id = %s AND doc_type = 'purchase_ready') LIMIT 1",
+        (lot_id, doc_id))
+    if cur.fetchone():
+        return True
+    cur.execute("SELECT 1 FROM dye_receipt_lines WHERE lot_id = %s "
+                "AND stock_posted = TRUE LIMIT 1", (lot_id,))
+    if cur.fetchone():
+        return True
+    if not include_split:
+        return False
+    cur.execute("SELECT 1 FROM lots WHERE parent_lot_id = %s LIMIT 1", (lot_id,))
+    return cur.fetchone() is not None
+
+
 def unpriced_docs(kind, limit=200):
     """أوامر شراء محفوظة والكميات مسجلة بس السعر لسه ما دخلش."""
     return perm.hide_money(repo.unpriced(kind, limit))
@@ -131,6 +154,14 @@ def set_prices(doc_id, prices, sale_prices=None):
         rows = repo.lines_with_ids(doc_id)
         if not rows:
             raise BusinessError("أمر الشراء مفيش فيه سطور.")
+        # اللوط اللي اتحرك بعد الشراء تكلفته اتقفلت: إعادة التسعير هتغيّر تكلفة
+        # بضاعة اتباعت أو اتصبغت بالفعل.
+        for row in rows:
+            if row["lot_id"] and lot_moved(cur, row["lot_id"], doc_id,
+                                           include_split=False):
+                raise BusinessError(
+                    f"اللوط {row['lot_no']} اتحرك بعد الشراء (بيع أو صباغة أو تحويل) — "
+                    "تكلفته ما ينفعش تتغير من هنا. صحّح بتسوية أو إعادة تقييم.")
         from app.repos import docs as docs_repo
         head = docs_repo.header(cur, "purchases", doc_id)
         docs_repo.save_version(cur, "purchases", doc_id, head["version"],
