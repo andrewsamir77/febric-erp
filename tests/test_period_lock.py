@@ -111,6 +111,19 @@ check("وتاريخ المستند نفسه ما اتغيرش",
       str(db.query("SELECT doc_date FROM purchases WHERE id = %s",
                    (p_unpriced["doc_id"],))[0]["doc_date"]) == "2026-12-11")
 
+# 9) إلغاء إداري بمخوّل: القيد العكسي بيتحط في الشهر المفتوح
+documents.cancel_document("sales_invoices", inv["doc_id"], "إلغاء إداري", in_open_month=True)
+rev = db.query(
+    "SELECT e.entry_date FROM journal_entries e WHERE e.source_type = 'sales_invoices' "
+    "AND e.source_id = %s AND e.reverses_id IS NOT NULL", (inv["doc_id"],))
+check("الإلغاء الإداري عمل قيود عكسية", len(rev) == 2, len(rev))
+check("والقيود العكسية في الشهر المفتوح (يناير)",
+      all(str(r["entry_date"]) == "2027-01-01" for r in rev),
+      [str(r["entry_date"]) for r in rev])
+check("وحالة الفاتورة بقت ملغية",
+      db.query("SELECT status FROM sales_invoices WHERE id = %s",
+               (inv["doc_id"],))[0]["status"] == "cancelled")
+
 ok = sales.create_sale("2027-01-05", CUS, None, "cash", "LOCK-S2", "", [
     {"lot_id": lot, "kilos": 5, "count_tops": 1}], warehouse_id=WH)
 check("مستند بعد القفل شغال", ok["doc_id"] is not None)

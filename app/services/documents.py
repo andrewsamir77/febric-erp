@@ -131,8 +131,13 @@ def _reverse(cur, table, doc_id, reason, doc_date=None):
     return len(rows)
 
 
-def cancel_document(table, doc_id, reason):
-    """إلغاء مستند: الأصل بيفضل بحالة ملغي، وأثره بيتعكس."""
+def cancel_document(table, doc_id, reason, in_open_month=False):
+    """إلغاء مستند: الأصل بيفضل بحالة ملغي، وأثره بيتعكس.
+
+    مستند جوه شهر مقفول ما يتلغيش افتراضيًا. لو الإدارة قررت تلغيه رغم كده،
+    in_open_month=True بيحوّل القيود العكسية للشهر المفتوح الأول، فأرقام الشهر
+    المقفول اللي اتقدمت للمحاسب أو الضرايب ما بتتغيرش.
+    """
     _require_any(table, "cancel")
     reason = (reason or "").strip()
     if not reason:
@@ -143,7 +148,11 @@ def cancel_document(table, doc_id, reason):
         if head["status"] == "cancelled":
             raise BusinessError("المستند ملغي قبل كده.")
         from app.services import lock as lock_svc
-        lock_svc.check(head["doc_date"])
+        if in_open_month and lock_svc.is_locked(head["doc_date"]):
+            reversal_date = lock_svc.first_open_date()
+        else:
+            lock_svc.check(head["doc_date"])
+            reversal_date = head["doc_date"]
         if table == "purchases":
             from app.services import purchases as purchases_svc
             cur.execute("SELECT lot_id, lot_no FROM purchase_lines l "
@@ -155,8 +164,8 @@ def cancel_document(table, doc_id, reason):
                         "تحويل) — أمر الشراء ما ينفعش يتلغي بعد كده.")
         docs_repo.save_version(cur, table, doc_id, head["version"],
                                docs_repo.snapshot(cur, table, doc_id))
-        _reverse(cur, table, doc_id, f"إلغاء — {reason}", head["doc_date"])
-        entries.reverse_for(cur, table, doc_id, head["doc_date"], f"إلغاء — {reason}")
+        _reverse(cur, table, doc_id, f"إلغاء — {reason}", reversal_date)
+        entries.reverse_for(cur, table, doc_id, reversal_date, f"إلغاء — {reason}")
         docs_repo.set_status(cur, table, doc_id, "cancelled", reason,
                              _user_id())
         docs_repo.bump_version(cur, table, doc_id)
