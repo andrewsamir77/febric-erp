@@ -15,6 +15,7 @@ from app import db
 from app.errors import BusinessError, DocumentLocked, NotFound
 from app.money import D, money, qty
 from app.repos import docs as docs_repo, sales as sales_repo
+from app.services.concurrency import friendly_concurrency
 from app.services import audit, entries, perm, sales as sales_svc, stock
 
 # أنواع الحركات اللي بيعكسها كل مستند
@@ -301,6 +302,7 @@ def cancel_document(table, doc_id, reason, in_open_month=False):
     return {"doc_id": doc_id, "status": "cancelled"}
 
 
+@friendly_concurrency
 def edit_sales_invoice(doc_id, doc_date, customer_id, sales_rep_id, payment, serial,
                        notes, lines, warehouse_id=None, treasury_id=None, discount=0):
     """تعديل فاتورة بيع: نسخة قديمة محفوظة + عكس الأثر القديم + ترحيل الجديد."""

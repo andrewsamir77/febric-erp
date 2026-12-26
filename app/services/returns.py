@@ -6,6 +6,7 @@ from app import db
 from app.errors import BusinessError
 from app.money import D, money
 from app.repos import docs, returns as repo
+from app.services.concurrency import friendly_concurrency
 from app.services import lock, audit, lock, entries, perm, stock
 from app.services import stock_value as sv
 
@@ -191,6 +192,7 @@ def resolve_return_customer(customer_id, typed_name="", typed_code=None):
     return codes_svc.quick_customer(name, "", typed_code, screen="ret_customer")
 
 
+@friendly_concurrency
 def create_customer_return(doc_date, customer_id, sales_rep_id, serial, notes, lines,
                            warehouse_id=None):
     perm.require("ret_customer", "add")
