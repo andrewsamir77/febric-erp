@@ -239,6 +239,14 @@ def create_customer_return(doc_date, customer_id, sales_rep_id, serial, notes, l
             # الكيلو الراجع بيتوزّع على سطور فواتير العميل الأقدم الأول،
             # وكل جزء بسعر سطره هو بعد خصم فاتورته.
             open_lines = _open_sale_lines(cur, lot["id"], customer_id)
+            if open_lines:
+                # قفل الفواتير اللي المرتجع بيرجع عليها: تعديل الفاتورة في نفس
+                # اللحظة بيستنى، وبعدين يلاقي المرتجع ويرفض بدل ما يمسح سطور
+                # مربوطة بيه (كان بيطلع خطأ قاعدة خام).
+                cur.execute(
+                    "SELECT id FROM sales_invoices WHERE id IN (SELECT doc_id FROM "
+                    "sales_invoice_lines WHERE id = ANY(%s)) ORDER BY id FOR UPDATE",
+                    ([sl["sale_line_id"] for sl in open_lines],))
             if not open_lines:
                 raise BusinessError(
                     f"سطر {i}: مفيش فاتورة بيع مرحّلة للعميل ده على اللوط "

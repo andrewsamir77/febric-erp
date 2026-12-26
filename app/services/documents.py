@@ -308,6 +308,11 @@ def edit_sales_invoice(doc_id, doc_date, customer_id, sales_rep_id, payment, ser
     if not lines:
         raise BusinessError("ضيف سطر واحد على الأقل")
     with db.transaction() as cur:
+        # قفل رأس الفاتورة: مرتجع بيتعمل في نفس اللحظة بيقفل الفواتير اللي
+        # بيرجع عليها، فالتعديل ما بيعديش قبل ما يشوف المرتجع الجديد.
+        cur.execute("SELECT id FROM sales_invoices WHERE id = %s FOR UPDATE", (doc_id,))
+        if cur.fetchone() is None:
+            raise BusinessError("الفاتورة مش موجودة.")
         head = docs_repo.header(cur, "sales_invoices", doc_id)
         if head["status"] != "posted":
             raise BusinessError("الفاتورة ملغية، مينفعش تتعدل.")
