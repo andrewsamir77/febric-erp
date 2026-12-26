@@ -191,7 +191,8 @@ def add_costs(doc_date, receipt_id, notes, items, party_type="dyehouse", party_i
             "%s:%s:%s" % (it.get("kind"), money(D(it.get("amount"))),
                           D(it.get("kilos") or 0)) for it in items])
         sig = hashlib.sha256(sig_src.encode("utf-8")).hexdigest()
-        cur.execute("SELECT 1 FROM dye_updates WHERE sig = %s", (sig,))
+        cur.execute("SELECT 1 FROM dye_updates WHERE sig = %s AND status <> 'cancelled'",
+                    (sig,))
         if cur.fetchone():
             raise BusinessError(
                 "التحديث ده اتسجل قبل كده على نفس الإذن بنفس البنود — "

@@ -301,6 +301,22 @@ documents.cancel_document("revaluations", rv["doc_id"], "x")
 documents.cancel_document("transfers", t["doc_id"], "x")
 check("بعد إلغاء التقييم التحويل بيتلغي و1300 مطابق", gap() < D("0.1"), gap())
 
+# تحديث تكلفة اتلغى ينفع يتسجل تاني بنفس البنود
+p = purchases.create_purchase("raw", "2026-12-10", 1, 1, "readd", "", [
+    {"product_id": 1, "kilos": 100, "count_tops": 10, "price": 50}])
+rc = dye.create_dye_receipt("2026-12-11", 1, 1, "d", "", [
+    {"lot_id": lot_of(p["doc_id"]), "raw_kilos": 100, "finished_kilos": 90, "count_tops": 9,
+     "color_id": 1, "dye_price": 20, "pack_price": 0}])
+items = [{"kind": "finishing", "amount": 900}]
+small_ops.add_costs("2026-12-12", rc["doc_id"], "", items)
+first = db.query("SELECT id FROM dye_updates WHERE receipt_id=%s", (rc["doc_id"],))[0]["id"]
+documents.cancel_document("dye_updates", first, "x")
+check("إعادة تسجيل تحديث ملغي بتتقبل",
+      refused(lambda: small_ops.add_costs("2026-12-12", rc["doc_id"], "", items)) is None)
+check("ولسه التكرار الساري بيترفض",
+      refused(lambda: small_ops.add_costs("2026-12-12", rc["doc_id"], "", items)) is not None)
+check("1300 مطابق بعد إعادة التسجيل", gap() < D("0.1"), gap())
+
 print()
 print("FAILED: " + ", ".join(fails) if fails else "ALL PASSED")
 sys.exit(1 if fails else 0)
