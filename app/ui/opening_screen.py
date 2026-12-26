@@ -125,6 +125,12 @@ class OpeningTab(QWidget):
         save.setObjectName("Primary")
         save.clicked.connect(self.save)
         tail.addWidget(save)
+        self.b_add = QPushButton("إضافة لوط منسي")
+        self.b_add.setToolTip("لوط موجود في المخزن واتنسي وقت الرصيد الافتتاحي — "
+                              "بيتسجل كمستند إضافي بقيده، والرصيد الأساسي ما بيتغيرش")
+        self.b_add.clicked.connect(self.add_forgotten)
+        self.b_add.setEnabled(kind in opening.STOCK_KINDS)
+        tail.addWidget(self.b_add)
         self.b_cancel = QPushButton("إلغاء الرصيد الافتتاحي")
         self.b_cancel.setToolTip("إلغاء بعكس: القيد العكسي بيتسجل، والرصيد يفضل "
                                  "في السجل بحالة ملغي")
@@ -273,27 +279,63 @@ class OpeningTab(QWidget):
         reason, ok = QInputDialog.getText(self, "سبب الإلغاء", "اكتب سبب الإلغاء:")
         if not ok:
             return
+        from app.ui.doc_common import closed_month_choice
+        in_open_month, stop = closed_month_choice(self, doc.get("doc_date"))
+        if stop:
+            QMessageBox.warning(self, "تنبيه", stop)
+            return
         try:
-            documents.cancel_document("opening", doc["id"], reason)
+            documents.cancel_document("opening", doc["id"], reason,
+                                      in_open_month=in_open_month)
         except Exception as ex:
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
-        QMessageBox.information(self, "تم", "الرصيد الافتتاحي اتلغى وأثره اتعكس.")
+        QMessageBox.information(
+            self, "تم",
+            "الرصيد الافتتاحي اتلغى وأثره اتعكس." if not in_open_month else
+            "الرصيد الافتتاحي اتلغى، والقيد العكسي اتسجل في أول شهر مفتوح.")
+        self.load_existing()
+
+    def add_forgotten(self):
+        """لوط منسي: مستند افتتاحي إضافي بنفس قيد الافتتاحي."""
+        if not self.lines:
+            QMessageBox.warning(self, "تنبيه", "ضيف سطر اللوط المنسي الأول.")
+            return
+        payload = [{k: v for k, v in ln.items() if not k.startswith("_")}
+                   for ln in self.lines]
+        try:
+            res = opening.add_forgotten_lots(
+                self.kind, self.date.date().toPython(), payload, "لوط منسي")
+        except BusinessError as ex:
+            QMessageBox.warning(self, "تنبيه", str(ex))
+            return
+        except Exception as ex:
+            show_error(self, "خطأ", ex)
+            return
+        QMessageBox.information(
+            self, "تم",
+            f"اللوط المنسي اتسجل بإجمالي {money(res['total'])} ج.م في مستند "
+            f"افتتاحي إضافي رقم {res['sys_no']}.")
+        self.lines = []
+        self.fill_lines()
         self.load_existing()
 
     def load_existing(self):
         doc = opening.existing(self.kind)
-        rows = opening.opening_lines(self.kind) if doc else []
-        self.b_cancel.setEnabled(bool(doc) and doc.get("status") != "cancelled")
+        rows = opening.opening_lines(self.kind)
+        adds = opening.additions(self.kind) if self.kind in opening.STOCK_KINDS else []
+        self.b_cancel.setEnabled(bool(doc) and doc.get("status") == "posted")
         if doc and doc.get("status") == "cancelled":
             self.status.setText(
                 "الرصيد الافتتاحي للنوع ده ملغي — القيد بتاعه اتعكس واتسجل في "
-                "سجل التدقيق. رصيد واحد بس لكل نوع، فلو محتاج تصحح استخدم "
-                "تسوية مخزون.")
-        elif rows:
+                "سجل التدقيق. تقدر تسجّل رصيد جديد للنوع ده، أو تضيف لوط منسي.")
+        elif doc:
+            extra = (f" وفيه {len(adds)} مستند إضافة (لوط منسي)." if adds else "")
             self.status.setText(
-                f"النوع ده مسجل قبل كده ({len(rows)} سطر) — "
-                f"التعديل للأدمن بس، وأرصدة المخزون مالهاش تعديل.")
+                f"النوع ده مسجل ({len(rows)} سطر) — التعديل للأدمن بس، "
+                f"وأرصدة المخزون مالهاش تعديل.{extra}")
+        elif rows:
+            self.status.setText(f"النوع ده فيه {len(rows)} سطر مسجل.")
         else:
             self.status.setText("لسه ما اتسجلش رصيد افتتاحي للنوع ده.")
 

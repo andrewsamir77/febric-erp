@@ -106,6 +106,29 @@ class DecimalEdit(QLineEdit):
         self.setText(self._format(parsed))
 
 
+def closed_month_choice(parent, doc_date):
+    """قرار الإلغاء في شهر مقفول: (in_open_month, رسالة رفض أو None).
+
+    القاعدة: المستخدم العادي ما يلغيش في شهر مقفول، والمدير بس هو اللي يقدر
+    يحوّل القيد العكسي لأول شهر مفتوح — فأرقام الشهر المقفول ما تتغيرش.
+    """
+    from app.services import context, lock
+    if not doc_date or not lock.is_locked(doc_date):
+        return False, None
+    user = context.current_user()
+    if user is None or not user.is_admin:
+        return False, (f"المستند بتاريخ {doc_date} جوه شهر مقفول — إلغاؤه صلاحية "
+                       "المدير بس، وهو اللي يحوّل القيد العكسي للشهر المفتوح. "
+                       "كلّم المدير لو لازم يتلغي.")
+    if QMessageBox.question(
+            parent, "شهر مقفول",
+            f"المستند بتاريخ {doc_date} جوه شهر مقفول.\n\n"
+            "تحب أحوّل القيد العكسي لأول شهر مفتوح؟ أرقام الشهر المقفول "
+            "هتفضل زي ما هي.") != QMessageBox.StandardButton.Yes:
+        return False, "اتلغى الطلب — المستند في شهر مقفول وما اتحولش أي قيد."
+    return True, None
+
+
 def status_label(v):
     """حالة المستند في القايمة: مرحّل ولا ملغي (الإلغاء بيعكس الأثر ويسيب المستند)."""
     return "ملغي" if v == "cancelled" else "مرحّل"
@@ -300,12 +323,20 @@ class HistoryPanel(QWidget):
         reason, ok = QInputDialog.getText(self, "سبب الإلغاء", "اكتب سبب الإلغاء:")
         if not ok:
             return
+        in_open_month, stop = closed_month_choice(self, doc.get("doc_date"))
+        if stop:
+            QMessageBox.warning(self, "تنبيه", stop)
+            return
         try:
-            documents.cancel_document(self.doc_table, doc["id"], reason)
+            documents.cancel_document(self.doc_table, doc["id"], reason,
+                                      in_open_month=in_open_month)
         except Exception as ex:
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
-        QMessageBox.information(self, "تم", "المستند اتلغى وأثره اتعكس.")
+        msg = ("المستند اتلغى وأثره اتعكس."
+               if not in_open_month else
+               "المستند اتلغى، والقيد العكسي اتسجل في أول شهر مفتوح.")
+        QMessageBox.information(self, "تم", msg)
         self.refresh()
 
     def refresh(self):
