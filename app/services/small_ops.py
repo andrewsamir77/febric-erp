@@ -173,6 +173,10 @@ def add_costs(doc_date, receipt_id, notes, items, party_type="dyehouse", party_i
         if total_fin <= 0:
             raise BusinessError("الإذن ده مفيش فيه كيلو مستلم.")
 
+        # إعادة تقييم بعد الاستلام بتغيّر أساس التكلفة: أي إضافة بعدها بتعيد كتابة
+        # قيد الإذن بتكلفة جديدة وتكسر مطابقة 1300 لقيمة المخزون. فبنرفض وبنقول
+        # الخطوة الصح بدل ما نبوّظ الأرقام.
+        _refuse_if_revalued_after(cur, rows, doc)
         ptype, pid = _party(doc, party_type, party_id)
         # بصمة التحديث: نفس الإذن ونفس البنود ونفس التاريخ = نفس التحديث.
         # بتمنع تسجيل التكلفة مرتين لو اتحفظ مرتين أو اتنين حفظوا في نفس اللحظة.
@@ -206,6 +210,22 @@ def add_costs(doc_date, receipt_id, notes, items, party_type="dyehouse", party_i
                      f"على {dict(PARTY_TYPES)[ptype]}")
     return {"sys_no": sys_no, "doc_id": doc_id, "added": money(added),
             "party_type": ptype, "party_id": pid}
+
+
+def _refuse_if_revalued_after(cur, rows, doc):
+    """بيرفض التحديث لو اللوط اتقيّم من جديد بعد إذن الاستلام."""
+    cur.execute(
+        "SELECT r.sys_no, r.doc_date FROM revaluations r "
+        "JOIN revaluation_lines l ON l.doc_id = r.id "
+        "WHERE l.lot_id = ANY(%s) AND r.status <> 'cancelled' AND r.created_at > %s "
+        "ORDER BY r.created_at LIMIT 1",
+        ([r["lot_id"] for r in rows], doc["created_at"]))
+    rv = cur.fetchone()
+    if rv:
+        raise BusinessError(
+            f"اللوط ده اتقيّم من جديد بعد إذن الاستلام (إعادة تقييم رقم {rv['sys_no']} "
+            f"بتاريخ {rv['doc_date']}) — التكلفة المضافة بعد التقييم بتكسر مطابقة "
+            "المخزون. الغي إعادة التقييم الأول، وبعدها ضيف التكلفة، وبعدها قيّم تاني.")
 
 
 def _post_receipt_cost(cur, doc, receipt_id, doc_date, added, rows, label,
@@ -343,6 +363,7 @@ def cancel_update_in_tx(cur, doc_id, doc_date, label):
     rows = cur.fetchall()
     if not rows:
         raise BusinessError("الإذن ده مفيش فيه سطور.")
+    _refuse_if_revalued_after(cur, rows, doc)
     cur.execute("SELECT party_type, party_id, added_total FROM dye_updates "
                 "WHERE receipt_id = %s AND id <> %s AND status <> 'cancelled' "
                 "ORDER BY id", (receipt_id, doc_id))
