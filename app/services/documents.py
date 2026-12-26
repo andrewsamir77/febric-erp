@@ -152,8 +152,42 @@ def _later_live_doc(cur, table, doc_id, head):
     return cur.fetchone()
 
 
+def _later_doc_on_moved_part(cur, doc_id, head):
+    """أول مستند ساري على جزء اتعمل بالتحويل ده: الجزء مالوش وجود من غيره.
+
+    إلغاء التحويل بيلغي اللوط الفرعي، فأي مستند عليه (تسوية، بيع، مرتجع، عينة)
+    لازم يتلغي الأول، وإلا كميته بتختفي من المخزون.
+    """
+    # الأجزاء المحوّلة وفروعها بس — من غير اللوط الأصلي ومستنداته
+    cur.execute("WITH RECURSIVE down(id) AS ("
+                "  SELECT new_lot_id FROM transfer_lines "
+                "  WHERE doc_id = %s AND new_lot_id <> lot_id"
+                "  UNION SELECT l.id FROM lots l JOIN down d ON l.parent_lot_id = d.id"
+                ") SELECT id FROM down", (doc_id,))
+    tree = [r["id"] for r in cur.fetchall()]
+    if not tree:
+        return None
+    branches = []
+    for key, line_tbl, cols in LOT_DOCS:
+        if key == "transfers":
+            column_list = ("lot_id",)
+        else:
+            column_list = cols
+        for col in column_list:
+            branches.append(
+                "SELECT '{key}' AS tbl, h.id, h.sys_no, h.doc_date, h.created_at "
+                "FROM {tbl} h JOIN {line_tbl} l ON l.doc_id = h.id "
+                "WHERE l.{col} = ANY(%(tree)s) AND h.status <> 'cancelled'"
+                .format(key=key, tbl=DOC_TABLE.get(key, key), line_tbl=line_tbl, col=col))
+    cur.execute("SELECT tbl, id, sys_no, doc_date FROM (" + " UNION ALL ".join(branches)
+                + ") x ORDER BY created_at, id LIMIT 1", {"tree": tree})
+    return cur.fetchone()
+
+
 def _refuse_if_later(cur, table, doc_id, head):
     blocker = _later_live_doc(cur, table, doc_id, head)
+    if not blocker and table == "transfers":
+        blocker = _later_doc_on_moved_part(cur, doc_id, head)
     if blocker:
         raise BusinessError(
             f"مينفعش تلغي المستند: عليه مستند ساري بعده على نفس اللوط — "
@@ -656,6 +690,12 @@ def edit_sales_invoice(doc_id, doc_date, customer_id, sales_rep_id, payment, ser
                             "تعديل الفاتورة")
         _reverse(cur, "sales_invoices", doc_id, "تعديل الفاتورة", head["doc_date"])
         _reval_uplift(cur, doc_id, head["doc_date"], "تعديل الفاتورة")
+        # مرتجع ملغي لسه بيشاور على سطر الفاتورة القديم — نفك الربط قبل مسح السطور
+        cur.execute(
+            "UPDATE return_customer_lines SET sale_line_id = NULL "
+            "WHERE sale_line_id IN (SELECT id FROM sales_invoice_lines WHERE doc_id = %s) "
+            "AND doc_id IN (SELECT id FROM returns_customer WHERE status = 'cancelled')",
+            (doc_id,))
         sales_repo.delete_lines(cur, doc_id)
         sales_repo.update_header(cur, doc_id, doc_date, customer_id, sales_rep_id,
                                  warehouse_id, payment, serial, notes, treasury_id)

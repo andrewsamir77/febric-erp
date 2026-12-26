@@ -160,13 +160,21 @@ def create(doc_date, reason, lines, notes="", party_type=None, party_id=None):
             "cogs": total_cogs, "lines": used}
 
 
+def with_transferred_parts(cur, lot_ids):
+    """اللوطات دي ومعاها كل جزء اتفصل منها بتحويل مخازن ساري."""
+    found = set()
+    for lot_id in lot_ids:
+        found.update(row["id"] for row in _lot_family(cur, lot_id))
+    return list(found)
+
+
 def refuse_if_corrected_after(cur, lot_ids, since):
     """إعادة كتابة تكلفة قديمة بعد تصحيح ساري بتكسر مطابقة المخزون."""
     cur.execute(
         "SELECT c.sys_no, c.doc_date FROM cost_corrections c "
         "JOIN cost_correction_lines l ON l.doc_id = c.id "
         "WHERE l.lot_id = ANY(%s) AND c.status <> 'cancelled' AND c.created_at > %s "
-        "ORDER BY c.created_at LIMIT 1", (list(lot_ids), since))
+        "ORDER BY c.created_at LIMIT 1", (with_transferred_parts(cur, lot_ids), since))
     found = cur.fetchone()
     if found:
         raise BusinessError(

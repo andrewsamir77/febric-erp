@@ -186,6 +186,55 @@ for bad in ("0", "-5"):
 check("التكلفة ما اتغيرتش بعد الرفض",
       D(db.query("SELECT cost_per_kg FROM lots WHERE id=%s", (lot,))[0]["cost_per_kg"]) == D("60"))
 
+# الجزء المحوّل لمخزن تاني جزء من نفس الإذن: تصحيحه أو تقييمه يمنع تحديث التكلفة
+from app.services import revaluation
+for n, kind in enumerate(("correction", "revaluation")):
+    p = purchases.create_purchase("raw", "2026-12-10", 1, 1, f"sub{n}", "", [
+        {"product_id": 1, "kilos": 100, "count_tops": 10, "price": 50}])
+    rc = dye.create_dye_receipt("2026-12-11", 1, 1, "d", "", [
+        {"lot_id": lot_of(p["doc_id"]), "raw_kilos": 100, "finished_kilos": 90,
+         "count_tops": 9, "color_id": 1, "dye_price": 20, "pack_price": 0}])
+    fl = db.query("SELECT lot_id FROM dye_receipt_lines WHERE doc_id=%s",
+                  (rc["doc_id"],))[0]["lot_id"]
+    wh = codes.save("warehouses", None, {"name": f"sub-wh{n}"})
+    t = transfers.create_warehouse_transfer("2026-12-12", 1, wh, "", "",
+                                            [{"lot_id": fl, "kilos": 40, "count_tops": 4}])
+    part = db.query("SELECT new_lot_id n FROM transfer_lines WHERE doc_id=%s",
+                    (t["doc_id"],))[0]["n"]
+    if kind == "correction":
+        fix(part, "100")
+    else:
+        revaluation.create("2026-12-13", wh, "", [{"lot_id": part, "new_cost": D("100")}])
+    msg = refused(lambda: small_ops.add_costs("2026-12-15", rc["doc_id"], "",
+                                              [{"kind": "finishing", "amount": 90}]))
+    check(f"تحديث تكلفة بعد {kind} على الجزء المحوّل بيترفض", msg is not None, msg)
+
+# إلغاء التحويل بعد مستند ساري على الجزء المحوّل بيترفض
+from app.services import adjustment
+lot = ready("adj")
+wh = codes.save("warehouses", None, {"name": "adj-wh"})
+t = transfers.create_warehouse_transfer("2026-12-12", 1, wh, "", "",
+                                        [{"lot_id": lot, "kilos": 40, "count_tops": 4}])
+part = db.query("SELECT new_lot_id n FROM transfer_lines WHERE doc_id=%s",
+                (t["doc_id"],))[0]["n"]
+ad = adjustment.create("2026-12-13", wh, "increase", "stocktake", "", "",
+                       [{"lot_id": part, "kilos": D("1"), "count_tops": 0}])
+msg = refused(lambda: documents.cancel_document("transfers", t["doc_id"], "x"))
+check("إلغاء تحويل وعلى الجزء المحوّل تسوية بيترفض", msg is not None, msg)
+documents.cancel_document("adjustments", ad["doc_id"], "x")
+documents.cancel_document("transfers", t["doc_id"], "x")
+check("بعد إلغاء التسوية التحويل بيتلغي و1300 مطابق", gap() < D("0.1"), gap())
+
+# تعديل فاتورة كان عليها مرتجع ملغي ما بيقعش
+lot = ready("edit")
+inv = sell(cust, lot, 10)
+rt = returns.create_customer_return("2026-12-12", cust, None, "R", "",
+                                    [{"lot_id": lot, "kilos": 5, "count_tops": 0}], warehouse_id=1)
+documents.cancel_document("returns_customer", rt["doc_id"], "x")
+documents.edit_sales_invoice(inv["doc_id"], "2026-12-11", cust, None, "credit", "S", "",
+                             [{"lot_id": lot, "kilos": 8, "count_tops": 1}], warehouse_id=1)
+check("تعديل فاتورة بعد مرتجع ملغي", gap() < D("0.1"), gap())
+
 print()
 print("FAILED: " + ", ".join(fails) if fails else "ALL PASSED")
 sys.exit(1 if fails else 0)

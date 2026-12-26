@@ -228,7 +228,8 @@ def _refuse_if_revalued_after(cur, rows, doc):
         "JOIN revaluation_lines l ON l.doc_id = r.id "
         "WHERE l.lot_id = ANY(%s) AND r.status <> 'cancelled' AND r.created_at > %s "
         "ORDER BY r.created_at LIMIT 1",
-        ([r["lot_id"] for r in rows], doc["created_at"]))
+        (cost_correction.with_transferred_parts(cur, [r["lot_id"] for r in rows]),
+         doc["created_at"]))
     rv = cur.fetchone()
     if rv:
         raise BusinessError(
