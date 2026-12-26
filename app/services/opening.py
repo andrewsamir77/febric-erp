@@ -31,9 +31,25 @@ PARTY = {"customers": ("customer", "customers", "debit"),
 
 
 def _existing(kind):
+    """الرصيد الأساسي الساري للنوع (مش الملغي، ومش إضافة لوط منسي)."""
     rows = db.query("SELECT id, sys_no, doc_date, status FROM opening_docs "
-                    "WHERE kind = %s", (kind,))
+                    "WHERE kind = %s AND NOT is_addition "
+                    "ORDER BY (status = 'posted') DESC, id DESC", (kind,))
     return rows[0] if rows else None
+
+
+def _live(kind, is_addition=False):
+    rows = db.query("SELECT id, sys_no, doc_date, status FROM opening_docs "
+                    "WHERE kind = %s AND is_addition = %s AND status <> 'cancelled' "
+                    "ORDER BY id DESC", (kind, is_addition))
+    return rows[0] if rows else None
+
+
+def additions(kind):
+    """مستندات «لوط منسي» السارية للنوع ده."""
+    return db.query("SELECT id, sys_no, doc_date, notes FROM opening_docs "
+                    "WHERE kind = %s AND is_addition AND status <> 'cancelled' "
+                    "ORDER BY id", (kind,))
 
 
 def existing(kind):
@@ -59,14 +75,10 @@ def save_opening(kind, doc_date, lines, notes=""):
     """تسجيل رصيد افتتاحي لنوع واحد. التعديل بعد كده للأدمن بس وبيتسجل في التدقيق."""
     if kind not in KINDS:
         raise BusinessError("نوع الرصيد الافتتاحي مش معروف.")
-    old = _existing(kind)
+    old = _live(kind)
     perm.require("opening", "edit" if old else "add")
     lock.check(doc_date)
     user = context.current_user()
-    if old and old.get("status") == "cancelled":
-        raise BusinessError(
-            "الرصيد الافتتاحي للنوع ده اتلغى قبل كده، ورصيد واحد بس مسموح لكل "
-            "نوع — استخدم تسوية مخزون لو محتاج تصحح الأرصدة.")
     if old and not getattr(user, "is_admin", False):
         raise BusinessError("الرصيد الافتتاحي للنوع ده اتسجل قبل كده — التعديل للأدمن بس.")
     if old and kind in STOCK_KINDS:
@@ -246,17 +258,43 @@ def move_raw_to_dyehouse(dyehouse_id):
 def opening_summary():
     """الأنواع المسجلة وإجمالياتها (للعرض في الشاشة)."""
     return db.query(
-        "SELECT d.kind, d.sys_no, d.doc_date, COALESCE(SUM(l.amount), 0) AS total, "
-        "count(l.id) AS rows FROM opening_docs d "
-        "LEFT JOIN opening_lines l ON l.doc_id = d.id "
-        "GROUP BY d.kind, d.sys_no, d.doc_date ORDER BY d.id")
+        "SELECT d.kind, d.sys_no, d.doc_date, d.is_addition, d.status, "
+        "COALESCE(SUM(l.amount), 0) AS total, count(l.id) AS rows "
+        "FROM opening_docs d LEFT JOIN opening_lines l ON l.doc_id = d.id "
+        "GROUP BY d.kind, d.sys_no, d.doc_date, d.is_addition, d.status "
+        "ORDER BY d.id")
 
 
 def opening_lines(kind):
-    rows = _existing(kind)
-    if not rows:
-        return []
+    """سطور الرصيد الأساسي + كل الإضافات السارية (الملغي ما بيظهرش)."""
     return db.query(
-        "SELECT l.*, lt.lot_no FROM opening_lines l "
-        "LEFT JOIN lots lt ON lt.id = l.lot_id WHERE l.doc_id = %s ORDER BY l.id",
-        (rows["id"],))
+        "SELECT l.*, lt.lot_no, d.sys_no, d.doc_date, d.is_addition "
+        "FROM opening_lines l JOIN opening_docs d ON d.id = l.doc_id "
+        "LEFT JOIN lots lt ON lt.id = l.lot_id "
+        "WHERE d.kind = %s AND d.status <> 'cancelled' ORDER BY l.id", (kind,))
+
+
+@friendly_concurrency
+def add_forgotten_lots(kind, doc_date, lines, notes=""):
+    """إضافة لوط منسي: مستند افتتاحي مستقل بيضيف لوطات جديدة على نفس النوع.
+
+    الرصيد الأساسي واحد بس لكل نوع، لكن اللوط المنسي مش تصحيح للرصيد —
+    فهو مستند إضافي بقيده، والاتنين بيفضلوا في السجل.
+    """
+    if kind not in STOCK_KINDS:
+        raise BusinessError("إضافة لوط منسي للأرصدة الافتتاحية للمخزون بس.")
+    perm.require("opening", "add")
+    lock.check(doc_date)
+    if not lines:
+        raise BusinessError("مفيش سطور — ضيف اللوط المنسي الأول.")
+    with db.transaction() as cur:
+        sys_no = docs.next_sys_no(cur, "opening")
+        cur.execute(
+            "INSERT INTO opening_docs(sys_no, kind, doc_date, notes, is_addition) "
+            "VALUES (%s,%s,%s,%s,TRUE) RETURNING id",
+            (sys_no, kind, doc_date, notes or "لوط منسي"))
+        doc_id = cur.fetchone()["id"]
+        total = _save_lines(cur, kind, doc_id, doc_date, lines)
+        audit.record(cur, "create", "opening", doc_id, KINDS[kind],
+                     f"إضافة لوط منسي — {money(total)}")
+    return {"doc_id": doc_id, "total": total, "sys_no": sys_no}
