@@ -49,9 +49,10 @@ except BusinessError as ex:
 after = db.query("SELECT count(*) AS n FROM opening_docs")[0]["n"]
 check("ولا حاجة اتسجلت", before == after, (before, after))
 
-# كود موجود: الملف يتقبل عادي
+# كودين موجودين ومختلفين: الملف يتقبل عادي
+ids = [r["id"] for r in db.query("SELECT id FROM customers ORDER BY id LIMIT 2")]
 path2 = "/tmp/opn_good_code.xlsx"
-build(path2, [(1, 1000), (1, 500)])
+build(path2, [(ids[0], 1000), (ids[1], 500)])
 res = importer.import_file("opening_customers", path2, "2026-11-01", "good.xlsx")
 check("الملف الصح لسه بيتقبل", res["rows"] == 2, res)
 

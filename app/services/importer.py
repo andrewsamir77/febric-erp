@@ -108,7 +108,14 @@ def preview(kind, path):
     headers, rows = _read(path)
     expected = TEMPLATES[kind]
     if headers[:len(expected)] != expected:
-        raise BusinessError("قالب الملف مش مطابق — نزّل القالب واستخدمه.")
+        missing = [c for c in expected if c not in headers]
+        if missing:
+            raise BusinessError(
+                "قالب الملف مش مطابق — الأعمدة الناقصة: " + "، ".join(missing)
+                + ". نزّل القالب واستخدمه.")
+        raise BusinessError(
+            "قالب الملف مش مطابق — ترتيب الأعمدة مختلف. الترتيب الصح: "
+            + "، ".join(expected) + ".")
     parsed, errors = [], []
     for i, row in enumerate(rows, 2):
         if all(c in (None, "") for c in row):
@@ -192,6 +199,7 @@ def _import_opening(kind, parsed, doc_date):
     target = OPENING_KIND[kind]
     lines = []
     table = REF_TABLE[target]
+    seen = {}
     for i, values in parsed:
         ref = values[0]
         amount = values[1]
@@ -199,6 +207,12 @@ def _import_opening(kind, parsed, doc_date):
             ref_id = int(str(ref).strip())
         except (TypeError, ValueError):
             raise BusinessError(f"سطر {i}: الكود لازم يكون رقم.")
+        # نفس الكود مرتين في الملف: الملف كله يترفض (زي تكرار رقم اللوط)
+        if ref_id in seen:
+            raise BusinessError(
+                f"سطر {i}: الكود {ref_id} مكرر في الملف (اتكتب قبل كده في سطر "
+                f"{seen[ref_id]}) — كل طرف يتكتب مرة واحدة، واجمع المبالغ في سطر واحد.")
+        seen[ref_id] = i
         try:
             amount = float(str(amount).replace(",", ""))
         except (TypeError, ValueError):

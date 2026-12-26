@@ -26,6 +26,7 @@ SUITES=(
   "test_edit_return_race.py:fabric_err"
   "test_dye_update_twice.py:fabric_du"
   "test_opening_import_unknown_code.py:fabric_opn2"
+  "test_opening_import_validation.py:fabric_opn3"
   "test_concurrent_accounts.py:fabric_conc"
   "test_cancel_extra_docs.py:fabric_cx"
   "test_import_stock_openings.py:fabric_imp"
