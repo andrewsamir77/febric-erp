@@ -61,6 +61,10 @@ def party_account(cur, party_type, party_id, name=None):
     """بيرجع حساب الطرف التفصيلي، وبيعملة أول مرة تحت الحساب الرئيسي."""
     if party_type not in PARTY_PARENT:
         raise BusinessError(f"نوع طرف غير معروف: {party_type}")
+    if party_type == "treasury":
+        # الخزينة ليها حساب بحسب نوعها: نقدية 1100، بنك 1110، شيكات 1120.
+        # من غير ده الفرق كان بيتقيّد على 1100-رقم حتى لو الخزينة بنك.
+        return treasury_account(cur, party_id)
     parent = PARTY_PARENT[party_type]
     code = f"{parent}-{party_id}"
     cur.execute("SELECT id FROM accounts WHERE code = %s", (code,))

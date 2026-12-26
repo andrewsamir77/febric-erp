@@ -7,7 +7,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app import auth, db
 from app.errors import BusinessError
-from app.services import accounting, codes, context, documents, dye, purchases, returns, sales, small_ops, transfers
+from app.services import accounting, codes, context, documents, dye, purchases, returns, sales, samples, small_ops, transfers
 from app.services import cost_correction as cc
 
 fails = []
@@ -121,6 +121,70 @@ returns.create_supplier_return("raw", "2026-12-12", 1, "1", "",
                                [{"lot_id": sub, "kilos": 30, "count_tops": 3}], dyehouse_id=dh2)
 msg = refused(lambda: documents.cancel_document("dye_transfers", t["doc_id"], "x"))
 check("مرتجع الخام بيمنع إلغاء التحويل", msg is not None, msg)
+
+# ===== إضافة مننا فوق patch المراجع =====
+
+# 1) طرف الخزينة: الفرق لازم يروح حساب الخزينة الصح (بنك 1110 مش نقدية 1100)
+bank = codes.save("treasuries", None, {"name": "cc-bank", "kind": "bank"})
+lot = ready("g")
+fix(lot, "70", party_type="treasury", party_id=bank)
+check("طرف خزينة بنك اتقيّد على 1110", bal(f"1110-{bank}") == D("-1000"), bal(f"1110-{bank}"))
+check("مفيش حساب نقدية اتعمل بالغلط",
+      not db.query("SELECT 1 FROM accounts WHERE code=%s", (f"1100-{bank}",)))
+cash = codes.save("treasuries", None, {"name": "cc-cash", "kind": "cash"})
+lot = ready("g2")
+fix(lot, "70", party_type="treasury", party_id=cash)
+check("طرف خزينة نقدية على 1100", bal(f"1100-{cash}") == D("-1000"), bal(f"1100-{cash}"))
+
+# 2) تسعير أمر الشراء بعد تصحيح التكلفة بيترفض
+p = purchases.create_purchase("ready", "2026-12-10", 1, 1, "h", "", [
+    {"product_id": 1, "color_id": 1, "kilos": 100, "count_tops": 10,
+     "price": 60, "sale_price": 100}])
+line = db.query("SELECT id, lot_id FROM purchase_lines WHERE doc_id=%s", (p["doc_id"],))[0]
+fix(line["lot_id"], "70")
+msg = refused(lambda: purchases.set_prices(p["doc_id"], {line["id"]: "75"}))
+check("تسعير أمر شراء بعد تصحيح بيترفض", msg and "تصحيح تكلفة" in msg, msg)
+check("سعر السطر ما اتغيرش",
+      D(db.query("SELECT price FROM purchase_lines WHERE id=%s", (line["id"],))[0]["price"]) == D("60"))
+
+# 3) تسعير استلام مصبغة بعد تصحيح التكلفة بيترفض
+p = purchases.create_purchase("raw", "2026-12-10", 1, 1, "i", "", [
+    {"product_id": 1, "kilos": 100, "count_tops": 10, "price": 50}])
+rc = dye.create_dye_receipt("2026-12-11", 1, 1, "i", "", [
+    {"lot_id": lot_of(p["doc_id"]), "raw_kilos": 100, "finished_kilos": 90,
+     "count_tops": 9, "color_id": 1, "dye_price": 20, "pack_price": 0}])
+dl = db.query("SELECT id, lot_id FROM dye_receipt_lines WHERE doc_id=%s", (rc["doc_id"],))[0]
+fix(dl["lot_id"], str(D("70")))
+msg = refused(lambda: dye.set_dye_prices(rc["doc_id"],
+                                         {dl["id"]: {"dye_price": "25", "pack_price": "0"}}))
+check("تسعير استلام مصبغة بعد تصحيح بيترفض", msg and "تصحيح تكلفة" in msg, msg)
+
+# 4) إلغاء تصحيح بعد بيع كامل: COGS يرجع صفر و1300 مطابق وتكلفة اللوط ترجع
+lot = ready("j")
+sell(cust, lot, 100)
+cogs0 = bal("5100")
+r = fix(lot, "70")
+check("بيع كامل: COGS فرق كامل", r["cogs"] == D("1000") and r["inventory"] == 0, r)
+documents.cancel_document("cost_corrections", r["doc_id"], "x")
+cost_back = D(db.query("SELECT cost_per_kg FROM lots WHERE id=%s", (lot,))[0]["cost_per_kg"])
+check("إلغاء تصحيح بعد بيع: COGS رجع", bal("5100") == cogs0, (cogs0, bal("5100")))
+check("إلغاء تصحيح بعد بيع: التكلفة رجعت", cost_back == D("60"), cost_back)
+check("إلغاء تصحيح بعد بيع: 1300 مطابق", gap() < D("0.1"), gap())
+
+# 5) لوط مخزونه صفر ومبيعاته صفر: التصحيح بيترفض
+lot = ready("k")
+samples.create_sample("2026-12-12", cust, 1, "1", "",
+                      [{"lot_id": lot, "kilos": 100, "count_tops": 10}])
+msg = refused(lambda: fix(lot, "70"))
+check("لوط من غير رصيد ولا مبيعات بيترفض", msg and "مفيش رصيد ولا مبيعات" in msg, msg)
+
+# 6) التكلفة الجديدة صفر أو سالبة مرفوضة
+lot = ready("m")
+for bad in ("0", "-5"):
+    msg = refused(lambda bad=bad: fix(lot, bad))
+    check(f"تكلفة جديدة {bad} مرفوضة", msg and "أكبر من صفر" in msg, msg)
+check("التكلفة ما اتغيرتش بعد الرفض",
+      D(db.query("SELECT cost_per_kg FROM lots WHERE id=%s", (lot,))[0]["cost_per_kg"]) == D("60"))
 
 print()
 print("FAILED: " + ", ".join(fails) if fails else "ALL PASSED")
