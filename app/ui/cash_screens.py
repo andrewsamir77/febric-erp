@@ -16,6 +16,7 @@ from app.services import cash as cash_svc
 from app.services import codes as codes_svc
 from app.ui import print_flow
 from app.ui.doc_common import (DecimalEdit, HistoryPanel, date_edit, fill_combo,
+                                status_label,
                                money, put_row, table)
 
 
@@ -300,14 +301,16 @@ class ExpenseScreen(QWidget):
         btns.addStretch(1)
 
         self.history = HistoryPanel(
-            ["الرقم الآلي", "التاريخ", "النوع", "الخزينة", "المبلغ", "ملاحظات"],
+            ["الرقم الآلي", "التاريخ", "النوع", "الخزينة", "المبلغ", "ملاحظات",
+             "الحالة"],
             [("sys_no", "sys_no", None), ("date", "doc_date", None),
              ("kind", "expense_type", None), ("wh", "treasury", None),
-             ("amount", "amount", lambda v, r: money(v)), ("note", "notes", None)],
+             ("amount", "amount", lambda v, r: money(v)), ("note", "notes", None),
+             ("status", "status", lambda v, r: status_label(v))],
             ["سطر"], [("n", "id", None)],
             load_docs=cash_svc.expenses_list,
             load_lines=lambda doc_id: [],
-            print_title="مصروف")
+            print_title="مصروف", doc_table="expenses")
         lay.addWidget(self.history, 1)
         self.history.refresh()
 
@@ -370,14 +373,15 @@ class PartnerWithdrawalScreen(QWidget):
         btns.addStretch(1)
 
         self.history = HistoryPanel(
-            ["الرقم الآلي", "التاريخ", "الشريك", "الخزينة", "المبلغ"],
+            ["الرقم الآلي", "التاريخ", "الشريك", "الخزينة", "المبلغ", "الحالة"],
             [("sys_no", "sys_no", None), ("date", "doc_date", None),
              ("partner", "partner", None), ("wh", "treasury", None),
-             ("amount", "amount", lambda v, r: money(v))],
+             ("amount", "amount", lambda v, r: money(v)),
+             ("status", "status", lambda v, r: status_label(v))],
             ["سطر"], [("n", "id", None)],
             load_docs=cash_svc.partner_withdrawals_list,
             load_lines=lambda doc_id: [],
-            print_title="سحب شريك")
+            print_title="سحب شريك", doc_table="partner_withdrawals")
         lay.addWidget(self.history, 1)
         self.history.refresh()
 

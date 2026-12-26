@@ -22,12 +22,13 @@ def docs(limit=200):
         "SELECT s.id, s.sys_no, s.serial, s.doc_date, s.notes, "
         "COALESCE(c.name, '—') AS party, w.name AS warehouse, "
         "COALESCE(sum(sl.kilos), 0) AS kilos, "
-        "COALESCE(sum(sl.count_tops), 0) AS count_tops "
+        "COALESCE(sum(sl.count_tops), 0) AS count_tops, s.status "
         "FROM samples s "
         "LEFT JOIN customers c ON c.id = s.customer_id "
         "JOIN warehouses w ON w.id = s.warehouse_id "
         "LEFT JOIN sample_lines sl ON sl.doc_id = s.id "
-        "GROUP BY s.id, s.sys_no, s.serial, s.doc_date, s.notes, c.name, w.name "
+        "GROUP BY s.id, s.sys_no, s.serial, s.doc_date, s.notes, c.name, w.name, "
+        "s.status "
         "ORDER BY s.id DESC LIMIT %s", (limit,))
 
 

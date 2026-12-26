@@ -30,6 +30,9 @@ DOC_TABLES = {
     "dye_updates": "seq_dye_updates",
 }
 
+# جدول المستند لما يختلف اسمه عن مفتاح النوع
+TABLE_NAMES = {"opening": "opening_docs"}
+
 LINE_TABLES = {
     "purchases": "purchase_lines",
     "dye_receipts": "dye_receipt_lines",
@@ -43,6 +46,7 @@ LINE_TABLES = {
     "adjustments": "adjustment_lines",
     "revaluations": "revaluation_lines",
     "dye_updates": "dye_update_items",
+    "opening": "opening_lines",
 }
 
 DOC_LABELS = {
@@ -72,6 +76,12 @@ def _check(table):
     return table
 
 
+def table_name(table):
+    """اسم الجدول الحقيقي في قاعدة البيانات (الرصيد الافتتاحي اسمه opening_docs)."""
+    _check(table)
+    return TABLE_NAMES.get(table, table)
+
+
 def label(table):
     return DOC_LABELS.get(table, table)
 
@@ -85,7 +95,7 @@ def next_sys_no(cur, table):
 
 def header(cur, table, doc_id):
     _check(table)
-    cur.execute(sql.SQL("SELECT * FROM {} WHERE id = %s").format(sql.Identifier(table)),
+    cur.execute(sql.SQL("SELECT * FROM {} WHERE id = %s").format(sql.Identifier(table_name(table))),
                 (doc_id,))
     row = cur.fetchone()
     if row is None:
@@ -107,14 +117,14 @@ def set_status(cur, table, doc_id, status, reason="", user_id=None):
                 "cancelled_at = CASE WHEN %s = 'cancelled' THEN now() ELSE cancelled_at END, "
                 "cancelled_by = CASE WHEN %s = 'cancelled' THEN %s ELSE cancelled_by END, "
                 "updated_at = now() WHERE id = %s")
-        .format(sql.Identifier(table)),
+        .format(sql.Identifier(table_name(table))),
         (status, reason or "", status, status, user_id, doc_id))
 
 
 def bump_version(cur, table, doc_id):
     _check(table)
     cur.execute(sql.SQL("UPDATE {} SET version = version + 1, updated_at = now() "
-                        "WHERE id = %s RETURNING version").format(sql.Identifier(table)),
+                        "WHERE id = %s RETURNING version").format(sql.Identifier(table_name(table))),
                 (doc_id,))
     return cur.fetchone()["version"]
 
@@ -123,7 +133,7 @@ def snapshot(cur, table, doc_id):
     """صورة كاملة من المستند وسطوره (للاحتفاظ بالنسخة القديمة عند التعديل)."""
     _check(table)
     cur.execute(sql.SQL("SELECT row_to_json(t) AS doc FROM {} t WHERE id = %s")
-                .format(sql.Identifier(table)), (doc_id,))
+                .format(sql.Identifier(table_name(table))), (doc_id,))
     head = cur.fetchone()
     cur.execute(sql.SQL("SELECT json_agg(row_to_json(l)) AS lines FROM {} l WHERE doc_id = %s")
                 .format(sql.Identifier(LINE_TABLES[table])), (doc_id,))

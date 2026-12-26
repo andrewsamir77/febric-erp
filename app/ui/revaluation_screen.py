@@ -15,6 +15,7 @@ from app.money import parse_price
 from app.services import reports
 from app.services import revaluation as rev
 from app.ui.doc_common import (HistoryPanel, date_edit, fill_combo, money, put_row,
+                                status_label,
                                qty, table)
 
 NEW_COST_COL = 5
@@ -35,19 +36,22 @@ class RevaluationScreen(QWidget):
         outer.addWidget(self.tabs)
         self.tabs.addTab(self.build_entry(), "إعادة تقييم جديدة")
         self.history = HistoryPanel(
-            ["الرقم الآلي", "التاريخ", "المخزن", "سطور", "كيلو", "الفرق", "ملاحظات"],
+            ["الرقم الآلي", "التاريخ", "المخزن", "سطور", "كيلو", "الفرق", "ملاحظات",
+             "الحالة"],
             [("sys_no", "sys_no", None), ("doc_date", "doc_date", None),
              ("warehouse", "warehouse", None), ("lines", "lines", None),
              ("kilos", "kilos", lambda v, r: qty(v)),
              ("total_value", "total_value", lambda v, r: money(v)),
-             ("notes", "notes", None)],
+             ("notes", "notes", None),
+             ("status", "status", lambda v, r: status_label(v))],
             ["اللوط", "الصنف", "كيلو", "التكلفة القديمة", "التكلفة الجديدة", "الفرق"],
             [("lot_no", "lot_no", None), ("product", "product", None),
              ("kilos", "kilos", lambda v, r: qty(v)),
              ("old_cost", "old_cost", lambda v, r: money(v)),
              ("new_cost", "new_cost", lambda v, r: money(v)),
              ("diff_value", "diff_value", lambda v, r: money(v))],
-            load_docs=rev.documents, load_lines=rev.lines)
+            load_docs=rev.documents, load_lines=rev.lines,
+            doc_table="revaluations")
         self.tabs.addTab(self.history, "التقييمات المحفوظة")
         self.history.refresh()
         self.tabs.currentChanged.connect(

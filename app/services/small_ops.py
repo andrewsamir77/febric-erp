@@ -37,7 +37,8 @@ def _tree_ids(cur, lot_id):
     return [r["id"] for r in cur.fetchall()]
 
 
-def _sold_cogs(cur, lot_id, finished, new_cost, new_total, old_cost=None):
+def _sold_cogs(cur, lot_id, finished, new_cost, new_total, old_cost=None,
+               allow_negative=False):
     """حصة الكيلو اللي اتباع خلاص من التكلفة المضافة.
 
     الكيلو المباع اتقيد بتكلفته وقت البيع، فالمطلوب دلوقتي الفرق بين تكلفته
@@ -80,7 +81,8 @@ def _sold_cogs(cur, lot_id, finished, new_cost, new_total, old_cost=None):
     cogs = money(sold * D(new_cost) - booked)
     if out_k > 0 and old_cost is not None:
         cogs = money(cogs + out_k * (D(new_cost) - D(old_cost)))
-    if cogs < 0:
+    if cogs < 0 and not allow_negative:
+        # الإضافة عمرها ما تنقّص التكلفة؛ الإلغاء بس هو اللي بيرجّعها لتحت
         cogs = Decimal("0.00")
     if cogs > D(new_total):
         cogs = money(new_total)
@@ -197,98 +199,111 @@ def add_costs(doc_date, receipt_id, notes, items, party_type="dyehouse", party_i
                         (doc_id, it["kind"], money(D(it.get("amount"))),
                          D(it.get("kilos") or 0)))
 
-        # مدين 1300 في القيد الساري القديم — القيد الجديد لازم يكمّل عليه
-        cur.execute(
-            "SELECT e.id FROM journal_entries e WHERE e.source_type = 'dye_receipts' "
-            "AND e.source_id = %s AND e.status = 'posted' AND e.reverses_id IS NULL "
-            "AND NOT EXISTS (SELECT 1 FROM journal_entries r WHERE r.reverses_id = e.id)",
-            (receipt_id,))
-        _row = cur.fetchone()
-        prev_inv = Decimal("0")
-        if _row:
-            cur.execute("SELECT COALESCE(sum(l.debit), 0) AS d FROM journal_lines l "
-                        "JOIN accounts a ON a.id = l.account_id "
-                        "WHERE l.entry_id = %s AND a.code = '1300'", (_row["id"],))
-            prev_inv = D(cur.fetchone()["d"])
-        _reverse_current(cur, receipt_id, doc_date, f"تحديث إضافات {sys_no}")
-        # كل الإضافات السابقة والجديدة على الإذن ده — علشان القيد اللي بيتكتب
-        # من الأول يوزّعها على الأطراف اللي اتحملت عليها فعلاً.
-        cur.execute("SELECT party_type, party_id, added_total FROM dye_updates "
-                    "WHERE receipt_id = %s ORDER BY id", (receipt_id,))
-        per_party = [((u["party_type"], u["party_id"]), D(u["added_total"]))
-                     for u in cur.fetchall()]
-        line_fees = [{} for _ in rows]
-        for (key, amt) in per_party:
-            done = Decimal("0")
-            for idx, r in enumerate(rows):
-                fin = D(r["finished_kilos"])
-                if idx == len(rows) - 1:
-                    part = money(amt) - done
-                else:
-                    part = money(money(amt) * fin / total_fin)
-                    done += part
-                line_fees[idx][key] = line_fees[idx].get(key, Decimal("0")) + part
-        parts = []
-        allocated = Decimal("0")
-        inv_total = Decimal("0")
-        for idx, r in enumerate(rows):
-            fin = D(r["finished_kilos"])
-            if idx == len(rows) - 1:
-                share = money(added) - allocated
-            else:
-                share = money(money(added) * fin / total_fin)
-                allocated += share
-            old_total = D(r["total_cost"])
-            raw_cost = money(D(r["raw_kilos"]) * D(r["raw_price"] or 0))
-            new_total = money(old_total + share)
-            new_cost = (new_total / fin).quantize(Decimal("0.0001"))
-            cur.execute("UPDATE dye_receipt_lines SET total_cost = %s, cost_per_kg = %s "
-                        "WHERE id = %s", (new_total, new_cost, r["id"]))
-            # التكلفة الجديدة لازم توصل لكل اللوطات الفرعية كمان — ما عدا
-            # الباقي الخام اللي لسه عند المصبغة: ده بيتقيّم بسعر شراء الخام
-            # (قرار العميل 25 ديسمبر)، مش بتكلفة اللوط بعد الصباغة.
-            cur.execute(TREE_SQL + "UPDATE lots SET cost_per_kg = %s "
-                        "WHERE id IN (SELECT id FROM tree) AND stage <> 'raw' "
-                        "AND id NOT IN (SELECT lot_id FROM dye_receipt_lines "
-                        "WHERE doc_id <> %s)",
-                        (r["lot_id"], new_cost, receipt_id))
-            # قيمة اللي فضل في المخزن بعد التكلفة الجديدة — بنفس تقريب التقرير
-            # (ROUND لكل لوط)، والفرق كله بيتحمل على تكلفة المبيعات. كده 1300
-            # بيساوي تقرير المخزون بالقرش بعد كل إضافة.
-            cur.execute(TREE_SQL + """
-                SELECT b.kilos, l.cost_per_kg AS new_cost
-                FROM tree t
-                JOIN stock_balances b ON b.lot_id = t.id
-                JOIN lots l ON l.id = t.id
-                WHERE l.stage <> 'raw' AND b.kilos <> 0
-                AND l.id NOT IN (SELECT lot_id FROM dye_receipt_lines
-                                 WHERE doc_id <> %s)""", (r["lot_id"], receipt_id))
-            old_c = D(r["cost_per_kg"] or 0)
-            inv_share = sum((money(D(x["kilos"]) * D(x["new_cost"]))
-                             - money(D(x["kilos"]) * old_c)
-                             for x in cur.fetchall()), Decimal("0"))
-            inv_total += inv_share
-            # حصة الكيلو اللي اتباع خلاص بتتحمل على تكلفة المبيعات، مش المخزون
-            sold_share = _sold_cogs(cur, r["lot_id"], fin, new_cost, new_total,
-                                    old_cost=r["cost_per_kg"])
-            parts.append((new_total, raw_cost, new_total - raw_cost, sold_share,
-                          line_fees[idx]))
-        want_inv = money(prev_inv + inv_total)
-        got_inv = money(sum((p[0] for p in parts), Decimal("0"))
-                        - sum((p[3] for p in parts), Decimal("0")))
-        diff = want_inv - got_inv
-        if diff and parts:
-            last = parts[-1]
-            parts[-1] = (last[0], last[1], last[2], money(last[3] - diff), last[4])
-        entries.dye_receipt(cur, receipt_id, doc_date, doc["dyehouse_id"], parts,
-                            f"{doc['sys_no']} (تحديث {sys_no})", backdated_ok=True,
-                            party=(ptype, pid))
+        _post_receipt_cost(cur, doc, receipt_id, doc_date, added, rows,
+                           f"{doc['sys_no']} (تحديث {sys_no})", party=(ptype, pid))
         audit.record(cur, "update", "dye_receipts", receipt_id, str(doc["sys_no"]),
                      f"إضافات {money(added)} — {len(items)} بند — "
                      f"على {dict(PARTY_TYPES)[ptype]}")
     return {"sys_no": sys_no, "doc_id": doc_id, "added": money(added),
             "party_type": ptype, "party_id": pid}
 
+
+def _post_receipt_cost(cur, doc, receipt_id, doc_date, added, rows, label,
+                       party_rows=None, party=None, allow_negative=False):
+    """يعيد كتابة قيد الإذن بتكلفة الإضافات السارية، ويكتب التكلفة على اللوطات.
+
+    added: التغيّر في إجمالي تكلفة السطور (موجب للإضافة، سالب للإلغاء).
+    party_rows: صفوف الإضافات السارية اللي بتتحمل على الأطراف.
+    """
+    # مدين 1300 في القيد الساري القديم — القيد الجديد لازم يكمّل عليه
+    cur.execute(
+        "SELECT e.id FROM journal_entries e WHERE e.source_type = 'dye_receipts' "
+        "AND e.source_id = %s AND e.status = 'posted' AND e.reverses_id IS NULL "
+        "AND NOT EXISTS (SELECT 1 FROM journal_entries r WHERE r.reverses_id = e.id)",
+        (receipt_id,))
+    _row = cur.fetchone()
+    prev_inv = Decimal("0")
+    if _row:
+        cur.execute("SELECT COALESCE(sum(l.debit), 0) AS d FROM journal_lines l "
+                    "JOIN accounts a ON a.id = l.account_id "
+                    "WHERE l.entry_id = %s AND a.code = '1300'", (_row["id"],))
+        prev_inv = D(cur.fetchone()["d"])
+    _reverse_current(cur, receipt_id, doc_date, label)
+    # كل الإضافات السابقة والجديدة على الإذن ده — علشان القيد اللي بيتكتب
+    # من الأول يوزّعها على الأطراف اللي اتحملت عليها فعلاً.
+    if party_rows is None:
+        cur.execute("SELECT party_type, party_id, added_total FROM dye_updates "
+                    "WHERE receipt_id = %s AND status <> 'cancelled' ORDER BY id",
+                    (receipt_id,))
+        party_rows = cur.fetchall()
+    per_party = [((u["party_type"], u["party_id"]), D(u["added_total"]))
+                 for u in party_rows]
+    line_fees = [{} for _ in rows]
+    for (key, amt) in per_party:
+        done = Decimal("0")
+        for idx, r in enumerate(rows):
+            fin = D(r["finished_kilos"])
+            if idx == len(rows) - 1:
+                part = money(amt) - done
+            else:
+                part = money(money(amt) * fin / total_fin)
+                done += part
+            line_fees[idx][key] = line_fees[idx].get(key, Decimal("0")) + part
+    parts = []
+    allocated = Decimal("0")
+    inv_total = Decimal("0")
+    for idx, r in enumerate(rows):
+        fin = D(r["finished_kilos"])
+        if idx == len(rows) - 1:
+            share = money(added) - allocated
+        else:
+            share = money(money(added) * fin / total_fin)
+            allocated += share
+        old_total = D(r["total_cost"])
+        raw_cost = money(D(r["raw_kilos"]) * D(r["raw_price"] or 0))
+        new_total = money(old_total + share)
+        new_cost = (new_total / fin).quantize(Decimal("0.0001"))
+        cur.execute("UPDATE dye_receipt_lines SET total_cost = %s, cost_per_kg = %s "
+                    "WHERE id = %s", (new_total, new_cost, r["id"]))
+        # التكلفة الجديدة لازم توصل لكل اللوطات الفرعية كمان — ما عدا
+        # الباقي الخام اللي لسه عند المصبغة: ده بيتقيّم بسعر شراء الخام
+        # (قرار العميل 25 ديسمبر)، مش بتكلفة اللوط بعد الصباغة.
+        cur.execute(TREE_SQL + "UPDATE lots SET cost_per_kg = %s "
+                    "WHERE id IN (SELECT id FROM tree) AND stage <> 'raw' "
+                    "AND id NOT IN (SELECT lot_id FROM dye_receipt_lines "
+                    "WHERE doc_id <> %s)",
+                    (r["lot_id"], new_cost, receipt_id))
+        # قيمة اللي فضل في المخزن بعد التكلفة الجديدة — بنفس تقريب التقرير
+        # (ROUND لكل لوط)، والفرق كله بيتحمل على تكلفة المبيعات. كده 1300
+        # بيساوي تقرير المخزون بالقرش بعد كل إضافة.
+        cur.execute(TREE_SQL + """
+            SELECT b.kilos, l.cost_per_kg AS new_cost
+            FROM tree t
+            JOIN stock_balances b ON b.lot_id = t.id
+            JOIN lots l ON l.id = t.id
+            WHERE l.stage <> 'raw' AND b.kilos <> 0
+            AND l.id NOT IN (SELECT lot_id FROM dye_receipt_lines
+                             WHERE doc_id <> %s)""", (r["lot_id"], receipt_id))
+        old_c = D(r["cost_per_kg"] or 0)
+        inv_share = sum((money(D(x["kilos"]) * D(x["new_cost"]))
+                         - money(D(x["kilos"]) * old_c)
+                         for x in cur.fetchall()), Decimal("0"))
+        inv_total += inv_share
+        # حصة الكيلو اللي اتباع خلاص بتتحمل على تكلفة المبيعات، مش المخزون
+        sold_share = _sold_cogs(cur, r["lot_id"], fin, new_cost, new_total,
+                                old_cost=r["cost_per_kg"],
+                                allow_negative=allow_negative)
+        parts.append((new_total, raw_cost, new_total - raw_cost, sold_share,
+                      line_fees[idx]))
+    want_inv = money(prev_inv + inv_total)
+    got_inv = money(sum((p[0] for p in parts), Decimal("0"))
+                    - sum((p[3] for p in parts), Decimal("0")))
+    diff = want_inv - got_inv
+    if diff and parts:
+        last = parts[-1]
+        parts[-1] = (last[0], last[1], last[2], money(last[3] - diff), last[4])
+    entries.dye_receipt(cur, receipt_id, doc_date, doc["dyehouse_id"], parts,
+                        label, backdated_ok=True, party=party)
 
 def _reverse_current(cur, receipt_id, doc_date, reason):
     """بيعكس القيد الساري بس (اللي لسه ما اتعكسش) — مش كل قيود المستند."""
@@ -301,10 +316,47 @@ def _reverse_current(cur, receipt_id, doc_date, reason):
         acc.reverse_entry(cur, row["id"], doc_date, reason)
 
 
+def cancel_update_in_tx(cur, doc_id, doc_date, label):
+    """إلغاء تحديث إضافات: تكلفة الإذن بترجع زي ما كانت قبل التحديث ده.
+
+    بيتنفّذ جوه ترانزاكشن الإلغاء (المستند بيفضل في السجل بحالة ملغي)، وبيعيد
+    كتابة قيد الإذن بتكلفة الإضافات السارية بس.
+    """
+    cur.execute("SELECT * FROM dye_updates WHERE id = %s FOR UPDATE", (doc_id,))
+    u = cur.fetchone()
+    if u is None:
+        raise BusinessError("التحديث مش موجود.")
+    if u.get("status") == "cancelled":
+        raise BusinessError("التحديث ملغي قبل كده.")
+    receipt_id = u["receipt_id"]
+    cur.execute("SELECT * FROM dye_receipts WHERE id = %s FOR UPDATE", (receipt_id,))
+    doc = cur.fetchone()
+    if doc is None:
+        raise BusinessError("إذن الاستلام مش موجود.")
+    cur.execute(
+        "SELECT l.*, lt.lot_no, "
+        "COALESCE(l.raw_price, "
+        "         (SELECT pl.price FROM purchase_lines pl "
+        "          WHERE pl.lot_id = l.lot_id ORDER BY pl.id LIMIT 1), 0) AS raw_price "
+        "FROM dye_receipt_lines l JOIN lots lt ON lt.id = l.lot_id "
+        "WHERE l.doc_id = %s ORDER BY l.id", (receipt_id,))
+    rows = cur.fetchall()
+    if not rows:
+        raise BusinessError("الإذن ده مفيش فيه سطور.")
+    cur.execute("SELECT party_type, party_id, added_total FROM dye_updates "
+                "WHERE receipt_id = %s AND id <> %s AND status <> 'cancelled' "
+                "ORDER BY id", (receipt_id, doc_id))
+    party_rows = cur.fetchall()
+    _post_receipt_cost(cur, doc, receipt_id, doc_date, -D(u["added_total"]), rows,
+                       label, party_rows=party_rows,
+                       party=(u["party_type"], u["party_id"]), allow_negative=True)
+    return {"added": money(D(u["added_total"]))}
+
+
 def updates(limit=100):
     return db.query(
         "SELECT u.id, u.sys_no, u.doc_date, r.sys_no AS receipt_no, d.name AS dyehouse, "
-        "u.added_total, u.notes, count(i.id) AS items "
+        "u.added_total, u.notes, u.status, count(i.id) AS items "
         "FROM dye_updates u JOIN dye_receipts r ON r.id = u.receipt_id "
         "JOIN dyehouses d ON d.id = r.dyehouse_id "
         "LEFT JOIN dye_update_items i ON i.doc_id = u.id "

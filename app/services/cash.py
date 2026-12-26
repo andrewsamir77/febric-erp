@@ -279,12 +279,14 @@ def payments_list(limit=200):
 def expenses_list(limit=200):
     return db.query(
         "SELECT e.id, e.sys_no, e.doc_date, t.name AS expense_type, w.name AS treasury, "
-        "e.amount, e.notes FROM expenses e JOIN expense_types t ON t.id = e.expense_type_id "
+        "e.amount, e.notes, e.status FROM expenses e "
+        "JOIN expense_types t ON t.id = e.expense_type_id "
         "JOIN treasuries w ON w.id = e.treasury_id ORDER BY e.id DESC LIMIT %s", (limit,))
 
 
 def partner_withdrawals_list(limit=200):
     return db.query(
         "SELECT pw.id, pw.sys_no, pw.doc_date, p.name AS partner, w.name AS treasury, "
-        "pw.amount FROM partner_withdrawals pw JOIN partners p ON p.id = pw.partner_id "
+        "pw.amount, pw.status FROM partner_withdrawals pw "
+        "JOIN partners p ON p.id = pw.partner_id "
         "JOIN treasuries w ON w.id = pw.treasury_id ORDER BY pw.id DESC LIMIT %s", (limit,))

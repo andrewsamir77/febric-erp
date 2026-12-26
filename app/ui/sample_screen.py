@@ -14,6 +14,7 @@ from app.errors import BusinessError
 from app.services import samples as samples_svc
 from app.ui import print_flow
 from app.ui.doc_common import (HistoryPanel, date_edit, dec, fill_combo, money,
+                                status_label,
                                put_row, qty, table)
 from app.ui.purchase_screen import count_spin, kilos_spin
 
@@ -94,11 +95,13 @@ class SampleScreen(QWidget):
         lay.addLayout(tail)
 
         self.history = HistoryPanel(
-            ["الرقم الآلي", "رقم الإذن", "التاريخ", "العميل", "المخزن", "كيلو", "عدد"],
+            ["الرقم الآلي", "رقم الإذن", "التاريخ", "العميل", "المخزن", "كيلو", "عدد",
+             "الحالة"],
             [("sys_no", "sys_no", None), ("serial", "serial", lambda v, r: v or "—"),
              ("doc_date", "doc_date", None), ("party", "party", None),
              ("wh", "warehouse", None), ("kilos", "kilos", lambda v, r: qty(v)),
-             ("count", "count_tops", lambda v, r: v)],
+             ("count", "count_tops", lambda v, r: v),
+             ("status", "status", lambda v, r: status_label(v))],
             ["اللوط", "الصنف", "اللون", "كيلو", "عدد"],
             [("lot", "lot_no", None), ("product", "product", None),
              ("color", "color", lambda v, r: v or "—"),
@@ -106,7 +109,7 @@ class SampleScreen(QWidget):
              ("count", "count_tops", lambda v, r: v)],
             load_docs=samples_svc.sample_docs,
             load_lines=samples_svc.sample_lines,
-            print_title="إذن عينة")
+            print_title="إذن عينة", doc_table="samples")
         lay.addWidget(self.history, 1)
         self.history.refresh()
 

@@ -106,7 +106,8 @@ def create(doc_date, warehouse_id, notes, lines):
 def documents(limit=200):
     return perm.hide_money(db.query(
         "SELECT r.id, r.sys_no, r.doc_date, COALESCE(w.name, 'كل المخازن') AS warehouse, "
-        "r.notes, r.total_value, count(l.id) AS lines, COALESCE(sum(l.kilos), 0) AS kilos "
+        "r.notes, r.total_value, r.status, count(l.id) AS lines, "
+        "COALESCE(sum(l.kilos), 0) AS kilos "
         "FROM revaluations r LEFT JOIN warehouses w ON w.id = r.warehouse_id "
         "LEFT JOIN revaluation_lines l ON l.doc_id = r.id "
         "GROUP BY r.id, w.name ORDER BY r.id DESC LIMIT %s", (limit,)))

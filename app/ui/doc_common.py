@@ -106,6 +106,11 @@ class DecimalEdit(QLineEdit):
         self.setText(self._format(parsed))
 
 
+def status_label(v):
+    """حالة المستند في القايمة: مرحّل ولا ملغي (الإلغاء بيعكس الأثر ويسيب المستند)."""
+    return "ملغي" if v == "cancelled" else "مرحّل"
+
+
 def date_edit():
     e = QDateEdit()
     e.setCalendarPopup(True)

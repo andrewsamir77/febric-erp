@@ -13,6 +13,7 @@ from app import erp
 from app.errors import BusinessError
 from app.services import small_ops as ops
 from app.ui.doc_common import (HistoryPanel, date_edit, fill_combo, money, put_row,
+                                status_label,
                                qty, table)
 from app.ui.purchase_screen import kilos_spin, price_spin
 
@@ -34,17 +35,19 @@ class DyeUpdateScreen(QWidget):
         self.tabs.addTab(self.build_entry(), "تحديث جديد")
         self.history = HistoryPanel(
             ["الرقم الآلي", "التاريخ", "إذن الاستلام", "المصبغة", "بنود", "المبلغ",
-             "ملاحظات"],
+             "ملاحظات", "الحالة"],
             [("sys_no", "sys_no", None), ("doc_date", "doc_date", None),
              ("receipt_no", "receipt_no", None), ("dyehouse", "dyehouse", None),
              ("items", "items", None),
              ("added_total", "added_total", lambda v, r: money(v)),
-             ("notes", "notes", None)],
+             ("notes", "notes", None),
+             ("status", "status", lambda v, r: status_label(v))],
             ["النوع", "المبلغ", "الكيلو"],
             [("kind", "kind", lambda v, r: ops.kind_label(v)),
              ("amount", "amount", lambda v, r: money(v)),
              ("kilos", "kilos", lambda v, r: qty(v))],
-            load_docs=ops.updates, load_lines=ops.update_items)
+            load_docs=ops.updates, load_lines=ops.update_items,
+            doc_table="dye_updates")
         self.tabs.addTab(self.history, "التحديثات المحفوظة")
         self.history.refresh()
         self.tabs.currentChanged.connect(

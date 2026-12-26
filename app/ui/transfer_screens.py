@@ -13,6 +13,7 @@ from app.ui.errors import show_error
 from app import erp, returns
 from app.ui import print_flow
 from app.ui.doc_common import (HistoryPanel, date_edit, dec, fill_combo, money,
+                                status_label,
                                put_row, qty, table)
 from app.ui.purchase_screen import count_spin, kilos_spin
 
@@ -33,11 +34,13 @@ class WarehouseTransferScreen(QWidget):
         self.tabs.addTab(self.build_entry(), "تحويل جديد")
 
         self.history = HistoryPanel(
-            ["الرقم الآلي", "رقم الإذن", "التاريخ", "من مخزن", "إلى مخزن", "كيلو", "عدد"],
+            ["الرقم الآلي", "رقم الإذن", "التاريخ", "من مخزن", "إلى مخزن", "كيلو", "عدد",
+             "الحالة"],
             [("sys_no", "sys_no", None), ("serial", "serial", lambda v, r: v or "—"),
              ("doc_date", "doc_date", None), ("party", "party", None),
              ("dest", "dest", None), ("kilos", "kilos", lambda v, r: qty(v)),
-             ("count", "count_tops", lambda v, r: v)],
+             ("count", "count_tops", lambda v, r: v),
+             ("status", "status", lambda v, r: status_label(v))],
             ["اللوط", "اللوط بعد التحويل", "الصنف", "اللون", "كيلو", "عدد", "سعر الكيلو"],
             [("from", "lot_from", None), ("to", "lot_to", None),
              ("product", "product", None), ("color", "color", lambda v, r: v or "—"),
@@ -46,7 +49,7 @@ class WarehouseTransferScreen(QWidget):
              ("cpk", "cost_per_kg", lambda v, r: money(v))],
             load_docs=returns.transfer_docs,
             load_lines=returns.transfer_lines,
-            print_title=self.title)
+            print_title=self.title, doc_table="transfers")
         self.tabs.addTab(self.history, "التحويلات السابقة")
         self.history.refresh()
 
@@ -252,11 +255,13 @@ class DyeTransferScreen(QWidget):
         self.tabs.addTab(self.build_entry(), "تحويل جديد")
 
         self.history = HistoryPanel(
-            ["الرقم الآلي", "رقم الإذن", "التاريخ", "من مصبغة", "إلى مصبغة", "كيلو", "عدد"],
+            ["الرقم الآلي", "رقم الإذن", "التاريخ", "من مصبغة", "إلى مصبغة", "كيلو", "عدد",
+             "الحالة"],
             [("sys_no", "sys_no", None), ("serial", "serial", lambda v, r: v or "—"),
              ("doc_date", "doc_date", None), ("party", "party", None),
              ("dest", "dest", None), ("kilos", "kilos", lambda v, r: qty(v)),
-             ("count", "count_tops", lambda v, r: v)],
+             ("count", "count_tops", lambda v, r: v),
+             ("status", "status", lambda v, r: status_label(v))],
             ["اللوط", "الصنف", "اللون", "كيلو", "عدد"],
             [("lot", "lot_no", None), ("product", "product", None),
              ("color", "color", lambda v, r: v or "—"),
@@ -264,7 +269,7 @@ class DyeTransferScreen(QWidget):
              ("count", "count_tops", lambda v, r: v)],
             load_docs=returns.dye_transfer_docs,
             load_lines=returns.dye_transfer_lines,
-            print_title=self.title)
+            print_title=self.title, doc_table="dye_transfers")
         self.tabs.addTab(self.history, "التحويلات السابقة")
         self.history.refresh()
 

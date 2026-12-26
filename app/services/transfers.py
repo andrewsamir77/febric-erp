@@ -132,7 +132,8 @@ def create_dye_transfer(doc_date, from_dh, to_dh, serial, notes, lines):
                 cur.execute("UPDATE lots SET kilos = kilos - %s, "
                             "count_tops = count_tops - %s WHERE id = %s",
                             (want, want_c, lot["id"]))
-                repo.insert_dye_transfer_line(cur, doc_id, new_id, want, want_c)
+                repo.insert_dye_transfer_line(cur, doc_id, new_id, want, want_c,
+                                             parent_lot_id=lot["id"])
         audit.record(cur, "create", "dye_transfers", doc_id, f"{sys_no}/{serial}",
                      f"{len(lines)} سطر")
     return {"sys_no": sys_no, "doc_id": doc_id}

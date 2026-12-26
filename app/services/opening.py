@@ -31,7 +31,8 @@ PARTY = {"customers": ("customer", "customers", "debit"),
 
 
 def _existing(kind):
-    rows = db.query("SELECT id, sys_no, doc_date FROM opening_docs WHERE kind = %s", (kind,))
+    rows = db.query("SELECT id, sys_no, doc_date, status FROM opening_docs "
+                    "WHERE kind = %s", (kind,))
     return rows[0] if rows else None
 
 
@@ -62,6 +63,10 @@ def save_opening(kind, doc_date, lines, notes=""):
     perm.require("opening", "edit" if old else "add")
     lock.check(doc_date)
     user = context.current_user()
+    if old and old.get("status") == "cancelled":
+        raise BusinessError(
+            "الرصيد الافتتاحي للنوع ده اتلغى قبل كده، ورصيد واحد بس مسموح لكل "
+            "نوع — استخدم تسوية مخزون لو محتاج تصحح الأرصدة.")
     if old and not getattr(user, "is_admin", False):
         raise BusinessError("الرصيد الافتتاحي للنوع ده اتسجل قبل كده — التعديل للأدمن بس.")
     if old and kind in STOCK_KINDS:

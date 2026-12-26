@@ -14,6 +14,7 @@ from app.errors import BusinessError
 from app.services import adjustment as adj
 from app.services import reports
 from app.ui.doc_common import (HistoryPanel, date_edit, fill_combo, money, put_row,
+                                status_label,
                                qty, table)
 from app.ui.purchase_screen import count_spin, kilos_spin, price_spin
 
@@ -35,21 +36,23 @@ class AdjustmentScreen(QWidget):
         self.tabs.addTab(self.build_entry(), "تسوية جديدة")
         self.history = HistoryPanel(
             ["الرقم الآلي", "التاريخ", "المخزن", "النوع", "السبب", "كيلو", "عدد",
-             "القيمة"],
+             "القيمة", "الحالة"],
             [("sys_no", "sys_no", None), ("doc_date", "doc_date", None),
              ("warehouse", "warehouse", None),
              ("kind", "kind", lambda v, r: adj.KIND_LABEL.get(v, v)),
              ("reason_code", "reason_code", lambda v, r: adj.reason_label(v)),
              ("kilos", "kilos", lambda v, r: qty(v)),
              ("count_tops", "count_tops", lambda v, r: v),
-             ("total_value", "total_value", lambda v, r: money(v))],
+             ("total_value", "total_value", lambda v, r: money(v)),
+             ("status", "status", lambda v, r: status_label(v))],
             ["اللوط", "الصنف", "اللون", "كيلو", "عدد", "سعر الكيلو", "القيمة"],
             [("lot_no", "lot_no", None), ("product", "product", None),
              ("color", "color", None), ("kilos", "kilos", lambda v, r: qty(v)),
              ("count_tops", "count_tops", lambda v, r: v),
              ("cost_per_kg", "cost_per_kg", lambda v, r: money(v)),
              ("value", "value", lambda v, r: money(v))],
-            load_docs=adj.documents, load_lines=adj.lines)
+            load_docs=adj.documents, load_lines=adj.lines,
+            doc_table="adjustments")
         self.tabs.addTab(self.history, "التسويات المحفوظة")
         self.history.refresh()
         self.tabs.currentChanged.connect(

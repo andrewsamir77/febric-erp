@@ -3,9 +3,9 @@
 import os
 from decimal import Decimal
 
-from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QLabel,
-                               QLineEdit, QMessageBox, QPushButton, QTabWidget,
-                               QVBoxLayout, QWidget)
+from PySide6.QtWidgets import (QComboBox, QFileDialog, QHBoxLayout, QInputDialog,
+                               QLabel, QLineEdit, QMessageBox, QPushButton,
+                               QTabWidget, QVBoxLayout, QWidget)
 
 
 from app.ui.flow import FlowLayout
@@ -125,6 +125,12 @@ class OpeningTab(QWidget):
         save.setObjectName("Primary")
         save.clicked.connect(self.save)
         tail.addWidget(save)
+        self.b_cancel = QPushButton("إلغاء الرصيد الافتتاحي")
+        self.b_cancel.setToolTip("إلغاء بعكس: القيد العكسي بيتسجل، والرصيد يفضل "
+                                 "في السجل بحالة ملغي")
+        self.b_cancel.clicked.connect(self.cancel_opening)
+        self.b_cancel.setEnabled(False)
+        tail.addWidget(self.b_cancel)
         lay.addLayout(tail)
 
         self.status = QLabel("")
@@ -248,9 +254,43 @@ class OpeningTab(QWidget):
         self.fill_lines()
         self.load_existing()
 
+    def cancel_opening(self):
+        """إلغاء الرصيد الافتتاحي المسجل: عكس القيد، والمستند يفضل في السجل."""
+        doc = opening.existing(self.kind)
+        if not doc:
+            QMessageBox.warning(self, "تنبيه", "مفيش رصيد افتتاحي مسجل للنوع ده.")
+            return
+        from app.services import documents
+        if not documents.can("opening", "cancel"):
+            QMessageBox.warning(self, "تنبيه",
+                                "مش مسموح لك بإلغاء الرصيد الافتتاحي.")
+            return
+        if QMessageBox.question(
+                self, "تأكيد الإلغاء",
+                "الرصيد هيفضل في السجل بحالة «ملغي»، والقيد بتاعه هيتعكس. "
+                "تحب تكمل؟") != QMessageBox.StandardButton.Yes:
+            return
+        reason, ok = QInputDialog.getText(self, "سبب الإلغاء", "اكتب سبب الإلغاء:")
+        if not ok:
+            return
+        try:
+            documents.cancel_document("opening", doc["id"], reason)
+        except Exception as ex:
+            QMessageBox.warning(self, "تنبيه", str(ex))
+            return
+        QMessageBox.information(self, "تم", "الرصيد الافتتاحي اتلغى وأثره اتعكس.")
+        self.load_existing()
+
     def load_existing(self):
-        rows = opening.opening_lines(self.kind)
-        if rows:
+        doc = opening.existing(self.kind)
+        rows = opening.opening_lines(self.kind) if doc else []
+        self.b_cancel.setEnabled(bool(doc) and doc.get("status") != "cancelled")
+        if doc and doc.get("status") == "cancelled":
+            self.status.setText(
+                "الرصيد الافتتاحي للنوع ده ملغي — القيد بتاعه اتعكس واتسجل في "
+                "سجل التدقيق. رصيد واحد بس لكل نوع، فلو محتاج تصحح استخدم "
+                "تسوية مخزون.")
+        elif rows:
             self.status.setText(
                 f"النوع ده مسجل قبل كده ({len(rows)} سطر) — "
                 f"التعديل للأدمن بس، وأرصدة المخزون مالهاش تعديل.")

@@ -5,8 +5,8 @@
 • التعديل: بنحفظ نسخة المستند القديمة، وبنعكس أثرها، وبنرحّل الجديدة، في
   transaction واحدة. لو التعديل هيكسر مستندات لاحقة (الرصيد هيبقى أقل من صفر)
   بيترفض برسالة عربية واضحة.
-• التحويلات وأذون الاستلام من المصبغة بتغيّر خصائص اللوط نفسه (مخزن/مرحلة/تكلفة)،
-  فإلغاؤها محتاج مستند عكسي مخصوص — بيترفض دلوقتي برسالة واضحة.
+• التحويلات بتغيّر خصائص اللوط نفسه (المخزن أو المصبغة)، فإلغاؤها بيرجّع الحركة
+  للوط المصدر، وبيرفض لو الرصيد في الوجهة مش كافي (البضاعة اتحركت من هناك).
 """
 
 from decimal import Decimal
@@ -30,9 +30,6 @@ LEDGER_TYPES = {
     "payments": (),
 }
 
-# مستندات بتغيّر خصائص اللوط: الإلغاء لسه مش مدعوم
-STRUCTURAL = ("transfers", "dye_transfers")
-
 # المستند بيرجع لأنھي شاشة (لصلاحية الإلغاء)
 DOC_SCREENS = {
     "purchases": ("po_ready", "po_raw"),
@@ -44,6 +41,13 @@ DOC_SCREENS = {
     "payments": ("payments",),
     "transfers": ("transfer_wh",),
     "dye_transfers": ("transfer_dye",),
+    "adjustments": ("stock_adjustment",),
+    "revaluations": ("stock_revaluation",),
+    "samples": ("samples",),
+    "opening": ("opening",),
+    "dye_updates": ("dye_update",),
+    "expenses": ("expenses",),
+    "partner_withdrawals": ("partner_withdrawals",),
 }
 
 
@@ -75,10 +79,6 @@ def can(table, action):
 
 
 def _doc_types(table):
-    if table in STRUCTURAL:
-        raise BusinessError(
-            f"إلغاء {docs_repo.label(table)} لسه مش مدعوم، لأنه بيغيّر بيانات اللوط نفسه "
-            "(المخزن أو المرحلة أو التكلفة) وبيحتاج مستند عكسي مخصوص.")
     if table not in LEDGER_TYPES:
         raise NotFound("نوع المستند غير معروف.")
     return LEDGER_TYPES[table]
@@ -235,11 +235,148 @@ def _reval_uplift(cur, doc_id, doc_date, label):
     return total
 
 
-# المستندات اللي مالهاش قيد خاص بيها لكن ليها أثر: (جدول, نوع القيد أو None)
+# المستندات اللي مالهاش قيد خاص بيها في LEDGER_TYPES لكن ليها أثر بيتعكس.
+# entry: نوع القيد في دفتر اليومية (None = مفيش قيد)
+# stock: أنواع حركات المخزن اللي المستند عملها (فاضية = مفيش مخزون)
 EXTRA_SOURCES = {
-    "expenses": "expenses",
-    "partner_withdrawals": "partner_withdrawals",
+    "expenses": {"entry": "expenses", "stock": ()},
+    "partner_withdrawals": {"entry": "partner_withdrawals", "stock": ()},
+    "adjustments": {"entry": "adjustments", "stock": ("adjustment",)},
+    "samples": {"entry": "samples", "stock": ("sample",)},
+    "revaluations": {"entry": "revaluations", "stock": ()},
+    "opening": {"entry": "opening", "stock": ("opening",)},
+    "transfers": {"entry": None, "stock": ("transfer_out", "transfer_in")},
+    "dye_transfers": {"entry": None, "stock": ()},
+    "dye_updates": {"entry": None, "stock": ()},
 }
+
+SHORT_STOCK = (
+    "مينفعش يتلغي: رصيد اللوط {lot} هيبقى سالب ({kilos} كيلو) — البضاعة اتحركت "
+    "من المخزن اللي استلمها. رجّعها الأول، أو الغِ المستند اللي بعديه.")
+
+
+def _reverse_stock(cur, doc_types, reverse_type, doc_id, doc_date, note, short_msg=None):
+    """حركات مخزن عكسية لنفس المستند، وبيترفض لو هتخلي رصيد أي لوط سالب."""
+    cur.execute(
+        "SELECT lot_id, warehouse_id, SUM(kilos) AS kilos, "
+        "SUM(count_tops) AS count_tops FROM stock_ledger "
+        "WHERE doc_id = %s AND doc_type = ANY(%s) "
+        "GROUP BY lot_id, warehouse_id "
+        "HAVING SUM(kilos) <> 0 OR SUM(count_tops) <> 0", (doc_id, list(doc_types)))
+    rows = cur.fetchall()
+    if not rows:
+        return 0
+    before = _balance_map(cur, rows)
+    for r in rows:
+        stock.post(cur, reverse_type, doc_id, r["lot_id"], r["warehouse_id"],
+                   -D(r["kilos"]), -int(r["count_tops"]),
+                   note=note[:200], doc_date=doc_date)
+    for (lot_id, warehouse_id), old in before.items():
+        cur.execute("SELECT b.kilos, l.lot_no FROM stock_balances b "
+                    "JOIN lots l ON l.id = b.lot_id "
+                    "WHERE b.lot_id = %s AND b.warehouse_id = %s", (lot_id, warehouse_id))
+        now = cur.fetchone()
+        new_k = D(now["kilos"]) if now else Decimal("0")
+        if new_k < 0 and old >= 0:
+            msg = short_msg or SHORT_STOCK
+            raise DocumentLocked(msg.format(lot=now["lot_no"], kilos=qty(new_k)))
+    return len(rows)
+
+
+def _untransfer(cur, doc_id):
+    """تحويل المخازن: اللوط اللي اتنقل كله بيرجع لمخزنه، واللوط الفرعي بيتلغي."""
+    cur.execute(
+        "SELECT l.lot_id, l.new_lot_id, l.kilos, l.count_tops, "
+        "t.from_warehouse_id, t.to_warehouse_id "
+        "FROM transfer_lines l JOIN transfers t ON t.id = l.doc_id "
+        "WHERE l.doc_id = %s ORDER BY l.id", (doc_id,))
+    for r in cur.fetchall():
+        if r["new_lot_id"] == r["lot_id"]:
+            cur.execute("UPDATE lots SET warehouse_id = %s WHERE id = %s",
+                        (r["from_warehouse_id"], r["lot_id"]))
+        else:
+            # اللوط الفرعي اللي اتعمل في التحويل بيتشال من الرصيد
+            cur.execute("UPDATE lots SET status = 'void', kilos = 0, count_tops = 0 "
+                        "WHERE id = %s", (r["new_lot_id"],))
+
+
+def _undye_transfer(cur, doc_id):
+    """تحويل المصابغ: اللوط بيرجع للمصبغة اللي منه، والجزء المحوّل بيرجع لأصله."""
+    cur.execute(
+        "SELECT l.lot_id, l.kilos, l.count_tops, l.parent_lot_id, "
+        "t.from_dyehouse_id, t.to_dyehouse_id, lt.dyehouse_id AS now_dh, "
+        "lt.received FROM dye_transfer_lines l "
+        "JOIN dye_transfers t ON t.id = l.doc_id JOIN lots lt ON lt.id = l.lot_id "
+        "WHERE l.doc_id = %s ORDER BY l.id", (doc_id,))
+    for r in cur.fetchall():
+        if r["parent_lot_id"]:
+            cur.execute("SELECT 1 FROM dye_receipt_lines WHERE lot_id = %s LIMIT 1",
+                        (r["lot_id"],))
+            if cur.fetchone() or r["received"]:
+                raise BusinessError(
+                    "الجزء اللي اتحول اتستلم في المصبغة بعد كده — الغِ إذن "
+                    "الاستلام الأول، وبعدها الغِ التحويل.")
+            cur.execute("UPDATE lots SET status = 'void', kilos = 0, count_tops = 0 "
+                        "WHERE id = %s", (r["lot_id"],))
+            cur.execute("UPDATE lots SET kilos = kilos + %s, count_tops = count_tops + %s "
+                        "WHERE id = %s",
+                        (D(r["kilos"]), int(r["count_tops"]), r["parent_lot_id"]))
+        else:
+            if r["received"] or r["now_dh"] != r["to_dyehouse_id"]:
+                raise BusinessError(
+                    "اللوط اتحرك من المصبغة اللي اتحول إليها بعد كده (استلام أو "
+                    "تحويل تاني) — الغِ الحركة الأخيرة الأول، وبعدها الغِ التحويل.")
+            cur.execute("UPDATE lots SET dyehouse_id = %s WHERE id = %s",
+                        (r["from_dyehouse_id"], r["lot_id"]))
+
+
+def _restore_revaluation(cur, doc_id):
+    """إعادة التقييم: تكلفة اللوط بترجع زي ما كانت قبل المستند."""
+    cur.execute("SELECT lot_id, old_cost FROM revaluation_lines WHERE doc_id = %s",
+                (doc_id,))
+    for r in cur.fetchall():
+        cur.execute("UPDATE lots SET cost_per_kg = %s WHERE id = %s",
+                    (r["old_cost"], r["lot_id"]))
+
+
+def _void_opening_lots(cur, doc_id):
+    """الرصيد الافتتاحي: اللوطات اللي اتفتحت بيه بتتلغي لو ما اتحركتش."""
+    cur.execute("SELECT lot_id FROM opening_lines WHERE doc_id = %s "
+                "AND lot_id IS NOT NULL", (doc_id,))
+    for r in cur.fetchall():
+        cur.execute("SELECT lot_no FROM lots WHERE id = %s", (r["lot_id"],))
+        lot = cur.fetchone()
+        cur.execute(
+            "SELECT 1 FROM stock_ledger WHERE lot_id = %s "
+            "AND doc_type NOT IN ('opening', 'opening_reverse') LIMIT 1",
+            (r["lot_id"],))
+        moved = cur.fetchone()
+        if not moved:
+            cur.execute("SELECT 1 FROM dye_receipt_lines WHERE lot_id = %s LIMIT 1",
+                        (r["lot_id"],))
+            moved = cur.fetchone()
+        if moved:
+            raise BusinessError(
+                f"اللوط {lot['lot_no']} اتحرك بعد الرصيد الافتتاحي (بيع أو صباغة "
+                "أو تحويل) — ما ينفعش الرصيد يتلغي بعد كده.")
+        cur.execute("UPDATE lots SET status = 'void', kilos = 0, count_tops = 0 "
+                    "WHERE id = %s", (r["lot_id"],))
+
+
+def _check_extra_deps(cur, table, doc_id, head):
+    """الاعتماديات اللي بتمنع الإلغاء لكل نوع."""
+    if table == "revaluations":
+        cur.execute(
+            "SELECT lt.lot_no FROM revaluation_lines l JOIN lots lt ON lt.id = l.lot_id "
+            "WHERE l.doc_id = %s AND EXISTS (SELECT 1 FROM stock_ledger s "
+            "WHERE s.lot_id = l.lot_id AND s.ts > %s) LIMIT 1",
+            (doc_id, head["created_at"]))
+        r = cur.fetchone()
+        if r:
+            raise BusinessError(
+                f"اللوط {r['lot_no']} اتحرك بعد إعادة التقييم (بيع أو تحويل أو "
+                "تسوية) — الغِ الحركة اللي بعده الأول.")
+    return True
 
 
 def _cancel_extra(table, doc_id, reason, in_open_month=False):
@@ -250,6 +387,7 @@ def _cancel_extra(table, doc_id, reason, in_open_month=False):
     """
     from app.services import context
     from app.services import lock as lock_svc
+    spec = EXTRA_SOURCES[table]
     with db.transaction() as cur:
         head = docs_repo.header(cur, table, doc_id)
         if head["status"] == "cancelled":
@@ -265,19 +403,30 @@ def _cancel_extra(table, doc_id, reason, in_open_month=False):
         else:
             lock_svc.check(head["doc_date"])
             reversal_date = head["doc_date"]
-        _check_extra_deps(cur, table, doc_id)
-        source = EXTRA_SOURCES[table]
-        if source:
-            entries.reverse_for(cur, source, doc_id, reversal_date, f"إلغاء — {reason}")
+        _check_extra_deps(cur, table, doc_id, head)
+        if spec["stock"]:
+            _reverse_stock(cur, spec["stock"], f"{table}_reverse", doc_id,
+                           reversal_date, f"عكس أثر مستند: {reason}",
+                           SHORT_STOCK if table == "transfers" else None)
+        if table == "transfers":
+            _untransfer(cur, doc_id)
+        elif table == "dye_transfers":
+            _undye_transfer(cur, doc_id)
+        elif table == "revaluations":
+            _restore_revaluation(cur, doc_id)
+        elif table == "opening":
+            _void_opening_lots(cur, doc_id)
+        elif table == "dye_updates":
+            from app.services import small_ops
+            small_ops.cancel_update_in_tx(cur, doc_id, reversal_date,
+                                          f"إلغاء — {reason}")
+        if spec["entry"]:
+            entries.reverse_for(cur, spec["entry"], doc_id, reversal_date,
+                                f"إلغاء — {reason}")
         docs_repo.set_status(cur, table, doc_id, "cancelled", reason, _user_id())
         audit.record(cur, "cancel", table, doc_id, str(head.get("sys_no") or doc_id),
                      f"إلغاء — {reason}")
     return {"doc_id": doc_id, "reversed_on": str(reversal_date)}
-
-
-def _check_extra_deps(cur, table, doc_id):
-    """مفيش اعتماديات تمنع الإلغاء للنوع ده (المصروف والسحب مالهمش أثر مخزون)."""
-    return True
 
 
 def cancel_document(table, doc_id, reason, in_open_month=False):

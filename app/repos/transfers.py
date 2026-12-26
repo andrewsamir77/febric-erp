@@ -93,10 +93,12 @@ def insert_dye_transfer(cur, sys_no, serial, doc_date, from_dh, to_dh, notes):
     return cur.fetchone()["id"]
 
 
-def insert_dye_transfer_line(cur, doc_id, lot_id, kilos, count_tops):
+def insert_dye_transfer_line(cur, doc_id, lot_id, kilos, count_tops,
+                             parent_lot_id=None):
     cur.execute(
-        "INSERT INTO dye_transfer_lines(doc_id, lot_id, kilos, count_tops) "
-        "VALUES (%s,%s,%s,%s)", (doc_id, lot_id, kilos, count_tops))
+        "INSERT INTO dye_transfer_lines(doc_id, lot_id, kilos, count_tops, "
+        "parent_lot_id) VALUES (%s,%s,%s,%s,%s)",
+        (doc_id, lot_id, kilos, count_tops, parent_lot_id))
 
 
 def set_lot_dyehouse(cur, lot_id, dyehouse_id):
