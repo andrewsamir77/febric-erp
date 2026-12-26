@@ -235,6 +235,51 @@ def _reval_uplift(cur, doc_id, doc_date, label):
     return total
 
 
+# المستندات اللي مالهاش قيد خاص بيها لكن ليها أثر: (جدول, نوع القيد أو None)
+EXTRA_SOURCES = {
+    "expenses": "expenses",
+    "partner_withdrawals": "partner_withdrawals",
+}
+
+
+def _cancel_extra(table, doc_id, reason, in_open_month=False):
+    """إلغاء بعكس للمستندات اللي كانت بترفض «نوع المستند غير معروف».
+
+    نفس قاعدة الفواتير: المستند بيفضل في السجل بحالة ملغي، وأثره بيتعكس في
+    نفس تاريخه — إلا لو الشهر مقفول وقرر المدير، فالعكس بيروح للشهر المفتوح.
+    """
+    from app.services import context
+    from app.services import lock as lock_svc
+    with db.transaction() as cur:
+        head = docs_repo.header(cur, table, doc_id)
+        if head["status"] == "cancelled":
+            raise BusinessError("المستند ملغي قبل كده.")
+        if in_open_month and lock_svc.is_locked(head["doc_date"]):
+            user = context.current_user()
+            if user is None or not user.is_admin:
+                raise BusinessError(
+                    f"المستند {head['doc_date']} جوه شهر مقفول — إلغاؤه صلاحية "
+                    "المدير بس، وهو اللي يحوّل القيد العكسي للشهر المفتوح. "
+                    "كلّم المدير لو لازم يتلغي.")
+            reversal_date = lock_svc.first_open_date()
+        else:
+            lock_svc.check(head["doc_date"])
+            reversal_date = head["doc_date"]
+        _check_extra_deps(cur, table, doc_id)
+        source = EXTRA_SOURCES[table]
+        if source:
+            entries.reverse_for(cur, source, doc_id, reversal_date, f"إلغاء — {reason}")
+        docs_repo.set_status(cur, table, doc_id, "cancelled", reason, _user_id())
+        audit.record(cur, "cancel", table, doc_id, str(head.get("sys_no") or doc_id),
+                     f"إلغاء — {reason}")
+    return {"doc_id": doc_id, "reversed_on": str(reversal_date)}
+
+
+def _check_extra_deps(cur, table, doc_id):
+    """مفيش اعتماديات تمنع الإلغاء للنوع ده (المصروف والسحب مالهمش أثر مخزون)."""
+    return True
+
+
 def cancel_document(table, doc_id, reason, in_open_month=False):
     """إلغاء مستند: الأصل بيفضل بحالة ملغي، وأثره بيتعكس.
 
@@ -246,6 +291,8 @@ def cancel_document(table, doc_id, reason, in_open_month=False):
     reason = (reason or "").strip()
     if not reason:
         raise BusinessError("اكتب سبب الإلغاء.")
+    if table in EXTRA_SOURCES:
+        return _cancel_extra(table, doc_id, reason, in_open_month)
     _doc_types(table)
     with db.transaction() as cur:
         head = docs_repo.header(cur, table, doc_id)
