@@ -235,6 +235,60 @@ documents.edit_sales_invoice(inv["doc_id"], "2026-12-11", cust, None, "credit", 
                              [{"lot_id": lot, "kilos": 8, "count_tops": 1}], warehouse_id=1)
 check("تعديل فاتورة بعد مرتجع ملغي", gap() < D("0.1"), gap())
 
+# ===== إضافة مننا فوق patch المراجع (الجولة التانية) =====
+
+# 7) بيع على الجزء المحوّل بيمنع إلغاء التحويل
+lot = ready("sp")
+wh = codes.save("warehouses", None, {"name": "sp-wh"})
+t = transfers.create_warehouse_transfer("2026-12-12", 1, wh, "", "",
+                                        [{"lot_id": lot, "kilos": 40, "count_tops": 4}])
+part = db.query("SELECT new_lot_id n FROM transfer_lines WHERE doc_id=%s", (t["doc_id"],))[0]["n"]
+sales.create_sale("2026-12-13", cust, None, "credit", "S", "",
+                  [{"lot_id": part, "kilos": 5, "count_tops": 1}], warehouse_id=wh)
+msg = refused(lambda: documents.cancel_document("transfers", t["doc_id"], "x"))
+check("بيع على الجزء المحوّل بيمنع إلغاء التحويل", msg is not None, msg)
+
+# 8) عينة على الجزء المحوّل بتمنع إلغاء التحويل
+lot = ready("smp")
+wh = codes.save("warehouses", None, {"name": "smp-wh"})
+t = transfers.create_warehouse_transfer("2026-12-12", 1, wh, "", "",
+                                        [{"lot_id": lot, "kilos": 40, "count_tops": 4}])
+part = db.query("SELECT new_lot_id n FROM transfer_lines WHERE doc_id=%s", (t["doc_id"],))[0]["n"]
+samples.create_sample("2026-12-13", cust, wh, "2", "",
+                      [{"lot_id": part, "kilos": 2, "count_tops": 0}])
+msg = refused(lambda: documents.cancel_document("transfers", t["doc_id"], "x"))
+check("عينة على الجزء المحوّل بتمنع إلغاء التحويل", msg is not None, msg)
+
+# 9) سلسلة تحويلين: أ←ب←ج
+lot = ready("ch")
+wa = codes.save("warehouses", None, {"name": "ch-a"})
+wb = codes.save("warehouses", None, {"name": "ch-b"})
+t1 = transfers.create_warehouse_transfer("2026-12-12", 1, wa, "", "",
+                                         [{"lot_id": lot, "kilos": 40, "count_tops": 4}])
+b = db.query("SELECT new_lot_id n FROM transfer_lines WHERE doc_id=%s", (t1["doc_id"],))[0]["n"]
+t2 = transfers.create_warehouse_transfer("2026-12-13", wa, wb, "", "",
+                                         [{"lot_id": b, "kilos": 20, "count_tops": 2}])
+msg = refused(lambda: documents.cancel_document("transfers", t1["doc_id"], "x"))
+check("سلسلة: إلغاء التحويل الأول ممنوع والتاني ساري", msg is not None, msg)
+documents.cancel_document("transfers", t2["doc_id"], "x")
+check("سلسلة: إلغاء التحويل التاني تم و1300 مطابق", gap() < D("0.1"), gap())
+documents.cancel_document("transfers", t1["doc_id"], "x")
+check("سلسلة: وبعدها الأول تم و1300 مطابق", gap() < D("0.1"), gap())
+
+# 10) جزء شقيق: تصحيح على جزء ما بيمنعش إلغاء تحويل الجزء التاني
+lot = ready("sib")
+w1 = codes.save("warehouses", None, {"name": "sib-1"})
+w2 = codes.save("warehouses", None, {"name": "sib-2"})
+ta = transfers.create_warehouse_transfer("2026-12-12", 1, w1, "", "",
+                                         [{"lot_id": lot, "kilos": 30, "count_tops": 3}])
+tb = transfers.create_warehouse_transfer("2026-12-12", 1, w2, "", "",
+                                         [{"lot_id": lot, "kilos": 30, "count_tops": 3}])
+pa = db.query("SELECT new_lot_id n FROM transfer_lines WHERE doc_id=%s", (ta["doc_id"],))[0]["n"]
+fix(pa, "70")
+msg = refused(lambda: documents.cancel_document("transfers", tb["doc_id"], "x"))
+check("تصحيح على جزء شقيق ما بيمنعش إلغاء التحويل التاني", msg is None, msg)
+check("بعد إلغاء التحويل الشقيق 1300 مطابق", gap() < D("0.1"), gap())
+
 print()
 print("FAILED: " + ", ".join(fails) if fails else "ALL PASSED")
 sys.exit(1 if fails else 0)

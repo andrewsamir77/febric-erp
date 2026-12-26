@@ -113,6 +113,16 @@ COST_CHANGING = ("purchases", "dye_receipts", "revaluations", "dye_updates",
                  "opening", "cost_corrections")
 
 
+def _moved_part_tree(cur, doc_id):
+    """الأجزاء اللي التحويل ده عملها وفروعها (من غير اللوط الأصلي وإخواتها)."""
+    cur.execute("WITH RECURSIVE down(id) AS ("
+                "  SELECT new_lot_id FROM transfer_lines "
+                "  WHERE doc_id = %s AND new_lot_id <> lot_id"
+                "  UNION SELECT l.id FROM lots l JOIN down d ON l.parent_lot_id = d.id"
+                ") SELECT id FROM down", (doc_id,))
+    return [r["id"] for r in cur.fetchall()]
+
+
 def _later_live_doc(cur, table, doc_id, head):
     """أول مستند ساري اتعمل بعد المستند ده ومعتمد عليه فعلاً.
 
@@ -122,7 +132,11 @@ def _later_live_doc(cur, table, doc_id, head):
     والعينة لوحدهم ما بيمنعوش إلغاء مستند تاني على نفس اللوط، لأنهم ما
     بيغيّروش تكلفة اللوط.
     """
-    tree = _lot_tree(cur, _doc_lot_ids(cur, table, doc_id))
+    if table == "transfers":
+        # التحويل بيمس الجزء اللي عمله بس — مستند على جزء شقيق ما بيمنعوش
+        tree = _moved_part_tree(cur, doc_id)
+    else:
+        tree = _lot_tree(cur, _doc_lot_ids(cur, table, doc_id))
     if not tree:
         return None
     only_cost = table not in COST_CHANGING
@@ -159,12 +173,7 @@ def _later_doc_on_moved_part(cur, doc_id, head):
     لازم يتلغي الأول، وإلا كميته بتختفي من المخزون.
     """
     # الأجزاء المحوّلة وفروعها بس — من غير اللوط الأصلي ومستنداته
-    cur.execute("WITH RECURSIVE down(id) AS ("
-                "  SELECT new_lot_id FROM transfer_lines "
-                "  WHERE doc_id = %s AND new_lot_id <> lot_id"
-                "  UNION SELECT l.id FROM lots l JOIN down d ON l.parent_lot_id = d.id"
-                ") SELECT id FROM down", (doc_id,))
-    tree = [r["id"] for r in cur.fetchall()]
+    tree = _moved_part_tree(cur, doc_id)
     if not tree:
         return None
     branches = []
@@ -180,7 +189,9 @@ def _later_doc_on_moved_part(cur, doc_id, head):
                 "WHERE l.{col} = ANY(%(tree)s) AND h.status <> 'cancelled'"
                 .format(key=key, tbl=DOC_TABLE.get(key, key), line_tbl=line_tbl, col=col))
     cur.execute("SELECT tbl, id, sys_no, doc_date FROM (" + " UNION ALL ".join(branches)
-                + ") x ORDER BY created_at, id LIMIT 1", {"tree": tree})
+                + ") x WHERE (created_at, id) > (%(ts)s, %(doc_id)s) "
+                "ORDER BY created_at, id LIMIT 1",
+                {"tree": tree, "ts": head["created_at"], "doc_id": doc_id})
     return cur.fetchone()
 
 
