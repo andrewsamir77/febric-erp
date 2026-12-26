@@ -28,6 +28,7 @@ DOC_TABLES = {
     "adjustments": "seq_adjustments",
     "revaluations": "seq_revaluations",
     "dye_updates": "seq_dye_updates",
+    "cost_corrections": "seq_cost_corrections",
 }
 
 # جدول المستند لما يختلف اسمه عن مفتاح النوع
@@ -47,6 +48,7 @@ LINE_TABLES = {
     "revaluations": "revaluation_lines",
     "dye_updates": "dye_update_items",
     "opening": "opening_lines",
+    "cost_corrections": "cost_correction_lines",
 }
 
 DOC_LABELS = {
@@ -67,6 +69,7 @@ DOC_LABELS = {
     "adjustments": "تسوية مخزون",
     "revaluations": "إعادة تقييم مخزون",
     "dye_updates": "تحديث إضافات وتجهيز",
+    "cost_corrections": "تصحيح تكلفة",
 }
 
 

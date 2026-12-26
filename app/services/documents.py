@@ -46,6 +46,7 @@ DOC_SCREENS = {
     "samples": ("samples",),
     "opening": ("opening",),
     "dye_updates": ("dye_update",),
+    "cost_corrections": ("stock_revaluation",),
     "expenses": ("expenses",),
     "partner_withdrawals": ("partner_withdrawals",),
 }
@@ -64,6 +65,7 @@ LOT_DOCS = (
     ("adjustments", "adjustment_lines", ("lot_id",)),
     ("revaluations", "revaluation_lines", ("lot_id",)),
     ("opening", "opening_lines", ("lot_id",)),
+    ("cost_corrections", "cost_correction_lines", ("lot_id",)),
 )
 
 DOC_TABLE = {"opening": "opening_docs"}
@@ -108,7 +110,7 @@ def _lot_tree(cur, lot_ids):
 # المستندات اللي بتحدد تكلفة اللوط أو بتغيّرها — أي مستند بعدها اتحسب
 # بتكلفتها، فلازم يتلغي الأول.
 COST_CHANGING = ("purchases", "dye_receipts", "revaluations", "dye_updates",
-                 "opening")
+                 "opening", "cost_corrections")
 
 
 def _later_live_doc(cur, table, doc_id, head):
@@ -355,6 +357,7 @@ EXTRA_SOURCES = {
     "transfers": {"entry": None, "stock": ("transfer_out", "transfer_in")},
     "dye_transfers": {"entry": None, "stock": ()},
     "dye_updates": {"entry": None, "stock": ()},
+    "cost_corrections": {"entry": "cost_corrections", "stock": ()},
 }
 
 SHORT_STOCK = (
@@ -532,6 +535,9 @@ def _cancel_extra(table, doc_id, reason, in_open_month=False):
             _restore_revaluation(cur, doc_id)
         elif table == "opening":
             _void_opening_lots(cur, doc_id)
+        elif table == "cost_corrections":
+            from app.services import cost_correction
+            cost_correction.restore_costs(cur, doc_id)
         elif table == "dye_updates":
             from app.services import small_ops
             small_ops.cancel_update_in_tx(cur, doc_id, reversal_date,

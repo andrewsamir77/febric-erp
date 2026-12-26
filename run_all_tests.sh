@@ -34,6 +34,7 @@ SUITES=(
   "test_cancel_closed_month_ui.py:fabric_cm"
   "test_random_sequences.py:fabric_rnd"
   "test_dye_update_cancelled_receipt.py:fabric_dcr"
+  "test_cost_correction.py:fabric_cc"
   "test_adjustment.py:fabric_adj"
   "test_revaluation.py:fabric_rev"
   "test_small_ops.py:fabric_ops"

@@ -13,6 +13,7 @@ from app.ui.errors import show_error
 from app.errors import BusinessError
 from app.money import parse_price
 from app.services import reports
+from app.services import cost_correction as cc
 from app.services import revaluation as rev
 from app.ui.doc_common import (HistoryPanel, date_edit, fill_combo, money, put_row,
                                 status_label,
@@ -54,8 +55,29 @@ class RevaluationScreen(QWidget):
             doc_table="revaluations")
         self.tabs.addTab(self.history, "التقييمات المحفوظة")
         self.history.refresh()
+        self.cc_history = HistoryPanel(
+            ["الرقم الآلي", "التاريخ", "السبب", "سطور", "فرق المخزون",
+             "فرق المبيعات", "الحالة"],
+            [("sys_no", "sys_no", None), ("doc_date", "doc_date", None),
+             ("reason", "reason", None), ("lines", "lines", None),
+             ("total_inventory", "total_inventory", lambda v, r: money(v)),
+             ("total_cogs", "total_cogs", lambda v, r: money(v)),
+             ("status", "status", lambda v, r: status_label(v))],
+            ["اللوط", "الكيلو", "المباع", "التكلفة القديمة", "التكلفة الجديدة",
+             "فرق المخزون", "فرق المبيعات"],
+            [("lot_no", "lot_no", None), ("kilos", "kilos", lambda v, r: qty(v)),
+             ("sold", "sold_kilos", lambda v, r: qty(v)),
+             ("old_cost", "old_cost", lambda v, r: money(v)),
+             ("new_cost", "new_cost", lambda v, r: money(v)),
+             ("inv_diff", "inv_diff", lambda v, r: money(v)),
+             ("cogs_diff", "cogs_diff", lambda v, r: money(v))],
+            load_docs=cc.documents, load_lines=cc.lines,
+            doc_table="cost_corrections")
+        self.tabs.addTab(self.cc_history, "تصحيحات التكلفة")
+        self.cc_history.refresh()
         self.tabs.currentChanged.connect(
-            lambda i: self.history.refresh() if i == 1 else None)
+            lambda i: (self.history.refresh() if i == 1 else
+                       self.cc_history.refresh() if i == 2 else None))
 
     def build_entry(self):
         page = QWidget()
@@ -82,7 +104,16 @@ class RevaluationScreen(QWidget):
         self.warehouse.setItemText(0, "كل المخازن")
         self.warehouse.currentIndexChanged.connect(self.refresh_lots)
         head.addWidget(self.warehouse)
-        head.addWidget(QLabel("ملاحظات"))
+        head.addWidget(QLabel("النوع"))
+        self.doc_kind = SearchCombo()
+        self.doc_kind.setMinimumWidth(140)
+        self.doc_kind.addItem("إعادة تقييم", "revaluation")
+        self.doc_kind.addItem("تصحيح تكلفة", "correction")
+        self.doc_kind.setToolTip(
+            "إعادة تقييم: الفرق كله على 5160 فروق إعادة تقييم.\n"
+            "تصحيح تكلفة: الفرق بيتوزّع — المخزون على 1300 والمباع على 5100.")
+        head.addWidget(self.doc_kind)
+        head.addWidget(QLabel("ملاحظات / السبب"))
         self.notes = QLineEdit()
         self.notes.setMinimumWidth(150)
         head.addWidget(self.notes)
@@ -191,19 +222,31 @@ class RevaluationScreen(QWidget):
                                 "مفيش أي لوط اتغيرت تكلفته — اكتب التكلفة الجديدة الأول.")
             return
         try:
-            res = rev.create(self.date.date().toPython(),
-                             self.warehouse.currentData(), self.notes.text().strip(),
-                             lines)
+            if self.doc_kind.currentData() == "correction":
+                res = cc.create(self.date.date().toPython(),
+                                self.notes.text().strip(), lines,
+                                "تصحيح تكلفة")
+            else:
+                res = rev.create(self.date.date().toPython(),
+                                 self.warehouse.currentData(),
+                                 self.notes.text().strip(), lines)
         except BusinessError as ex:
             QMessageBox.warning(self, "تنبيه", str(ex))
             return
         except Exception as ex:
             show_error(self, "خطأ", ex)
             return
-        QMessageBox.information(
-            self, "تم الحفظ",
-            f"اتحفظت إعادة التقييم برقم آلي {res['sys_no']} — "
-            f"{res['lines']} لوط والفرق {money(res['value'])}.")
+        if self.doc_kind.currentData() == "correction":
+            QMessageBox.information(
+                self, "تم الحفظ",
+                f"اتحفظ تصحيح التكلفة برقم آلي {res['sys_no']} — "
+                f"{res['lines']} لوط: المخزون {money(res['inventory'])} "
+                f"وتكلفة المبيعات {money(res['cogs'])}.")
+        else:
+            QMessageBox.information(
+                self, "تم الحفظ",
+                f"اتحفظت إعادة التقييم برقم آلي {res['sys_no']} — "
+                f"{res['lines']} لوط والفرق {money(res['value'])}.")
         self.notes.clear()
         self.history.refresh()
         self.refresh_lots()
