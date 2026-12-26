@@ -289,6 +289,18 @@ msg = refused(lambda: documents.cancel_document("transfers", tb["doc_id"], "x"))
 check("تصحيح على جزء شقيق ما بيمنعش إلغاء التحويل التاني", msg is None, msg)
 check("بعد إلغاء التحويل الشقيق 1300 مطابق", gap() < D("0.1"), gap())
 
+# تحويل اللوط كله وبعده مستند ساري: الإلغاء يترفض لحد ما المستند يتلغي
+lot = ready("whole")
+wh = codes.save("warehouses", None, {"name": "whole-wh"})
+t = transfers.create_warehouse_transfer("2026-12-12", 1, wh, "", "",
+                                        [{"lot_id": lot, "kilos": 100, "count_tops": 10}])
+rv = revaluation.create("2026-12-13", wh, "", [{"lot_id": lot, "new_cost": D("90")}])
+msg = refused(lambda: documents.cancel_document("transfers", t["doc_id"], "x"))
+check("إلغاء تحويل اللوط كله وبعده إعادة تقييم بيترفض", msg is not None, msg)
+documents.cancel_document("revaluations", rv["doc_id"], "x")
+documents.cancel_document("transfers", t["doc_id"], "x")
+check("بعد إلغاء التقييم التحويل بيتلغي و1300 مطابق", gap() < D("0.1"), gap())
+
 print()
 print("FAILED: " + ", ".join(fails) if fails else "ALL PASSED")
 sys.exit(1 if fails else 0)

@@ -174,6 +174,10 @@ def _later_doc_on_moved_part(cur, doc_id, head):
     """
     # الأجزاء المحوّلة وفروعها بس — من غير اللوط الأصلي ومستنداته
     tree = _moved_part_tree(cur, doc_id)
+    # تحويل اللوط كله: اللوط نفسه اتنقل، فأي مستند لاحق عليه معتمد على التحويل
+    cur.execute("SELECT lot_id FROM transfer_lines "
+                "WHERE doc_id = %s AND new_lot_id = lot_id", (doc_id,))
+    tree += [r["lot_id"] for r in cur.fetchall()]
     if not tree:
         return None
     branches = []
