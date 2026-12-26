@@ -27,6 +27,10 @@ TEMPLATES = {
     "opening_dyehouses": ["كود المصبغة", "المبلغ"],
     "opening_treasuries": ["كود الخزينة", "المبلغ"],
     "opening_partners": ["كود الشريك", "المبلغ"],
+    "opening_stock_ready": ["كود الصنف", "اللون", "رقم اللوط", "كيلو", "توب",
+                            "تكلفة الكيلو", "المخزن"],
+    "opening_raw_at_dyers": ["كود الصنف", "اللون", "رقم اللوط", "كيلو", "توب",
+                             "تكلفة الكيلو", "المصبغة"],
 }
 
 LABELS = {
@@ -43,6 +47,8 @@ LABELS = {
     "opening_dyehouses": "أرصدة افتتاحية — مصابغ",
     "opening_treasuries": "أرصدة افتتاحية — خزائن",
     "opening_partners": "أرصدة افتتاحية — شركاء",
+    "opening_stock_ready": "أرصدة افتتاحية — مخزون جاهز",
+    "opening_raw_at_dyers": "أرصدة افتتاحية — خام عند المصابغ",
 }
 
 OPENING_KIND = {
@@ -51,6 +57,12 @@ OPENING_KIND = {
     "opening_dyehouses": "dyehouses",
     "opening_treasuries": "treasuries",
     "opening_partners": "partners",
+}
+
+# استيراد أرصدة المخزون الافتتاحية (لوطات جديدة بكميات وتكلفة)
+STOCK_OPENING = {
+    "opening_stock_ready": "ready_stock",
+    "opening_raw_at_dyers": "raw_at_dyers",
 }
 
 CODE_KEY = {"products": "products", "colors": "colors", "suppliers": "suppliers",
@@ -125,6 +137,8 @@ def import_file(kind, path, doc_date=None, filename=""):
     with db.transaction() as cur:
         if kind in CODE_KEY:
             _import_codes(kind, parsed)
+        elif kind in STOCK_OPENING:
+            _import_stock_opening(kind, parsed, doc_date)
         else:
             _import_opening(kind, parsed, doc_date)
         cur.execute(
@@ -196,3 +210,79 @@ def _import_opening(kind, parsed, doc_date):
                 "صحّح الكود في الملف أو سجّله الأول.")
         lines.append({"ref_id": ref_id, "amount": amount})
     opening.save_opening(target, doc_date, lines, f"استيراد من Excel ({kind})")
+
+
+def _number(value, row, label, code=""):
+    """رقم من خلية Excel — بيرفض الفاضي واللي مش رقم برسالة فيها رقم الصف والكود."""
+    text = str(value if value is not None else "").replace(",", "").strip()
+    if text == "":
+        raise BusinessError(f"سطر {row}: اكتب {label}"
+                            + (f" للوط {code}" if code else "") + ".")
+    try:
+        return float(text)
+    except ValueError:
+        raise BusinessError(f"سطر {row}: {label} لازم يكون رقم"
+                            + (f" (الوط {code})" if code else "") + ".")
+
+
+def _lookup(table, value, label, row, table_label):
+    """بيرجع رقم الصف من الكود أو الاسم بالظبط، وبيرفض لو مش موجود."""
+    text = str(value if value is not None else "").strip()
+    if not text:
+        raise BusinessError(f"سطر {row}: اكتب {label}.")
+    rows = db.query("SELECT id, name FROM %s" % table)
+    for r in rows:
+        if str(r["id"]) == text:
+            return r["id"]
+    for r in rows:
+        if (r["name"] or "").strip() == text:
+            return r["id"]
+    raise BusinessError(
+        f"سطر {row}: {label} «{text}» مش موجود في {table_label} — صحّح الملف "
+        "أو سجّله الأول.")
+
+
+def _import_stock_opening(kind, parsed, doc_date):
+    """أرصدة المخزون الافتتاحية من Excel: لوط جاهز في مخزن أو خام عند مصبغة.
+
+    الملف كله بيترفض لو فيه سطر واحد فيه مشكلة، والرسالة بتقول رقم الصف والكود.
+    """
+    target = STOCK_OPENING[kind]
+    ready = target == "ready_stock"
+    dest_label = "المخزن" if ready else "المصبغة"
+    dest_table = "warehouses" if ready else "dyehouses"
+    dest_kind = "المخازن" if ready else "المصابغ"
+    lines, seen = [], {}
+    for i, values in parsed:
+        product = _lookup("products", values[0], "كود الصنف", i, "المنتجات")
+        color = None
+        if ready and values[1] not in (None, ""):
+            color = _lookup("colors", values[1], "اللون", i, "الألوان")
+        lot_no = str(values[2] if values[2] is not None else "").strip()
+        if not lot_no:
+            raise BusinessError(f"سطر {i}: اكتب رقم اللوط.")
+        if lot_no in seen:
+            raise BusinessError(
+                f"سطر {i}: رقم اللوط {lot_no} مكرر في الملف (اتكتب في سطر "
+                f"{seen[lot_no]}) — كل لوط لازم يبقى برقم مختلف.")
+        seen[lot_no] = i
+        kilos = _number(values[3], i, "الكيلو", lot_no)
+        if kilos <= 0:
+            raise BusinessError(
+                f"سطر {i}: كيلو اللوط {lot_no} لازم يكون أكبر من صفر.")
+        tops = _number(values[4], i, "التوب", lot_no)
+        if tops < 0:
+            raise BusinessError(
+                f"سطر {i}: توب اللوط {lot_no} مش ممكن يكون سالب.")
+        cost = _number(values[5], i, "تكلفة الكيلو", lot_no)
+        if cost < 0:
+            raise BusinessError(
+                f"سطر {i}: تكلفة كيلو اللوط {lot_no} مش ممكن تكون سالبة.")
+        dest = _lookup(dest_table, values[6], dest_label, i, dest_kind)
+        line = {"lot_no": lot_no, "product_id": product, "color_id": color,
+                "kilos": kilos, "count_tops": int(tops), "cost_per_kg": cost}
+        line["warehouse_id" if ready else "dyehouse_id"] = dest
+        lines.append(line)
+    if not lines:
+        raise BusinessError("الملف مفيهوش سطور.")
+    opening.save_opening(target, doc_date, lines, f"استيراد من Excel ({LABELS[kind]})")
