@@ -8,6 +8,7 @@ from app import db
 from app.errors import BusinessError
 from app.money import D, money
 from app.repos import docs
+from app.services.concurrency import friendly_concurrency
 from app.services import lock, accounting as acc
 from app.services import audit, lock, context, entries, perm, stock
 
@@ -52,6 +53,7 @@ STOCK_KINDS = ("ready_stock", "raw_at_dyers")
 LEGACY_STOCK_KINDS = ("ready_stock", "raw_stock", "raw_at_dyers")
 
 
+@friendly_concurrency
 def save_opening(kind, doc_date, lines, notes=""):
     """تسجيل رصيد افتتاحي لنوع واحد. التعديل بعد كده للأدمن بس وبيتسجل في التدقيق."""
     if kind not in KINDS:

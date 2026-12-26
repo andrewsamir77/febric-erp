@@ -24,4 +24,6 @@ def friendly_concurrency(func):
             raise BusinessError(MSG)
         except psycopg2.errors.LockNotAvailable:
             raise BusinessError(MSG)
+        except psycopg2.errors.UniqueViolation:
+            raise BusinessError(MSG)
     return wrapper

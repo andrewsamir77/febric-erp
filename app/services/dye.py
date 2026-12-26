@@ -6,6 +6,7 @@ from app import db
 from app.errors import BusinessError, NotAllowed, NotFound
 from app.money import D, money
 from app.repos import docs, dye as repo
+from app.services.concurrency import friendly_concurrency
 from app.services import lock, audit, lock, context, entries, perm, stock
 
 
@@ -52,6 +53,7 @@ def dyehouse_basis(dyehouse_id):
     return rows[0]["b"] if rows else "ready"
 
 
+@friendly_concurrency
 def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines,
                        basis=None):
     """basis: «ready» الاستلام على الجاهز بعد الصباغة (الافتراضي)، أو «raw» على الخام

@@ -4,6 +4,7 @@ from app import db
 from app.errors import BusinessError
 from app.money import D, money
 from app.repos import docs
+from app.services.concurrency import friendly_concurrency
 from app.services import accounting as acc
 from app.services import lock
 from app.services import audit, lock, entries, perm
@@ -207,6 +208,7 @@ def create_payment(doc_date, party_type, party_id, amount, method, treasury_id=N
 
 
 # ================= مصروف =================
+@friendly_concurrency
 def create_expense(doc_date, expense_type_id, treasury_id, amount, notes=""):
     perm.require("expenses", "add")
     lock.check(doc_date)
