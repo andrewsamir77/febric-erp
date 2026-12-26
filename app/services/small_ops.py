@@ -172,12 +172,24 @@ def add_costs(doc_date, receipt_id, notes, items, party_type="dyehouse", party_i
             raise BusinessError("الإذن ده مفيش فيه كيلو مستلم.")
 
         ptype, pid = _party(doc, party_type, party_id)
+        # بصمة التحديث: نفس الإذن ونفس البنود ونفس التاريخ = نفس التحديث.
+        # بتمنع تسجيل التكلفة مرتين لو اتحفظ مرتين أو اتنين حفظوا في نفس اللحظة.
+        import hashlib
+        sig_src = "|".join([str(receipt_id), str(doc_date), str(ptype), str(pid)] + [
+            "%s:%s:%s" % (it.get("kind"), money(D(it.get("amount"))),
+                          D(it.get("kilos") or 0)) for it in items])
+        sig = hashlib.sha256(sig_src.encode("utf-8")).hexdigest()
+        cur.execute("SELECT 1 FROM dye_updates WHERE sig = %s", (sig,))
+        if cur.fetchone():
+            raise BusinessError(
+                "التحديث ده اتسجل قبل كده على نفس الإذن بنفس البنود — "
+                "لو محتاج تضيف تكلفة تانية غيّر المبلغ أو البند.")
         sys_no = docs.next_sys_no(cur, "dye_updates")
         cur.execute("INSERT INTO dye_updates(sys_no, doc_date, receipt_id, notes, "
-                    "added_total, party_type, party_id) "
-                    "VALUES (%s,%s,%s,%s,%s,%s,%s) RETURNING id",
+                    "added_total, party_type, party_id, sig) "
+                    "VALUES (%s,%s,%s,%s,%s,%s,%s,%s) RETURNING id",
                     (sys_no, doc_date, receipt_id, notes or "", money(added),
-                     ptype, pid))
+                     ptype, pid, sig))
         doc_id = cur.fetchone()["id"]
         for it in items:
             cur.execute("INSERT INTO dye_update_items(doc_id, kind, amount, kilos) "
