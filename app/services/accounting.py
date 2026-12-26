@@ -79,9 +79,11 @@ def party_account(cur, party_type, party_id, name=None):
     parent_row = cur.fetchone()
     if not parent_row:
         raise NotFound(f"الحساب الرئيسي {parent} مش موجود في دليل الحسابات.")
+    # نفس السبب: طرفين في نفس اللحظة ما يعملوش خطأ قاعدة خام على الحساب
     cur.execute(
         "INSERT INTO accounts(code, name, kind, parent_code, party_type, party_id) "
-        "VALUES (%s,%s,%s,%s,%s,%s) RETURNING id",
+        "VALUES (%s,%s,%s,%s,%s,%s) "
+        "ON CONFLICT (code) DO UPDATE SET code = accounts.code RETURNING id",
         (code, name, parent_row["kind"], parent, party_type, party_id))
     return cur.fetchone()["id"]
 
@@ -244,9 +246,12 @@ def treasury_account(cur, treasury_id):
     row = cur.fetchone()
     if row:
         return row["id"]
+    # مستخدمين في نفس اللحظة بيحتاجوا نفس الحساب: ON CONFLICT بيمنع خطأ
+    # «duplicate key» الخام وياخد الحساب اللي التاني عمله.
     cur.execute(
         "INSERT INTO accounts(code, name, kind, parent_code, party_type, party_id) "
-        "VALUES (%s,%s,'asset',%s,'treasury',%s) RETURNING id",
+        "VALUES (%s,%s,'asset',%s,'treasury',%s) "
+        "ON CONFLICT (code) DO UPDATE SET code = accounts.code RETURNING id",
         (code, f"{parent['name']} — {t['name']}", parent["code"], t["id"]))
     return cur.fetchone()["id"]
 
