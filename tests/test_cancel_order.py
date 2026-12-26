@@ -155,6 +155,45 @@ documents.cancel_document("adjustments", a2["doc_id"], "التاني غلط")
 msg = refused(lambda: documents.cancel_document("adjustments", a1["doc_id"], "الأول كمان"))
 check("مستند لاحق ملغي ما بيمنعش إلغاء اللي قبله", msg is None, msg)
 
+# ============ 8) التضييق: البيع/المرتجع/العينة ما بيمنعوش ============
+_, lot6 = ready_lot("2026-12-26", kilos=100)
+adj = adjustment.create("2026-12-27", 1, "increase", "stocktake", "", "",
+                        [{"lot_id": lot6, "kilos": 30, "count_tops": 0}])
+sales.create_sale("2026-12-28", 1, None, "cash", "CS-8", "", [
+    {"lot_id": lot6, "kilos": 10, "count_tops": 1}], warehouse_id=1)
+msg = refused(lambda: documents.cancel_document("adjustments", adj["doc_id"], "زيادة غلط"))
+check("بيع بعد التسوية ما بيمنعش إلغاء التسوية", msg is None, msg)
+check("التسوية اتلغت فعلًا",
+      db.query("SELECT status FROM adjustments WHERE id = %s",
+               (adj["doc_id"],))[0]["status"] == "cancelled")
+
+_, lot7 = ready_lot("2026-12-26", kilos=100)
+tr = transfers.create_warehouse_transfer("2026-12-27", 1, 2, "CO-T3", "", [
+    {"lot_id": lot7, "kilos": 10, "count_tops": 1}])
+sales.create_sale("2026-12-28", 1, None, "cash", "CS-9", "", [
+    {"lot_id": lot7, "kilos": 5, "count_tops": 1}], warehouse_id=1)
+msg = refused(lambda: documents.cancel_document("transfers", tr["doc_id"], "تحويل غلط"))
+check("بيع بعد التحويل ما بيمنعش إلغاء التحويل", msg is None, msg)
+
+_, lot8 = ready_lot("2026-12-26", kilos=20)
+tr2 = transfers.create_warehouse_transfer("2026-12-27", 1, 2, "CO-T4", "", [
+    {"lot_id": lot8, "kilos": 10, "count_tops": 0}])
+sub8 = db.query("SELECT new_lot_id FROM transfer_lines WHERE doc_id = %s",
+                (tr2["doc_id"],))[0]["new_lot_id"]
+adjustment.create("2026-12-28", 2, "decrease", "damage", "", "",
+                  [{"lot_id": sub8, "kilos": 4, "count_tops": 0}])
+msg = refused(lambda: documents.cancel_document("transfers", tr2["doc_id"], "تحويل غلط"))
+check("التحويل بيترفض لما الرصيد في الوجهة مش كافي", msg is not None, msg)
+
+_, lot9 = ready_lot("2026-12-26", kilos=50)
+rv9 = revaluation.create("2026-12-27", 1, "", [{"lot_id": lot9, "new_cost": "70"}])
+sales.create_sale("2026-12-28", 1, None, "cash", "CS-10", "", [
+    {"lot_id": lot9, "kilos": 5, "count_tops": 1}], warehouse_id=1)
+msg = refused(lambda: documents.cancel_document("revaluations", rv9["doc_id"], "تقييم غلط"))
+check("إعادة تقييم بعدها بيع لسه بتترفض", msg is not None, msg)
+check("الرسالة بتسمي فاتورة البيع",
+      msg is not None and "فاتورة" in msg, msg)
+
 print()
 print("FAILED: " + ", ".join(fails) if fails else "ALL PASSED")
 sys.exit(1 if fails else 0)

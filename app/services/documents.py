@@ -105,17 +105,29 @@ def _lot_tree(cur, lot_ids):
     return [r["id"] for r in cur.fetchall()]
 
 
-def _later_live_doc(cur, table, doc_id, head):
-    """أول مستند ساري اتعمل بعد المستند ده على نفس اللوط أو لوط فرعي منه.
+# المستندات اللي بتحدد تكلفة اللوط أو بتغيّرها — أي مستند بعدها اتحسب
+# بتكلفتها، فلازم يتلغي الأول.
+COST_CHANGING = ("purchases", "dye_receipts", "revaluations", "dye_updates",
+                 "opening")
 
-    القاعدة (مراجعة 26 ديسمبر): المستند ما يتلغيش ووراه مستند ساري على نفس
-    اللوط — الترتيب هو اللي بيحفظ الأرقام، فلازم يتلغي اللي بعده الأول.
+
+def _later_live_doc(cur, table, doc_id, head):
+    """أول مستند ساري اتعمل بعد المستند ده ومعتمد عليه فعلاً.
+
+    القاعدة (مراجعة 26 ديسمبر، بعد التضييق): المستند ما يتلغيش لو اللي بعده
+    معتمد عليه — إما لأنه غيّر تكلفة اللوط بعد ما اتحسبت، أو لأن الكمية اللي
+    المستند دخلها اتصرفت بعده (وده بيمسكه فحص الرصيد السالب). البيع والمرتجع
+    والعينة لوحدهم ما بيمنعوش إلغاء مستند تاني على نفس اللوط، لأنهم ما
+    بيغيّروش تكلفة اللوط.
     """
     tree = _lot_tree(cur, _doc_lot_ids(cur, table, doc_id))
     if not tree:
         return None
+    only_cost = table not in COST_CHANGING
     branches = []
     for key, line_tbl, cols in LOT_DOCS:
+        if only_cost and key not in COST_CHANGING:
+            continue
         tbl = DOC_TABLE.get(key, key)
         self_filter = "AND NOT (h.id = %(doc_id)s) " if key == table else ""
         for col in cols:
@@ -417,6 +429,14 @@ def _undye_transfer(cur, doc_id):
                         "WHERE id = %s",
                         (D(r["kilos"]), int(r["count_tops"]), r["parent_lot_id"]))
         else:
+            cur.execute("SELECT kilos, count_tops FROM lots WHERE id = %s",
+                        (r["lot_id"],))
+            now = cur.fetchone()
+            if now and (D(now["kilos"]) != D(r["kilos"])
+                        or int(now["count_tops"]) != int(r["count_tops"])):
+                raise BusinessError(
+                    "الكمية اللي اتحولت اتصرفت بعد كده (مرتجع أو استلام أو تحويل "
+                    "تاني) — الغي الحركة اللي بعدها الأول، وبعدها الغِ التحويل.")
             if r["received"] or r["now_dh"] != r["to_dyehouse_id"]:
                 raise BusinessError(
                     "اللوط اتحرك من المصبغة اللي اتحول إليها بعد كده (استلام أو "
