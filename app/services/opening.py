@@ -40,6 +40,14 @@ def existing(kind):
 
 # قرار العميل (25 ديسمبر): الخام ما يدخلش مخزن خالص — يا إما خام عند المصبغة
 # يا إما منتج جاهز في المخزن. «raw_stock» فضل بس لقراءة المستندات القديمة.
+REF_EXISTS = {
+    "customers": "SELECT 1 FROM customers WHERE id = %s",
+    "suppliers": "SELECT 1 FROM suppliers WHERE id = %s",
+    "dyehouses": "SELECT 1 FROM dyehouses WHERE id = %s",
+    "partners": "SELECT 1 FROM partners WHERE id = %s",
+    "treasuries": "SELECT 1 FROM treasuries WHERE id = %s",
+}
+
 STOCK_KINDS = ("ready_stock", "raw_at_dyers")
 LEGACY_STOCK_KINDS = ("ready_stock", "raw_stock", "raw_at_dyers")
 
@@ -141,6 +149,12 @@ def _save_lines(cur, kind, doc_id, doc_date, lines):
             ref = ln.get("ref_id")
             if not ref:
                 raise BusinessError(f"سطر {i}: اختار الطرف.")
+            # الكود لازم يكون موجود فعلًا: رصيد افتتاحي على كود مش موجود
+            # كان بيتسجل ويطلع قيد على حساب طرف وهمي.
+            cur.execute(REF_EXISTS[PARTY.get(kind, (None, kind, None))[1]], (ref,))
+            if cur.fetchone() is None:
+                raise BusinessError(
+                    f"سطر {i}: الكود {ref} مش موجود في {KINDS[kind]}.")
             total += amount
             cur.execute(
                 "INSERT INTO opening_lines(doc_id, ref_id, amount) VALUES (%s,%s,%s)",

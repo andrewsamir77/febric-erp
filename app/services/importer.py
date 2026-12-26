@@ -161,9 +161,23 @@ def _import_codes(kind, parsed):
         codes_svc.save(table, None, data)
 
 
+REF_TABLE = {"customers": "customers", "suppliers": "suppliers",
+             "dyehouses": "dyehouses", "treasuries": "treasuries",
+             "partners": "partners"}
+
+REF_EXISTS = {
+    "customers": "SELECT 1 FROM customers WHERE id = %s",
+    "suppliers": "SELECT 1 FROM suppliers WHERE id = %s",
+    "dyehouses": "SELECT 1 FROM dyehouses WHERE id = %s",
+    "treasuries": "SELECT 1 FROM treasuries WHERE id = %s",
+    "partners": "SELECT 1 FROM partners WHERE id = %s",
+}
+
+
 def _import_opening(kind, parsed, doc_date):
     target = OPENING_KIND[kind]
     lines = []
+    table = REF_TABLE[target]
     for i, values in parsed:
         ref = values[0]
         amount = values[1]
@@ -175,5 +189,10 @@ def _import_opening(kind, parsed, doc_date):
             amount = float(str(amount).replace(",", ""))
         except (TypeError, ValueError):
             raise BusinessError(f"سطر {i}: المبلغ لازم يكون رقم.")
+        # الملف كله بيترفض لو فيه كود مش موجود — برقم الصف والكود
+        if not db.query(REF_EXISTS[table], (ref_id,)):
+            raise BusinessError(
+                f"سطر {i}: الكود {ref_id} مش موجود في {LABELS[kind]} — "
+                "صحّح الكود في الملف أو سجّله الأول.")
         lines.append({"ref_id": ref_id, "amount": amount})
     opening.save_opening(target, doc_date, lines, f"استيراد من Excel ({kind})")

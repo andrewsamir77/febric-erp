@@ -25,6 +25,7 @@ SUITES=(
   "test_dye_transfer_available.py:fabric_dt"
   "test_edit_return_race.py:fabric_err"
   "test_dye_update_twice.py:fabric_du"
+  "test_opening_import_unknown_code.py:fabric_opn2"
   "test_adjustment.py:fabric_adj"
   "test_revaluation.py:fabric_rev"
   "test_small_ops.py:fabric_ops"
