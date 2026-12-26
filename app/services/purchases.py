@@ -171,6 +171,9 @@ def set_prices(doc_id, prices, sale_prices=None):
                     "تكلفته ما ينفعش تتغير من هنا. صحّح بتسوية أو إعادة تقييم.")
         from app.repos import docs as docs_repo
         head = docs_repo.header(cur, "purchases", doc_id)
+        from app.services import cost_correction
+        cost_correction.refuse_if_corrected_after(
+            cur, [r["lot_id"] for r in rows if r["lot_id"]], head["created_at"])
         from app.services import lock as lock_svc
         post_date = head["doc_date"]
         if lock_svc.is_locked(post_date):

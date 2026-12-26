@@ -13,6 +13,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app import auth, db
 from app.errors import BusinessError
+from app.services import cost_correction
 from app.services import (accounting, adjustment, context, documents, dye, opening,
                           pricing, purchases, returns, revaluation, sales, samples,
                           small_ops, transfers)
@@ -128,7 +129,7 @@ def seq(tag):
         name = f"{tag}-{step}"
         op = RNG.choice(["sale", "return_c", "return_s", "transfer", "adjust",
                          "sample", "revalue", "dye", "cost", "cancel", "edit",
-                         "dye_transfer", "opening"])
+                         "dye_transfer", "opening", "cost_fix", "return_raw"])
         try:
             if op == "sale":
                 r = pick_lot(ready=True)
@@ -241,6 +242,21 @@ def seq(tag):
                         [{"lot_id": r["id"], "kilos": Decimal("1"),
                           "count_tops": 0}])
                     made.append(("dye_transfers", dt["doc_id"]))
+            elif op == "cost_fix":
+                r = pick_lot(ready=True)
+                if r:
+                    cf = cost_correction.create(
+                        "2026-12-10", "تسلسل",
+                        [{"lot_id": r["id"], "new_cost": RNG.choice(["45", "65", "80"])}])
+                    made.append(("cost_corrections", cf["doc_id"]))
+            elif op == "return_raw":
+                r = pick_lot(ready=False)
+                if r:
+                    rr = returns.create_supplier_return(
+                        "raw", "2026-12-06", 1, f"{name}-RR", "",
+                        [{"lot_id": r["id"], "kilos": Decimal("1"), "count_tops": 0}],
+                        dyehouse_id=r["dyehouse_id"])
+                    made.append(("returns_supplier", rr["doc_id"]))
             elif op == "opening":
                 kind = RNG.choice(["ready_stock", "raw_at_dyers"])
                 wh = RNG.choice([1, 2])
@@ -280,7 +296,8 @@ for seed in SEEDS:
         seq("S%d-%02d" % (seed, i))
 
 ALL_OPS = ["sale", "return_c", "return_s", "transfer", "adjust", "sample",
-           "revalue", "dye", "cost", "cancel", "edit", "dye_transfer", "opening"]
+           "revalue", "dye", "cost", "cancel", "edit", "dye_transfer", "opening",
+           "cost_fix", "return_raw"]
 for op in ALL_OPS:
     check(f"العملية {op} نجحت مرة على الأقل", OPS_OK.get(op, 0) > 0, OPS_OK)
 print("ops:", OPS_OK)

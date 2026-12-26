@@ -30,6 +30,7 @@ SUITES=(
   "test_cancel_extra_docs.py:fabric_cx"
   "test_import_stock_openings.py:fabric_imp"
   "test_cancel_order.py:fabric_ord"
+  "test_cost_correction_scope.py:fabric_ccs"
   "test_opening_readd.py:fabric_opr"
   "test_cancel_closed_month_ui.py:fabric_cm"
   "test_random_sequences.py:fabric_rnd"

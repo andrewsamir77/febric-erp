@@ -219,7 +219,10 @@ def add_costs(doc_date, receipt_id, notes, items, party_type="dyehouse", party_i
 
 
 def _refuse_if_revalued_after(cur, rows, doc):
-    """بيرفض التحديث لو اللوط اتقيّم من جديد بعد إذن الاستلام."""
+    """بيرفض التحديث لو اللوط اتقيّم من جديد أو اتصححت تكلفته بعد إذن الاستلام."""
+    from app.services import cost_correction
+    cost_correction.refuse_if_corrected_after(
+        cur, [r["lot_id"] for r in rows], doc["created_at"])
     cur.execute(
         "SELECT r.sys_no, r.doc_date FROM revaluations r "
         "JOIN revaluation_lines l ON l.doc_id = r.id "

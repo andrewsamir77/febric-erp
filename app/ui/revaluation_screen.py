@@ -12,6 +12,7 @@ from app.ui.search_combo import SearchCombo
 from app.ui.errors import show_error
 from app.errors import BusinessError
 from app.money import parse_price
+from app import erp
 from app.services import reports
 from app.services import cost_correction as cc
 from app.services import revaluation as rev
@@ -113,6 +114,21 @@ class RevaluationScreen(QWidget):
             "إعادة تقييم: الفرق كله على 5160 فروق إعادة تقييم.\n"
             "تصحيح تكلفة: الفرق بيتوزّع — المخزون على 1300 والمباع على 5100.")
         head.addWidget(self.doc_kind)
+        self.party = SearchCombo()
+        self.party.setEnabled(False)
+        self.party.setToolTip("الطرف المقابل في تصحيح التكلفة")
+        self.party.addItem("بدون طرف (5160)", None)
+        for kind, label, rows in (("dyehouse", "مصبغة", erp.dyehouses_list()),
+                                  ("supplier", "مورد", erp.suppliers_list()),
+                                  ("treasury", "خزينة", erp.treasuries_list())):
+            for r in rows:
+                self.party.addItem(f"{label}: {r['name']}", (kind, r["id"]))
+        party_row = QHBoxLayout()
+        party_row.addWidget(QLabel("الطرف المقابل (لتصحيح التكلفة)"))
+        self.party.setFixedWidth(220)
+        party_row.addWidget(self.party)
+        party_row.addStretch(1)
+        self.doc_kind.currentIndexChanged.connect(self.on_kind)
         head.addWidget(QLabel("ملاحظات / السبب"))
         self.notes = QLineEdit()
         self.notes.setMinimumWidth(150)
@@ -122,6 +138,7 @@ class RevaluationScreen(QWidget):
         head.addWidget(btn)
         head.addStretch(1)
         lay.addLayout(head)
+        lay.addLayout(party_row)
 
         self.grid = table(["اللوط", "الصنف", "اللون", "كيلو", "التكلفة القديمة",
                            "التكلفة الجديدة", "الفرق"])
@@ -147,9 +164,17 @@ class RevaluationScreen(QWidget):
         return page
 
     # ---------------- البيانات ----------------
+    def on_kind(self, *_):
+        self.party.setEnabled(self.doc_kind.currentData() == "correction")
+        self.refresh_lots()
+
     def refresh_lots(self):
-        self._rows = [dict(r) for r in
-                      rev.lots_for_revaluation(self.warehouse.currentData())]
+        correction = (hasattr(self, "doc_kind")
+                      and self.doc_kind.currentData() == "correction")
+        if hasattr(self, "party"):
+            self.party.setEnabled(correction)
+        source = cc.lots_for_correction if correction else rev.lots_for_revaluation
+        self._rows = [dict(r) for r in source(self.warehouse.currentData())]
         self.grid.blockSignals(True)
         self.grid.setRowCount(len(self._rows))
         for i, r in enumerate(self._rows):
@@ -225,7 +250,8 @@ class RevaluationScreen(QWidget):
             if self.doc_kind.currentData() == "correction":
                 res = cc.create(self.date.date().toPython(),
                                 self.notes.text().strip(), lines,
-                                "تصحيح تكلفة")
+                                "تصحيح تكلفة",
+                                *(self.party.currentData() or (None, None)))
             else:
                 res = rev.create(self.date.date().toPython(),
                                  self.warehouse.currentData(),

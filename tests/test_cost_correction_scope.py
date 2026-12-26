@@ -1,0 +1,127 @@
+"""تصحيح التكلفة: المباع الفعلي، الطرف المقابل، الأجزاء المحوّلة، وقاعدة الترتيب."""
+import os
+import sys
+from decimal import Decimal as D
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from app import auth, db
+from app.errors import BusinessError
+from app.services import accounting, codes, context, documents, dye, purchases, returns, sales, small_ops, transfers
+from app.services import cost_correction as cc
+
+fails = []
+
+
+def check(name, cond, extra=""):
+    print(("PASS " if cond else "FAIL ") + name + ((" | " + str(extra)) if extra else ""))
+    if not cond:
+        fails.append(name)
+
+
+def refused(fn):
+    try:
+        fn()
+    except BusinessError as ex:
+        return str(ex)
+    return None
+
+
+db.init_schema()
+with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))),
+                       "sample_data.sql"), encoding="utf-8") as f:
+    db.query(f.read())
+context.set_user(auth.login("admin", "admin"))
+
+
+def bal(code):
+    return accounting.account_balance(code)
+
+
+def gap():
+    value = db.query("SELECT COALESCE(SUM(ROUND(b.kilos*l.cost_per_kg,2)),0) v "
+                     "FROM stock_balances b JOIN lots l ON l.id=b.lot_id")[0]["v"]
+    return abs(bal("1300") - D(value))
+
+
+def lot_of(doc_id):
+    return db.query("SELECT lot_id FROM purchase_lines WHERE doc_id=%s", (doc_id,))[0]["lot_id"]
+
+
+def ready(tag):
+    p = purchases.create_purchase("ready", "2026-12-10", 1, 1, tag, "", [
+        {"product_id": 1, "color_id": 1, "kilos": 100, "count_tops": 10,
+         "price": 60, "sale_price": 100}])
+    return lot_of(p["doc_id"])
+
+
+def sell(c, lot, kilos):
+    return sales.create_sale("2026-12-11", c, None, "credit", "S", "",
+                             [{"lot_id": lot, "kilos": kilos, "count_tops": 1}], warehouse_id=1)
+
+
+def fix(lot, new, **kw):
+    return cc.create("2026-12-14", "تكلفة غلط", [{"lot_id": lot, "new_cost": D(new)}], **kw)
+
+
+cust = codes.save("customers", None, {"name": "cc"})
+
+for sold, tag in ((70, "a"), (100, "b")):
+    lot = ready(tag)
+    sell(cust, lot, sold)
+    r = fix(lot, "70")
+    check(f"باع {sold}: فرق المبيعات", r["cogs"] == D(sold * 10), r)
+    check(f"باع {sold}: فرق المخزون", r["inventory"] == D((100 - sold) * 10), r)
+    check(f"باع {sold}: 1300 مطابق", gap() < D("0.1"), gap())
+
+lot = ready("c")
+sell(cust, lot, 40)
+rt = returns.create_customer_return("2026-12-12", cust, None, "R", "",
+                                    [{"lot_id": lot, "kilos": 20, "count_tops": 1}], warehouse_id=1)
+documents.cancel_document("returns_customer", rt["doc_id"], "x")
+r = fix(lot, "70")
+check("المرتجع الملغي محسوب في المباع", r["cogs"] == D("400"), r)
+
+lot = ready("d")
+w2 = codes.save("warehouses", None, {"name": "cc2"})
+transfers.create_warehouse_transfer("2026-12-12", 1, w2, "", "",
+                                    [{"lot_id": lot, "kilos": 40, "count_tops": 4}])
+r = fix(lot, "70")
+costs = {D(x["cost_per_kg"]) for x in db.query(
+    "SELECT cost_per_kg FROM lots WHERE id=%s OR parent_lot_id=%s", (lot, lot))}
+check("التكلفة وصلت للجزء المحوّل", costs == {D("70")} and r["inventory"] == D("1000"), (costs, r))
+documents.cancel_document("cost_corrections", r["doc_id"], "x")
+check("إلغاء التصحيح رجّع الاتنين", gap() < D("0.1"), gap())
+
+p = purchases.create_purchase("raw", "2026-12-10", 1, 1, "e", "", [
+    {"product_id": 1, "kilos": 100, "count_tops": 10, "price": 50}])
+rc = dye.create_dye_receipt("2026-12-11", 1, 1, "d", "", [
+    {"lot_id": lot_of(p["doc_id"]), "raw_kilos": 100, "finished_kilos": 90, "count_tops": 9,
+     "color_id": 1, "dye_price": 20, "pack_price": 0}])
+fl = db.query("SELECT lot_id, cost_per_kg FROM dye_receipt_lines WHERE doc_id=%s", (rc["doc_id"],))[0]
+owed = bal("2200-1")
+small_ops.add_costs("2026-12-12", rc["doc_id"], "غلط", [{"kind": "finishing", "amount": 900}])
+db.query("UPDATE lots SET sale_price=200 WHERE id=%s", (fl["lot_id"],))
+sell(cust, fl["lot_id"], 30)
+r = fix(fl["lot_id"], str(fl["cost_per_kg"]), party_type="dyehouse", party_id=1)
+check("حساب المصبغة رجع", abs(bal("2200-1") - owed) < D("0.1"), (owed, bal("2200-1")))
+msg = refused(lambda: small_ops.add_costs("2026-12-15", rc["doc_id"], "",
+                                          [{"kind": "finishing", "amount": 90}]))
+check("تحديث تكلفة بعد تصحيح بيترفض", msg and "تصحيح تكلفة" in msg, msg)
+check("1300 مطابق بعد المصبغة", gap() < D("0.1"), gap())
+
+dh2 = codes.save("dyehouses", None, {"name": "cc-dh"})
+p = purchases.create_purchase("raw", "2026-12-10", 1, 1, "f", "", [
+    {"product_id": 1, "kilos": 100, "count_tops": 10, "price": 50}])
+lot = lot_of(p["doc_id"])
+t = transfers.create_dye_transfer("2026-12-11", 1, dh2, "", "",
+                                  [{"lot_id": lot, "kilos": 40, "count_tops": 4}])
+sub = db.query("SELECT lot_id FROM dye_transfer_lines WHERE doc_id=%s", (t["doc_id"],))[0]["lot_id"]
+returns.create_supplier_return("raw", "2026-12-12", 1, "1", "",
+                               [{"lot_id": sub, "kilos": 30, "count_tops": 3}], dyehouse_id=dh2)
+msg = refused(lambda: documents.cancel_document("dye_transfers", t["doc_id"], "x"))
+check("مرتجع الخام بيمنع إلغاء التحويل", msg is not None, msg)
+
+print()
+print("FAILED: " + ", ".join(fails) if fails else "ALL PASSED")
+sys.exit(1 if fails else 0)

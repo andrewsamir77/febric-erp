@@ -216,6 +216,9 @@ def set_dye_prices(doc_id, prices):
             raise BusinessError("الإذن مفيش فيه سطور.")
         from app.repos import docs as docs_repo
         head = docs_repo.header(cur, "dye_receipts", doc_id)
+        from app.services import cost_correction
+        cost_correction.refuse_if_corrected_after(
+            cur, [r["lot_id"] for r in rows], head["created_at"])
         from app.services import lock as lock_svc
         post_date = head["doc_date"]
         if lock_svc.is_locked(post_date):

@@ -128,7 +128,9 @@ def _later_live_doc(cur, table, doc_id, head):
     only_cost = table not in COST_CHANGING
     branches = []
     for key, line_tbl, cols in LOT_DOCS:
-        if only_cost and key not in COST_CHANGING:
+        # مرتجع الخام ملوش حركة مخزن، فلازم يمنع إلغاء تحويل المصابغ صراحةً
+        consumed = table == "dye_transfers" and key == "returns_supplier"
+        if only_cost and key not in COST_CHANGING and not consumed:
             continue
         tbl = DOC_TABLE.get(key, key)
         self_filter = "AND NOT (h.id = %(doc_id)s) " if key == table else ""

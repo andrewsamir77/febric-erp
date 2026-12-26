@@ -21,6 +21,8 @@ _DOCS = {
     "cheques": ("SELECT id, sys_no, serial FROM cheques WHERE id = ANY(%s)", "شيك"),
     "opening": ("SELECT id, sys_no, '' AS serial FROM opening_docs WHERE id = ANY(%s)",
                 "رصيد افتتاحي"),
+    "cost_corrections": ("SELECT id, sys_no, '' AS serial FROM cost_corrections "
+                         "WHERE id = ANY(%s)", "تصحيح تكلفة"),
     "expenses": ("SELECT id, sys_no, serial FROM expenses WHERE id = ANY(%s)", "مصروف"),
     "partner_withdrawals": ("SELECT id, sys_no, serial FROM partner_withdrawals "
                             "WHERE id = ANY(%s)", "سحب شريك"),
@@ -44,6 +46,8 @@ _LINES_SQL = {
 
 # المستند الملغي ما بيظهرش في الكشف (الأصل وعكسه بيتشالوا مع بعض)
 _STATUS_SQL = {
+    "cost_corrections": "SELECT id FROM cost_corrections WHERE id = ANY(%s) "
+                        "AND status = 'cancelled'",
     "purchases": "SELECT id FROM purchases WHERE status = 'cancelled' AND id = ANY(%s)",
     "sales_invoices": "SELECT id FROM sales_invoices WHERE status = 'cancelled' "
                       "AND id = ANY(%s)",
