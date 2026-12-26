@@ -54,7 +54,7 @@ def dyehouse_statement(dyehouse_id):
         "FROM dye_receipts r JOIN dye_receipt_lines rl ON rl.doc_id = r.id "
         "JOIN lots l ON l.id = rl.lot_id JOIN products pr ON pr.id = l.product_id "
         "LEFT JOIN colors c ON c.id = l.color_id JOIN warehouses w ON w.id = r.warehouse_id "
-        "WHERE r.dyehouse_id = %s AND r.priced = TRUE "
+        "WHERE r.dyehouse_id = %s AND r.priced = TRUE AND r.status = 'posted' "
         "ORDER BY r.doc_date, r.sys_no, rl.id", (dyehouse_id,))
     pending = db.query(
         "SELECT l.lot_no, pr.name AS product, CASE WHEN l.stage = 'raw' THEN NULL ELSE c.name END AS color, l.kilos, l.count_tops "
@@ -120,7 +120,7 @@ def warehouse_movements(warehouse_id):
         "  FROM dye_receipts r JOIN dye_receipt_lines rl ON rl.doc_id = r.id "
         "  JOIN lots l ON l.id = rl.lot_id JOIN products pr ON pr.id = l.product_id "
         "  LEFT JOIN colors c ON c.id = l.color_id "
-        "  WHERE r.warehouse_id = %s "
+        "  WHERE r.warehouse_id = %s AND r.status = 'posted' "
         "  UNION ALL "
         "  SELECT i.doc_date, 'بيع', i.sys_no, l.lot_no, pr.name, c.name, i.status, "
         "         0::numeric, sl.kilos, 0, sl.count_tops, 3 "

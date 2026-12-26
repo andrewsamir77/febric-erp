@@ -210,7 +210,8 @@ def dye_detail(start, end):
         "JOIN lots lt ON lt.id = l.lot_id "
         "JOIN products pr ON pr.id = lt.product_id "
         "LEFT JOIN colors c ON c.id = lt.color_id "
-        "WHERE r.priced AND r.doc_date BETWEEN %s AND %s "
+        "WHERE r.priced AND r.status = 'posted' "
+        "AND r.doc_date BETWEEN %s AND %s "
         "ORDER BY d.name, r.doc_date, r.id, l.id", (start, end))
     see = perm.can_see_prices()
     headers = ["التاريخ", "الإذن", "المصبغة", "اللوط", "الصنف", "اللون",

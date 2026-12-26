@@ -117,7 +117,8 @@ def cost_movements(lot_id):
             "SELECT d.doc_date, d.sys_no, d.serial, l.raw_kilos, l.finished_kilos, "
             "l.dye_price, l.pack_price, l.total_cost, l.cost_per_kg "
             "FROM dye_receipt_lines l JOIN dye_receipts d ON d.id = l.doc_id "
-            "WHERE l.lot_id = %s AND l.cost_per_kg IS NOT NULL", (lot_id,)):
+            "WHERE l.lot_id = %s AND l.cost_per_kg IS NOT NULL "
+            "AND d.status <> 'cancelled'", (lot_id,)):
         rows.append({
             "date": r["doc_date"], "source": "استلام مصبغة",
             "doc": f"{r['sys_no']} / {r['serial']}" if r["serial"] else str(r["sys_no"]),

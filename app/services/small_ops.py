@@ -122,7 +122,8 @@ def priced_receipts(limit=100):
         "COALESCE(sum(l.total_cost), 0) AS total "
         "FROM dye_receipts r JOIN dyehouses d ON d.id = r.dyehouse_id "
         "LEFT JOIN dye_receipt_lines l ON l.doc_id = r.id "
-        "WHERE r.priced GROUP BY r.id, d.name ORDER BY r.id DESC LIMIT %s", (limit,))
+        "WHERE r.priced AND r.status = 'posted' "
+        "GROUP BY r.id, d.name ORDER BY r.id DESC LIMIT %s", (limit,))
 
 
 def receipt_lines(receipt_id):
@@ -157,6 +158,11 @@ def add_costs(doc_date, receipt_id, notes, items, party_type="dyehouse", party_i
         doc = cur.fetchone()
         if doc is None:
             raise BusinessError("إذن الاستلام مش موجود.")
+        if doc.get("status") == "cancelled":
+            # إضافة تكلفة على إذن ملغي بتعيد كتابة قيده وتخرب المخزون (1310)
+            raise BusinessError(
+                "إذن الاستلام ده ملغي — مينفعش تضيف عليه تكاليف. لو محتاج "
+                "التكلفة، سجّل إذن استلام جديد أو رجّع الإذن الأول.")
         if not doc["priced"]:
             raise BusinessError("الإذن ده لسه ما اتسعّرش — سعّره الأول من شاشة تسعير المصابغ.")
         cur.execute(
@@ -353,6 +359,10 @@ def cancel_update_in_tx(cur, doc_id, doc_date, label):
     doc = cur.fetchone()
     if doc is None:
         raise BusinessError("إذن الاستلام مش موجود.")
+    if doc.get("status") == "cancelled":
+        raise BusinessError(
+            "إذن الاستلام ده ملغي — التحديث اللي عليه ما يتلغيش، لأن الإذن نفسه "
+            "اتعكس والقيد بتاعه اتشال.")
     cur.execute(
         "SELECT l.*, lt.lot_no, "
         "COALESCE(l.raw_price, "

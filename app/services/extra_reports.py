@@ -114,7 +114,7 @@ def dyehouse_manufacturing(start, end, dyehouse_id=None):
         "COALESCE(sum(l.total_cost), 0) AS total "
         "FROM dye_receipts r JOIN dyehouses d ON d.id = r.dyehouse_id "
         "LEFT JOIN dye_receipt_lines l ON l.doc_id = r.id "
-        "WHERE r.priced AND r.doc_date BETWEEN %s AND %s" + where +
+        "WHERE r.priced AND r.status = 'posted' AND r.doc_date BETWEEN %s AND %s" + where +
         " GROUP BY d.name ORDER BY out_k DESC", tuple(args))
     see = perm.can_see_prices()
     headers = ["المصبغة", "عدد الأذون", "كيلو داخل", "كيلو ناتج", "الهالك كيلو"]
@@ -148,7 +148,8 @@ def waste(start, end):
         "COALESCE(sum((l.raw_kilos - l.finished_kilos) * lt.cost_per_kg), 0) AS waste_value "
         "FROM dye_receipts r JOIN dyehouses d ON d.id = r.dyehouse_id "
         "JOIN dye_receipt_lines l ON l.doc_id = r.id JOIN lots lt ON lt.id = l.lot_id "
-        "WHERE r.priced AND r.doc_date BETWEEN %s AND %s GROUP BY d.name "
+        "WHERE r.priced AND r.status = 'posted' "
+        "AND r.doc_date BETWEEN %s AND %s GROUP BY d.name "
         "ORDER BY waste DESC", (start, end))
     see = perm.can_see_prices()
     headers = ["الجهة", "النوع", "عدد المستندات", "الداخل", "الناتج", "الهالك كيلو",
