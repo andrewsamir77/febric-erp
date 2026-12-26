@@ -108,6 +108,10 @@ def create_dye_transfer(doc_date, from_dh, to_dh, serial, notes, lines):
                 raise BusinessError(
                     f"سطر {i}: الكيلو المطلوب أكبر من اللي عند المصبغة "
                     f"({lot['kilos']} كيلو في اللوط {lot['lot_no']})")
+            if want_c > int(lot["count_tops"]):
+                raise BusinessError(
+                    f"سطر {i}: عدد الأتواب المطلوب أكبر من اللي عند المصبغة "
+                    f"({lot['count_tops']} توب في اللوط {lot['lot_no']})")
             if want == D(lot["kilos"]) and want_c == int(lot["count_tops"]):
                 # اللوط كله بيتنقل بنفس رقمه
                 repo.set_lot_dyehouse(cur, lot["id"], to_dh)
@@ -122,11 +126,12 @@ def create_dye_transfer(doc_date, from_dh, to_dh, serial, notes, lines):
                     lot["supplier_id"], to_dh, lot["warehouse_id"], want, want_c,
                     lot["cost_per_kg"], lot["received"], lot["id"],
                     lot.get("sale_price"))
+                # مخزون الخام عند المصبغة بيتقاس بالكيلو والأتواب على اللوط نفسه
+                # (مش رصيد مخزن)، فما ينفعش ننقّص kilos_available هنا — كانت
+                # بتنزل تحت الصفر مع أول تحويل جزئي.
                 cur.execute("UPDATE lots SET kilos = kilos - %s, "
-                            "kilos_available = kilos_available - %s, "
-                            "count_tops = count_tops - %s, "
-                            "count_available = count_available - %s WHERE id = %s",
-                            (want, want, want_c, want_c, lot["id"]))
+                            "count_tops = count_tops - %s WHERE id = %s",
+                            (want, want_c, lot["id"]))
                 repo.insert_dye_transfer_line(cur, doc_id, new_id, want, want_c)
         audit.record(cur, "create", "dye_transfers", doc_id, f"{sys_no}/{serial}",
                      f"{len(lines)} سطر")
