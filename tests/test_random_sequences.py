@@ -19,8 +19,10 @@ from app.services import (accounting, adjustment, context, documents, dye, openi
 
 fails = []
 checks = 0
-SEQUENCES = int(os.environ.get("SEQ_N", "100"))
-STEPS = int(os.environ.get("SEQ_STEPS", "7"))
+SEEDS = [20261226, 7, 42, 99, 1234]
+SEQUENCES_PER_SEED = int(os.environ.get("SEQ_N", "15"))
+STEPS = int(os.environ.get("SEQ_STEPS", "20"))
+OPS_OK = {}
 
 
 def check(name, cond, extra=""):
@@ -74,7 +76,7 @@ with open(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 context.set_user(auth.login("admin", "admin"))
 invariants("بداية")
 
-RNG = random.Random(20261226)
+RNG = random.Random(0)
 
 
 def pick_lot(ready=True, min_kilos=1):
@@ -125,7 +127,8 @@ def seq(tag):
     for step in range(STEPS):
         name = f"{tag}-{step}"
         op = RNG.choice(["sale", "return_c", "return_s", "transfer", "adjust",
-                         "sample", "revalue", "dye", "cost", "cancel"])
+                         "sample", "revalue", "dye", "cost", "cancel", "edit",
+                         "dye_transfer", "opening"])
         try:
             if op == "sale":
                 r = pick_lot(ready=True)
@@ -134,7 +137,7 @@ def seq(tag):
                                               Decimal("10")))
                     inv = sales.create_sale("2026-12-05", 1, None, "cash", f"{name}-S",
                                             "", [{"lot_id": r["id"], "kilos": k,
-                                                  "count_tops": 0}],
+                                                  "count_tops": 1}],
                                             warehouse_id=r["warehouse_id"])
                     made.append(("sales_invoices", inv["doc_id"]))
             elif op == "return_c":
@@ -210,12 +213,60 @@ def seq(tag):
                         [{"kind": "additions", "amount": Decimal("100")}],
                         party_type="supplier", party_id=1)
                     made.append(("dye_updates", cu["doc_id"]))
+            elif op == "edit":
+                invs = db.query("SELECT id FROM sales_invoices WHERE status = 'posted' "
+                                "ORDER BY id DESC LIMIT 5")
+                if invs:
+                    iid = invs[0]["id"]
+                    head = db.query("SELECT * FROM sales_invoices WHERE id = %s",
+                                    (iid,))[0]
+                    lns = db.query("SELECT * FROM sales_invoice_lines WHERE doc_id = %s",
+                                   (iid,))
+                    if lns:
+                        documents.edit_sales_invoice(
+                            iid, head["doc_date"], head["customer_id"],
+                            head["sales_rep_id"], head["payment"],
+                            f"{name}-E", head["notes"],
+                            [{"lot_id": l["lot_id"], "kilos": l["kilos"],
+                              "count_tops": l["count_tops"] or 1,
+                              "price": l["price"]} for l in lns],
+                            warehouse_id=head["warehouse_id"],
+                            treasury_id=head["treasury_id"])
+            elif op == "dye_transfer":
+                r = pick_lot(ready=False)
+                if r:
+                    dest = 2 if r["dyehouse_id"] == 1 else 1
+                    dt = transfers.create_dye_transfer(
+                        "2026-12-11", r["dyehouse_id"], dest, f"{name}-DT", "",
+                        [{"lot_id": r["id"], "kilos": Decimal("1"),
+                          "count_tops": 0}])
+                    made.append(("dye_transfers", dt["doc_id"]))
+            elif op == "opening":
+                kind = RNG.choice(["ready_stock", "raw_at_dyers"])
+                wh = RNG.choice([1, 2])
+                line = {"lot_no": f"{name}-OP", "product_id": 1, "color_id": 1,
+                        "kilos": Decimal("5"), "count_tops": 1,
+                        "cost_per_kg": Decimal("45")}
+                if kind == "ready_stock":
+                    line["warehouse_id"] = wh
+                else:
+                    line["dyehouse_id"] = RNG.choice([1, 2])
+                op_res = opening.add_forgotten_lots(kind, "2026-12-11", [line],
+                                                    "لوط منسي")
+                made.append(("opening", op_res["doc_id"]))
+                if kind == "ready_stock":
+                    new_lot = db.query("SELECT id FROM lots WHERE lot_no = %s",
+                                       (line["lot_no"],))[0]["id"]
+                    pricing.set_lot_sale_price(new_lot, "95")
             elif op == "cancel" and made:
                 table, doc_id = RNG.choice(made)
                 documents.cancel_document(table, doc_id, "تسلسل عشوائي")
-        except BusinessError:
+        except BusinessError as ex:
             # الرفض مسموح (اعتماديات/ترتيب/رصيد مش كافي) — المهم الأرقام تفضل مظبوطة
-            pass
+            if os.environ.get("SEQ_DEBUG"):
+                print("REFUSED", op, "->", ex)
+        else:
+            OPS_OK[op] = OPS_OK.get(op, 0) + 1
         invariants(name)
 
     # كل الأرصدة المعلقة ما تسيبش سالب
@@ -223,10 +274,19 @@ def seq(tag):
     check(f"{tag}: مفيش رصيد سالب", neg == 0, neg)
 
 
-for i in range(SEQUENCES):
-    seq("S%03d" % i)
+for seed in SEEDS:
+    RNG.seed(seed)
+    for i in range(SEQUENCES_PER_SEED):
+        seq("S%d-%02d" % (seed, i))
 
-print(f"checks={checks} sequences={SEQUENCES} steps={STEPS}")
+ALL_OPS = ["sale", "return_c", "return_s", "transfer", "adjust", "sample",
+           "revalue", "dye", "cost", "cancel", "edit", "dye_transfer", "opening"]
+for op in ALL_OPS:
+    check(f"العملية {op} نجحت مرة على الأقل", OPS_OK.get(op, 0) > 0, OPS_OK)
+print("ops:", OPS_OK)
+
+print(f"checks={checks} seeds={len(SEEDS)} "
+      f"sequences={len(SEEDS) * SEQUENCES_PER_SEED} steps={STEPS}")
 print()
 print("FAILED: " + ", ".join(fails[:10]) if fails else "ALL PASSED")
 sys.exit(1 if fails else 0)
