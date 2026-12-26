@@ -1,2 +1,11 @@
-verify_results.json
+# ملفات مؤقتة ومخرجات تشغيل
+__pycache__/
+*.py[cod]
+*.pyo
+.pytest_cache/
 config.local.ini
+verify_results.json
+*.log
+# ملفات تشغيل تجريبية
+/trial.dat
+/trial2.dat
