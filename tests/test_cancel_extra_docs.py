@@ -217,8 +217,9 @@ try:
 except BusinessError as ex:
     err = ex
 check("تحويل: بيترفض لو البضاعة اتحركت من الوجهة", err is not None, err)
-check("تحويل: الرسالة بتوضح السبب",
-      err is not None and ("سالب" in str(err) or "الوجهة" in str(err)), str(err)[:60])
+check("تحويل: الرسالة بتقول المستند الساري اللي بعده",
+      err is not None and ("مستند ساري" in str(err) or "سالب" in str(err)),
+      str(err)[:60])
 check("تحويل: المستند فضل مرحّل بعد الرفض",
       status_of("transfers", t2["doc_id"])["status"] == "posted")
 

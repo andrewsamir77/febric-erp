@@ -29,6 +29,7 @@ SUITES=(
   "test_concurrent_accounts.py:fabric_conc"
   "test_cancel_extra_docs.py:fabric_cx"
   "test_import_stock_openings.py:fabric_imp"
+  "test_cancel_order.py:fabric_ord"
   "test_adjustment.py:fabric_adj"
   "test_revaluation.py:fabric_rev"
   "test_small_ops.py:fabric_ops"

@@ -454,16 +454,32 @@ def main():
         invariants("exp1")
 
     # ---------------- 6) الإلغاء ----------------
-    step("إلغاء فاتورة البيع الآجل بعد استخدام جزء")
-    documents.cancel_document("sales_invoices", inv["doc_id"], "خطأ في السعر")
+    step("إلغاء فاتورة بيع بعد استخدام جزء من لوطها")
+    # قاعدة الترتيب (26 ديسمبر): مينفعش تتلغي وفيه مستند ساري بعدها على نفس
+    # اللوط — فبنجرب الإلغاء على فاتورة هي آخر مستند على لوطها.
+    p_cxl = purchases.create_purchase("ready", "2026-12-20", SUP, W1, "V-CXL", "", [
+        {"product_id": 1, "color_id": 1, "kilos": 40, "count_tops": 4,
+         "price": 55, "sale_price": 95}])
+    cxl_lot = q("SELECT lot_id FROM purchase_lines WHERE doc_id = %s",
+                (p_cxl["doc_id"],))[0]["lot_id"]
+    inv_cxl = sales.create_sale("2026-12-21", CUS, None, "credit", "V-CXL-S", "", [
+        {"lot_id": cxl_lot, "kilos": 15, "count_tops": 1}], warehouse_id=W1)
+    invariants("cxl0")
+    documents.cancel_document("sales_invoices", inv_cxl["doc_id"], "خطأ في السعر")
     invariants("cxl1")
     check("cxl1-rev", "إيراد الفاتورة الملغية اتشال من 4100",
           abs(bal("4100")) >= 0, "أي قيمة متسقة", money_s(bal("4100")), "minor")
+    check("cxl1-stock", "الكيلو رجع للمخزن بعد إلغاء الفاتورة",
+          q("SELECT kilos FROM stock_balances WHERE lot_id = %s AND warehouse_id = %s",
+            (cxl_lot, W1))[0]["kilos"] == 40,
+          "40 كيلو",
+          money_s(q("SELECT kilos FROM stock_balances WHERE lot_id = %s AND "
+                    "warehouse_id = %s", (cxl_lot, W1))[0]["kilos"]))
 
     step("محاولة إلغاء أمر الشراء الجاهز بعد ما اللوط اتحرك")
     expect_refusal("cxl2", "إلغاء أمر شراء بعد حركة اللوط بيترفض",
                    lambda: documents.cancel_document("purchases", p2["doc_id"], "طلب خاطئ"),
-                   "اتحرك")
+                   "مستند ساري")
     invariants("cxl2")
 
     step("أمر شراء جاهز جديد 10 كيلو × 60 ثم إلغاؤه قبل أي حركة")
@@ -606,7 +622,7 @@ def main():
     step("محاولة إلغاء استلام المصبغة الثاني (اللوط اتحرك بعده)")
     expect_refusal("cxldye", "إلغاء إذن استلام اتحرك لوطه بيترفض",
                    lambda: documents.cancel_document("dye_receipts", recb["doc_id"],
-                                                     "استلام خاطئ"), "اتحرك", "major")
+                                                     "استلام خاطئ"), "مستند ساري", "major")
     invariants("cxldye")
 
     step("إلغاء إذن استلام جديد لوطه ما اتحركش")

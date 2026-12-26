@@ -234,6 +234,9 @@ check("مرتجع المورد: مدين الموردين", lsret[f"{accounting.
       lsret.get(f"{accounting.SUPPLIERS}-{SUP}"))
 
 # ---------- 8) الإلغاء بيعكس القيد ----------
+# قاعدة الترتيب (26 ديسمبر): مرتجع العميل اتعمل بعد الفاتورة على نفس اللوط،
+# فلازم يتلغي الأول قبل ما الفاتورة تتلغي.
+documents.cancel_document("returns_customer", ret["doc_id"], "اختبار عكس القيد")
 before = len(accounting.entries("sales_invoices", sale2["doc_id"]))
 documents.cancel_document("sales_invoices", sale2["doc_id"], "اختبار عكس القيد")
 after = accounting.entries("sales_invoices", sale2["doc_id"])

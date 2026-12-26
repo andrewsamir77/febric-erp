@@ -51,6 +51,101 @@ DOC_SCREENS = {
 }
 
 
+# كل جدول مستند بيمس لوط: (المفتاح، جدول السطور، أعمدة اللوط)
+LOT_DOCS = (
+    ("purchases", "purchase_lines", ("lot_id",)),
+    ("dye_receipts", "dye_receipt_lines", ("lot_id",)),
+    ("sales_invoices", "sales_invoice_lines", ("lot_id",)),
+    ("returns_supplier", "return_supplier_lines", ("lot_id",)),
+    ("returns_customer", "return_customer_lines", ("lot_id",)),
+    ("transfers", "transfer_lines", ("lot_id", "new_lot_id")),
+    ("dye_transfers", "dye_transfer_lines", ("lot_id",)),
+    ("samples", "sample_lines", ("lot_id",)),
+    ("adjustments", "adjustment_lines", ("lot_id",)),
+    ("revaluations", "revaluation_lines", ("lot_id",)),
+    ("opening", "opening_lines", ("lot_id",)),
+)
+
+DOC_TABLE = {"opening": "opening_docs"}
+
+
+def _doc_lot_ids(cur, table, doc_id):
+    """اللوطات اللي المستند ده لمسها."""
+    lots = set()
+    for key, line_tbl, cols in LOT_DOCS:
+        if key != table:
+            continue
+        for col in cols:
+            cur.execute("SELECT DISTINCT %s AS lot_id FROM %s WHERE doc_id = %%s"
+                        % (col, line_tbl), (doc_id,))
+            lots.update(r["lot_id"] for r in cur.fetchall() if r["lot_id"])
+    if table == "dye_updates":
+        cur.execute("SELECT DISTINCT l.lot_id FROM dye_receipt_lines l "
+                    "JOIN dye_updates u ON u.receipt_id = l.doc_id WHERE u.id = %s",
+                    (doc_id,))
+        lots.update(r["lot_id"] for r in cur.fetchall() if r["lot_id"])
+    return lots
+
+
+def _lot_tree(cur, lot_ids):
+    """اللوط نفسه + أصله + كل اللوطات الفرعية المتفرعة منه."""
+    if not lot_ids:
+        return []
+    cur.execute(
+        "WITH RECURSIVE up AS ("
+        "  SELECT id, parent_lot_id FROM lots WHERE id = ANY(%s)"
+        "  UNION"
+        "  SELECT l.id, l.parent_lot_id FROM lots l JOIN up ON l.id = up.parent_lot_id"
+        "), root AS (SELECT id FROM up WHERE parent_lot_id IS NULL),"
+        "down AS ("
+        "  SELECT id FROM root"
+        "  UNION"
+        "  SELECT l.id FROM lots l JOIN down d ON l.parent_lot_id = d.id"
+        ") SELECT id FROM down", (list(lot_ids),))
+    return [r["id"] for r in cur.fetchall()]
+
+
+def _later_live_doc(cur, table, doc_id, head):
+    """أول مستند ساري اتعمل بعد المستند ده على نفس اللوط أو لوط فرعي منه.
+
+    القاعدة (مراجعة 26 ديسمبر): المستند ما يتلغيش ووراه مستند ساري على نفس
+    اللوط — الترتيب هو اللي بيحفظ الأرقام، فلازم يتلغي اللي بعده الأول.
+    """
+    tree = _lot_tree(cur, _doc_lot_ids(cur, table, doc_id))
+    if not tree:
+        return None
+    branches = []
+    for key, line_tbl, cols in LOT_DOCS:
+        tbl = DOC_TABLE.get(key, key)
+        self_filter = "AND NOT (h.id = %(doc_id)s) " if key == table else ""
+        for col in cols:
+            branches.append(
+                "SELECT '{key}' AS tbl, h.id, h.sys_no, h.doc_date, h.created_at "
+                "FROM {tbl} h JOIN {line_tbl} l ON l.doc_id = h.id "
+                "WHERE l.{col} = ANY(%(tree)s) AND h.status <> 'cancelled' {sf}"
+                "AND (h.created_at, h.id) > (%(ts)s, %(doc_id)s)"
+                .format(key=key, tbl=tbl, line_tbl=line_tbl, col=col, sf=self_filter))
+    branches.append(
+        "SELECT 'dye_updates' AS tbl, h.id, h.sys_no, h.doc_date, h.created_at "
+        "FROM dye_updates h JOIN dye_receipt_lines l ON l.doc_id = h.receipt_id "
+        "WHERE l.lot_id = ANY(%(tree)s) AND h.status <> 'cancelled' "
+        "AND (h.created_at, h.id) > (%(ts)s, %(doc_id)s)")
+    sql = ("SELECT tbl, id, sys_no, doc_date FROM (" + " UNION ALL ".join(branches)
+           + ") x ORDER BY created_at, id LIMIT 1")
+    cur.execute(sql, {"tree": tree, "ts": head["created_at"], "doc_id": doc_id})
+    return cur.fetchone()
+
+
+def _refuse_if_later(cur, table, doc_id, head):
+    blocker = _later_live_doc(cur, table, doc_id, head)
+    if blocker:
+        raise BusinessError(
+            f"مينفعش تلغي المستند: عليه مستند ساري بعده على نفس اللوط — "
+            f"{docs_repo.label(blocker['tbl'])} رقم {blocker['sys_no']} "
+            f"بتاريخ {blocker['doc_date']}. الغيه الأول، وبعدها ارجع الغِ "
+            "المستند ده.")
+
+
 def _require_any(table, action):
     """صلاحية على أي شاشة من شاشات المستند (أمر شراء جاهز أو خام مثلاً)."""
     from app.services import context
@@ -403,6 +498,7 @@ def _cancel_extra(table, doc_id, reason, in_open_month=False):
         else:
             lock_svc.check(head["doc_date"])
             reversal_date = head["doc_date"]
+        _refuse_if_later(cur, table, doc_id, head)
         _check_extra_deps(cur, table, doc_id, head)
         if spec["stock"]:
             _reverse_stock(cur, spec["stock"], f"{table}_reverse", doc_id,
@@ -463,6 +559,7 @@ def cancel_document(table, doc_id, reason, in_open_month=False):
         else:
             lock_svc.check(head["doc_date"])
             reversal_date = head["doc_date"]
+        _refuse_if_later(cur, table, doc_id, head)
         if table == "sales_invoices":
             _refuse_if_returned(cur, doc_id)
         if table == "purchases":
