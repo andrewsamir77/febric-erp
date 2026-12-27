@@ -32,6 +32,21 @@ def _is_priced(value):
         return False
 
 
+def _sync_unpriced_dye_lines(cur, lot_id, price):
+    """إذن الاستلام بيحفظ سعر الخام وقت إنشائه. الإذن اللي لسه ما اتسعّرش بيبقى
+    سعره محفوظ على السطر، فلما أمر الشراء يتسعّر (أول مرة أو يتسعّر تاني) لازم
+    السعر المحفوظ يتحدّث، وإلا تسعير الإذن أو إلغاؤه بيحسب بسعر قديم و1310 يبقى
+    مش مطابق لقيمة الخام في التقارير.
+
+    السطور المسعّرة (cost_per_kg مش NULL) ما بتتلمسش: إعادة تسعير أمر شراء اتُصبغ
+    منه خام بترفض قبل كده في lot_moved.
+    """
+    cur.execute(
+        "UPDATE dye_receipt_lines SET raw_price = %s "
+        "WHERE lot_id = %s AND cost_per_kg IS NULL AND raw_price IS DISTINCT FROM %s",
+        (price, lot_id, price))
+
+
 def _price_or_none(value):
     """السعر ممكن يكون فاضي: أمين المخزن بيسجل الكميات بس والسعر بييجي بعدين."""
     if value is None or value == "":
@@ -196,6 +211,7 @@ def set_prices(doc_id, prices, sale_prices=None):
                 repo.set_line_price(cur, row["id"], price)
                 if row["lot_id"]:
                     repo.set_lot_cost(cur, row["lot_id"], price)
+                    _sync_unpriced_dye_lines(cur, row["lot_id"], price)
         if sale_prices and doc["kind"] == "ready":
             for row in rows:
                 value = sale_prices.get(row["id"])
