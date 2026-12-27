@@ -4,7 +4,7 @@ from decimal import Decimal, InvalidOperation
 
 from PySide6.QtCore import Qt
 from PySide6.QtGui import QValidator
-from PySide6.QtWidgets import (QComboBox, QDialog, QDoubleSpinBox, QHBoxLayout,
+from PySide6.QtWidgets import (QApplication, QComboBox, QDialog, QDoubleSpinBox, QHBoxLayout,
                                QLabel, QLineEdit, QMessageBox, QPushButton,
                                QSpinBox, QTableWidgetItem, QTabWidget,
                                QVBoxLayout, QWidget)
@@ -37,6 +37,20 @@ def count_spin():
     return CountSpin()
 
 
+class CountLine(QLineEdit):
+    """سطر خانة العدد: اللصق بيتفلتر قبل ما Qt يحوّل السطرين لسطر واحد.
+
+    QLineEdit بيشيل السطر الجديد، فلصق «12⏎34» كان بيبقى 1234. هنا اللصق اللي
+    فيه أي حاجة غير أرقام بيتبلع خالص، والخانة بتفضل على قيمتها.
+    """
+
+    def paste(self):
+        """اللصق اللي فيه أي حاجة غير أرقام يتبلع، والخانة تفضل على قيمتها."""
+        if not normalize_number(QApplication.clipboard().text()).isdigit():
+            return
+        super().paste()
+
+
 class CountSpin(QSpinBox):
     """عدد صحيح (عدد الأتواب).
 
@@ -50,6 +64,7 @@ class CountSpin(QSpinBox):
 
     def __init__(self, parent=None):
         super().__init__(parent)
+        self.setLineEdit(CountLine(self))
         self.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
         self.setRange(0, self.MAX)
         self.setFixedWidth(90)
@@ -59,10 +74,10 @@ class CountSpin(QSpinBox):
         clean = normalize_number(text)
         if clean == "":
             return (QValidator.State.Intermediate, clean, 0)
-        try:
-            int(Decimal(clean))
-        except (InvalidOperation, ValueError, ArithmeticError):
-            return super().validate(clean, pos)
+        if not clean.isdigit():
+            # أي حاجة غير الأرقام (حروف، إشارة سالب، كسر، نص ملزوق فيه سطرين)
+            # بترجع Invalid، فالخانة بتفضل على القيمة اللي كانت عليها.
+            return (QValidator.State.Invalid, text, pos)
         return (QValidator.State.Acceptable, clean, len(clean))
 
     def valueFromText(self, text):

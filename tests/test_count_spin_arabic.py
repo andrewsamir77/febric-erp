@@ -59,6 +59,43 @@ def main():
     check("10) الحد الأدنى صفر (العدد ما ينفعش سالب)",
           typed(s, "-3", start=2) >= 0, typed(s, "-3", start=2))
 
+    # DEF-08: أي نص فيه غير أرقام يترفض، مش يتجمع
+    from PySide6.QtWidgets import QApplication as _QA
+    clip = _QA.clipboard()
+    clip.setText("12\n34")
+    s.setValue(7)
+    s.lineEdit().paste()
+    s.interpretText()
+    check("11) لصق سطرين 12\\n34 يترفض ويفضل على القيمة القديمة",
+          s.value() == 7, s.value())
+    clip.setText("12abc")
+    s.setValue(3)
+    s.lineEdit().paste()
+    s.interpretText()
+    check("12) لصق فيه أرقام وحروف يترفض", s.value() == 3, s.value())
+    clip.setText("٢٥")
+    s.setValue(1)
+    s.lineEdit().clear()
+    s.lineEdit().paste()
+    s.interpretText()
+    check("13) لصق أرقام عربية ٢٥ يبقى 25", s.value() == 25, s.value())
+    check("14) مسافات جوه الرقم تتعامل فاصل آلاف (1 000 = 1000)",
+          typed(s, "1 000", start=1) == 1000, typed(s, "1 000", start=1))
+
+    # نفس المشكلة في خانات الوزن والسعر؟
+    from app.ui.purchase_screen import kilos_spin, price_spin
+    for name, w in (("الوزن", kilos_spin()), ("السعر", price_spin())):
+        w.setValue("5")
+        before = w.text()
+        clip.setText("12\n34")
+        w.paste()
+        check("14) خانة %s بترفض لصق سطرين" % name, w.text() == before,
+              (before, w.text()))
+        clip.setText("١٢٫٥")
+        w.clear()
+        w.paste()
+        check("15) خانة %s بتقبل لصق عربي ١٢٫٥" % name, w.text() != "", w.text())
+
     print()
     print("%d checks, %d failed" % (checks, len(fails)))
     if fails:

@@ -2,8 +2,8 @@
 
 from decimal import Decimal
 
-from PySide6.QtCore import QDate, Qt
-from PySide6.QtWidgets import (QAbstractItemView, QComboBox, QDateEdit, QFrame,
+from PySide6.QtCore import QDate, QEvent, Qt
+from PySide6.QtWidgets import (QAbstractItemView, QApplication, QComboBox, QDateEdit, QFrame,
                                QHBoxLayout, QHeaderView, QInputDialog, QLabel,
                                QLineEdit, QMessageBox, QPushButton, QTableWidget,
                                QTableWidgetItem, QVBoxLayout, QWidget)
@@ -77,6 +77,18 @@ class DecimalEdit(QLineEdit):
         if self._places == 2:
             return parse_money(text, self._label)
         return parse_price(text, self._label)
+
+    def paste(self):
+        """اللصق بيتفلتر قبل ما QLineEdit يحوّل السطرين لسطر واحد.
+
+        لصق «12⏎34» كان بيتحول لـ1234 ويتقبل كرقم؛ هنا بنقرا اللي في الحافظة
+        الأول، ولو مش رقم صالح للخانة بنبلع اللصق كله.
+        """
+        try:
+            self._parse(QApplication.clipboard().text())
+        except ValidationError:
+            return
+        super().paste()
 
     def _format(self, value):
         if self._places == 3:
