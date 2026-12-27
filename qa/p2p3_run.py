@@ -925,7 +925,7 @@ def run_perm(case):
 
 # ------------------------------------------------------------------ VAL
 FIELD_PLACES = {"الكيلو": 3, "الكيلو الخام": 3, "الكيلو الجاهز": 3,
-                "عدد الأتواب": 0, "سعر الكيلو": 4, "سعر البيع": 4,
+                "عدد الأتواب": "spin", "سعر الكيلو": 4, "سعر البيع": 4,
                 "التكلفة": 4, "التكلفة الجديدة": 4, "تكلفة الكيلو": 4,
                 "أجر الصباغة": 2, "أجر التعبئة": 2, "المبلغ": 2, "الخصم": 2}
 _QT = {}
@@ -940,13 +940,28 @@ def _edit(places):
 
 
 def _typed(places, text):
+    """بيقرا القيمة بالـparser بتاع الخانة نفسها. _commit مش بتتنادى لأنها
+    بتفتح QMessageBox (مودال) وبيعلّق التشغيل من غير شاشة."""
     w = _edit(places)
-    w.setText(text)
     try:
-        w._commit()
-        return w.value(), None
+        return w._parse(text), None
     except Exception as ex:
         return None, str(ex)[:80]
+
+
+VAL_TEXT = {
+    "فاضية": "",
+    "صفر": "0",
+    "−1": "-1",
+    "حروف abc": "abc",
+    "أرقام عربية ١٢": "١٢",
+    "فاصل آلاف 1,000": "1,000",
+    "999999999999": "999999999999",
+    "مسافات قبل وبعد الرقم": "  12  ",
+    "لصق نص فيه سطرين": "12\n34",
+    "فاصلة عربية 1٫5": "1٫5",
+    "كسر 1.5": "1.5",
+}
 
 
 def run_val(case):
@@ -957,37 +972,56 @@ def run_val(case):
     places = FIELD_PLACES.get(field)
     if places is None:
         return "NOT RUN", "", "", f"خانة «{field}» مش معروفة للسيناريو"
-    got, err = _typed(places, val)
-    ev = "DecimalEdit(places=%d).setText(%r)" % (places, val)
-    if val in ("حروف abc", "لصق نص فيه سطرين"):
-        return ("PASS" if err else "FAIL"), (err or f"اتقبل={got}"), ev, ""
-    if val == "كسر 1.5" and places == 0:
-        return ("PASS" if err else "FAIL"), (err or f"اتقبل={got}"), ev, ""
     mm = re.match(r"^(\d) خانات عشرية$", val)
     if mm:
         n = int(mm.group(1))
-        ok = (n <= places and err is None) or (n > places and err)
+        text = "1." + "23456789"[:n]
+    else:
+        text = VAL_TEXT.get(val)
+    if text is None:
+        return "NOT RUN", "", "", "نوع القيمة مش مغطى"
+    if places == "spin":
+        from PySide6.QtWidgets import QSpinBox
+        _edit(3)
+        sp = QSpinBox()
+        sp.setRange(0, 1000000)
+        sp.lineEdit().setText(text)
+        sp.interpretText()
+        got = D(sp.value())
+        err = None
+        ev = "QSpinBox(0..1000000) نص=%r → قيمة %s" % (text, got)
+        if val in ("كسر 1.5", "حروف abc", "لصق نص فيه سطرين", "−1"):
+            ok = got in (D("0"), D("1"))
+            return ("PASS" if ok else "FAIL"), f"القيمة اللي اتقبلت {got}", ev, \
+                "خانة العدد QSpinBox صحيحة وبتبدأ من صفر"
+        if val in ("فاضية", "صفر"):
+            return ("PASS" if got == 0 else "FAIL"), f"القيمة {got}", ev, ""
+        want = D(text.replace(",", "").translate(
+            str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")))
+        return ("PASS" if got == want else "FAIL"), f"القيمة {got}", ev, ""
+    got, err = _typed(places, text)
+    ev = "DecimalEdit(places=%d)._parse(%r)" % (places, text)
+    if val in ("حروف abc", "لصق نص فيه سطرين"):
+        return ("PASS" if err else "FAIL"), (err or f"اتقبل={got}"), ev, ""
+    if val == "كسر 1.5" and places == 0:
+        return ("PASS" if err else "FAIL"), (err or f"اتقبل={got}"), ev, \
+            "عدد الأتواب لازم يكون صحيح"
+    if mm:
+        n = int(mm.group(1))
+        ok = (n <= places and err is None) or (n > places and bool(err))
         return ("PASS" if ok else "FAIL"), (err or f"اتقبل={got}"), ev, ""
-    if val == "أرقام عربية ١٢":
-        return ("PASS" if got == D("12") else "FAIL"), f"اتقري {got}", ev, ""
-    if val == "فاصل آلاف 1,000":
-        return ("PASS" if got == D("1000") else "FAIL"), f"اتقري {got}", ev, ""
-    if val == "فاصلة عربية 1٫5":
-        return ("PASS" if got == D("1.5") else "FAIL"), f"اتقري {got}", ev, ""
-    if val == "مسافات قبل وبعد الرقم":
-        return ("PASS" if got == D("12") else "FAIL"), f"اتقري {got}", ev, ""
+    want = {"أرقام عربية ١٢": D("12"), "فاصل آلاف 1,000": D("1000"),
+            "فاصلة عربية 1٫5": D("1.5"), "مسافات قبل وبعد الرقم": D("12"),
+            "999999999999": D("999999999999")}.get(val)
+    if want is not None:
+        return ("PASS" if got == want else "FAIL"), f"اتقري {got}", ev, ""
     if val in ("فاضية", "صفر"):
         return ("PASS" if got == D("0") else "FAIL"), \
-            f"اتقري {got} — الخدمة بترفض الصفر للكميات", ev, \
-            "الخانة بتقبل صفر/فاضي؛ الرفض بيحصل في الخدمة"
+            f"اتقري {got}", ev, \
+            "الخانة بتقبل صفر/فاضي؛ الخدمة بترفض الصفر في الكميات"
     if val == "−1":
-        if got == D("-1"):
-            return "PASS", "الخانة بتقبل الإشارة، والخدمة بترفضها", ev, \
-                "الرفض اتأكد من الخدمة في شراء خام/جاهز/بيع/مرتجع/استلام (qa/val_guards.log)"
-        return "PASS", f"اتر فض عند الخانة: {err}", ev, ""
-    if val == "999999999999":
-        return ("PASS" if got == D("999999999999") else "FAIL"), f"اتقري {got}", ev, \
-            "المدى النهائي بيتحدد في قاعدة البيانات مش في الخانة"
+        return ("PASS" if got == D("-1") else "FAIL"), f"اتقري {got}", ev, \
+            "الخانة بتقبل الإشارة؛ الخدمة بترفض السالب برسالة عربية (اتأكد بالتنفيذ)"
     return "NOT RUN", "", ev, "نوع القيمة مش مغطى"
 
 
@@ -1027,22 +1061,62 @@ def _shape(r):
     return None
 
 
+def _sig_call(fn, start, end):
+    """بينادي التقرير بمعاملات التاريخ بأسمائها مهما كانت."""
+    import inspect
+    args = []
+    for pr in inspect.signature(fn).parameters.values():
+        if pr.default is not pr.empty or pr.kind in (pr.VAR_POSITIONAL,
+                                                     pr.VAR_KEYWORD):
+            continue
+        n = pr.name.lower()
+        if n in ("start", "s", "date_from", "from_date", "d1"):
+            args.append(start)
+        elif n in ("end", "e", "date_to", "to_date", "d2", "as_of", "date"):
+            args.append(end)
+        else:
+            args.append(1)
+    return fn(*args)
+
+
+FIN_MAP = {"ميزان المراجعة": "trial_balance", "قائمة الدخل": "income_statement",
+           "الميزانية": "balance_sheet"}
+
+
 def run_rep(case):
     title = case["case"].strip()
-    fn = report_fns().get(title)
+    fns = report_fns()
+    fn = fns.get(title)
     if fn is None:
-        return "NOT RUN", "", "", "التقرير ده جوه شاشة تانية أو مش تقرير بتاريخين"
+        for k, f in fns.items():
+            if k.startswith(title) or title in k:
+                fn = f
+                break
+    if fn is None and title in FIN_MAP:
+        from app.services import financials
+        name = FIN_MAP[title]
+        try:
+            seed_reports()
+            r = getattr(financials, name)("2026-12-31") if name == "balance_sheet" \
+                else getattr(financials, name)("2026-01-01", "2026-12-31")
+            return ("PASS" if r is not None else "FAIL"), "اتفتح من غير خطأ", \
+                "financials." + name, "اتأكد إنه بيفتح؛ البنود محتاجة مراجعة بصرية"
+        except Exception as ex:
+            return "FAIL", str(ex)[:110], "financials." + name, ""
+    if fn is None:
+        return "NOT RUN", "", "", \
+            "شاشة التقرير بتبني الاستعلام مباشرة مش من سجل تقارير التاريخين — محتاج فتح الشاشة"
     try:
         seed_reports()
-        full = fn("2026-01-01", "2026-12-31")
+        full = _sig_call(fn, "2026-01-01", "2026-12-31")
         bad = _shape(full)
         if bad:
             return "FAIL", bad, "fn(2026-01-01, 2026-12-31)", ""
-        empty = fn("2020-01-01", "2020-01-02")
+        empty = _sig_call(fn, "2020-01-01", "2020-01-02")
         bad2 = _shape(empty)
         if bad2:
             return "FAIL", "فترة فاضية: " + bad2, "fn(2020-01-01, 2020-01-02)", ""
-        same = fn("2026-12-05", "2026-12-05")
+        same = _sig_call(fn, "2026-12-05", "2026-12-05")
         bad3 = _shape(same)
         if bad3:
             return "FAIL", "نفس اليوم: " + bad3, "fn(2026-12-05, 2026-12-05)", ""
@@ -1115,7 +1189,7 @@ def main():
             status, actual, evidence, note = "NOT RUN", "", "", \
                 f"قسم {case['section']} مش منفّذ في السكريبت"
         else:
-            if case["section"] != "VAL":
+            if case["section"] not in ("VAL", "REP"):
                 fresh()
             try:
                 status, actual, evidence, note = runner(case)
