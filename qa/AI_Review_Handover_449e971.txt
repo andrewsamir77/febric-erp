@@ -1,0 +1,189 @@
+AI Review Handover, AlGehanyTex Fabric ERP, QA round on commit 449e971
+Prepared 27 December 2026.
+
+Everything between the two COPY lines below is one self-contained English text.
+Paste it into Claude in one go.
+
+========== COPY FROM HERE ==========
+
+You are reviewing the results of a QA round on a desktop fabric ERP (AlGehanyTex
+Fabric ERP), and specifically the fixes made after the previous round. I need a
+second opinion on the fixes since commit f015269, and on whether the cases that
+were not executed can be accepted as documented.
+
+WHAT THE SOFTWARE IS
+A single-company fabric ERP with an Arabic UI: raw and ready fabric purchases,
+dye receipts (fabric sent to dyehouses and coming back finished), warehouse and
+dyehouse transfers, sales, customer and supplier returns, stock adjustments,
+stock revaluation, samples, treasuries, receipts and payments, and double-entry
+accounting. Python 3 and PySide6 (Qt) on top of PostgreSQL. It ships as a
+Windows package with a bundled PostgreSQL; this round ran on Linux against the
+same code and the same database version.
+
+WHERE TO LOOK
+- Tested commit: 449e971 on branch main.
+- Reports: branch qa-report, commit 31f34c5, in the qa/ folder.
+- Repository: github.com/andrewsamir77/febric-erp
+- The qa/ folder holds: 00_summary.md, 01_fuzz.md, 02_p2p3.md plus
+  p2p3_results.csv (2,029 plan cases with per-case status and evidence),
+  03_windows_checklist.md, 04_pg17.md, 05_performance.md, 07_remaining.md,
+  and the scripts named below.
+
+ENVIRONMENT
+- PostgreSQL 17.7 (server version printed with SELECT version()).
+- Python 3.10, PySide6 6.12.1, Qt platform "offscreen" for anything that
+  touches a widget.
+- One vCPU and 1 GB of memory for the database and the tests.
+- The owner also ran the same suite list on PostgreSQL 16: 4,869 assertions,
+  0 failures.
+
+HOW THINGS WERE RUN
+- Regression suites: the project's run_all_tests.sh list, 86 test files, one by
+  one, each on its own fresh database. On 449e971: 4,922 assertions passed,
+  0 failed.
+- Fuzz: qa/fuzz.py drives the real service layer (no UI, no direct writes).
+  500 sequences of 50 steps, seeds 1000 to 1499, 29 operations, every sequence
+  on a fresh database built from a template. After every step it checks:
+  account 1300 equals the ready stock value shown by the reports; account 1310
+  equals the raw stock value held at dyehouses; the trial balance sums to zero;
+  every journal entry is balanced; every party statement equals that party's
+  account balance; every lot's balance equals the sum of its movements; no lot
+  goes below minus 10 kg.
+- Plan cases: 2,029 P2/P3 cases from the written test plan, executed by
+  qa/p2p3_run.py, qa/cost_cases.py, qa/rep_cases.py and qa/rep_cases2.py.
+  Expected numbers are computed from the source documents themselves (sums over
+  document lines, or the account balance from the ledger), never from the
+  report's own query.
+
+RESULTS
+- Suites: 4,922 assertions, 0 failures on 449e971 (PostgreSQL 17.7).
+- Fuzz on this code: 500 sequences, 0 real discrepancies, 4,512 intended
+  rejections, 29 of 29 operations exercised, 248 rounding differences of at
+  most 0.02 EGP in 10 sequences, 0 errors other than the application's own
+  business errors.
+- Plan cases: 2,029 executed. 1,713 PASS, 0 FAIL, 272 NOT RUN, 44 BLOCKED.
+  Reports alone: 476 cases, 343 PASS, 133 NOT RUN, 0 FAIL.
+  By section: stock and accounting invariants 266 PASS; code and fields 88 PASS
+  and 44 BLOCKED (the plan tests a "code" field and a "delete" action that do
+  not exist in this program); lock dates 23 PASS and 1 NOT RUN; permissions and
+  price hiding 543 PASS; input validation 434 PASS; reports 343 PASS and 133
+  NOT RUN; cost math 16 PASS; Windows, printer, scanner and two-machine items
+  138 NOT RUN.
+- Performance on two years of data: 504 customers, 5,001 lots, 20,010 sales
+  invoices, 20,307 invoice lines, 100,311 stock movements, 20,027 balanced
+  journal entries. Login 0.042 s. Saving a one-line invoice 0.003 s, a 100-line
+  invoice 0.050 s, cancelling an invoice 0.009 s. pg_dump 0.969 s for 1.83 MB,
+  pg_restore 0.969 s. Every screen under 0.01 s except sales invoice 0.557,
+  order planning 0.516, customer return 0.515, samples 0.510, lot edit 0.244.
+  Of 35 reports, the slowest is "sales summary by customer" at 3.043 s median
+  (3.190 p95); the next are sales detail by customer 0.225, sales detail by
+  payment method 0.104, customer profits 0.036, trial balance 0.013, income
+  statement 0.015, balance sheet 0.011. Proposed limits are 3 s for screens and
+  10 s for reports, so everything is inside them.
+
+DEFECTS
+
+DEF-01 (critical, money and stock). Fixed in 775091d.
+Pricing a dye receipt after some of its raw kilos have left the lot reduced
+account 1310 by the full original raw value instead of the consumed kilos, and
+the finished lot cost was too high by the same amount. Repro
+qa/rep_1310_dye_price_after_transfer.py: raw purchase 50 kg at 52, unpriced dye
+receipt (raw 50, finished 25), transfer 1 kg to a second dyehouse, then price
+the receipt. Expected 1310 to keep the value of the transferred kilo; actual
+1310 = 0.00 against a computed 52.00, a difference of -52.00. Test:
+tests/test_dye_receipt_committed.py (13 assertions).
+
+DEF-02 (critical, stock). Two cancel-path bugs, fixed in e90c4a0 and f015269.
+(a) Cancelling an unpriced dye receipt wiped the raw lot's cost, because the
+restore used the receipt's null raw price; the lot then lost its cost per kg.
+Repro qa/diag_cancel_unpriced_receipt.py. Test:
+tests/test_cancel_unpriced_receipt_keeps_cost.py (7 assertions).
+(b) Cancelling a warehouse transfer after the lot had been revalued left
+account 1300 off by the revaluation delta, because the reversal posted the
+value against 1300 instead of the account the original entry used. The trial
+balance still summed to zero, which is why only the 1300-against-report check
+caught it. Repro qa/diag_cancel_transfer.py, fuzz seeds 1272 and 1276. Test:
+tests/test_cancel_transfer_revaluation.py (8 assertions).
+
+DEF-03 (minor, input). Fixed in afcd737.
+The piece-count field (a Qt spin box) turned Arabic-Indic digits and values
+above one million into zero, and saving then failed with "line 1: the count must
+be greater than zero", which had nothing to do with what was typed. The widget
+now reads Arabic-Indic digits the same way the weight field does, clamps at
+1,000,000, and keeps the previous value when the text is not a number. Test:
+tests/test_count_spin_arabic.py.
+
+DEF-04 (minor, rounding). Accepted by the owner, not fixed.
+448 differences of at most 0.02 EGP on account 1300, in 22 of 500 sequences,
+not cumulative (the largest difference in any sequence stays at 0.02). The owner
+measured it separately over 2,500 cycles: -0.42 EGP in total, flat after cycle
+1,000. It is recorded in the report as accepted.
+
+DEF-05 (critical, money and stock). Fixed in ac5385b.
+A priced raw purchase could be re-priced while an unpriced dye receipt existed
+on its lot. The receipt line kept the raw price it was created with, so pricing
+the receipt subtracted the old value and left money in 1310 with no raw stock
+behind it, and cancelling the receipt returned the lot at the old cost. Repro
+qa/rep_reprice_purchase_unpriced_receipt.py: raw purchase 100 at 50, unpriced
+receipt, re-price the purchase to 60, then either cancel the receipt (1310 =
+6,000 while the raw value is 5,000) or price it (1310 holds 1,000 with no raw).
+The fix updates the stored raw price on receipt lines that are still unpriced.
+Pricing the purchase for the first time while the receipt is unpriced keeps
+working, and re-pricing a purchase whose receipt is already priced is still
+refused. Test: tests/test_purchase_reprice_unpriced_receipt.py (12 assertions).
+
+DEF-06 (critical, stock). Fixed in 9d70b5e.
+After a transfer, then a revaluation of the original lot, cancelling the
+transfer was accepted and left the revaluation impossible to cancel for good,
+because the revaluation's own guard saw a stock movement after it. The owner
+allowed either fixing it or forbidding the order; the fix forbids cancelling the
+transfer while a live revaluation exists on the lot, with a message naming the
+revaluation document. The other order (cancel the revaluation first, then the
+transfer) works and leaves 1300 matching. Test:
+tests/test_cancel_transfer_after_revaluation_order.py (9 assertions).
+
+DEF-07 (critical, money). Fixed in bf6cd6c.
+Found by the fuzz after purchase re-pricing was added as an operation: re-pricing
+a purchase whose lot had been revalued was accepted, posted the price difference
+to 1300, and reset the lot cost, which wiped the revaluation uplift and left 1300
+1,500 EGP above the stock value (seed 1052). A revaluation changes cost without a
+stock movement, so the existing "lot moved" guard did not see it. The fix refuses
+re-pricing when a live revaluation exists on the lot or any sub-lot after the
+purchase date. Test: tests/test_purchase_reprice_after_revaluation.py (10
+assertions). Replay: python3 qa/fuzz.py --replay 1052 --replay-steps 14.
+
+DEF-08 (minor, input). Fixed in 449e971.
+Pasting text with a line break into a numeric field concatenated the digits:
+pasting "12" then "34" on a second line produced 1234, because Qt removes the
+line break before the field sees it. The same problem existed in the weight and
+price fields, which are a different widget; both were checked and both had it.
+The fix filters the clipboard before the paste is applied, in the piece-count
+field and in the weight and price fields. Test:
+tests/test_count_spin_arabic.py (18 assertions, including the weight and price
+fields).
+
+WHAT IS NOT VERIFIED
+- 272 plan cases are NOT RUN, in three groups: 133 report cases (Arabic
+  printing layout, invoice edit, product/warehouse filters on each report, and
+  the "100k movements in under 10 s" case per report, plus the revaluation
+  scenario inside the harness); 138 Windows, printer, scanner and two-machine
+  items, which cannot run on Linux and are written as a step-by-step checklist
+  in 03_windows_checklist.md; 1 lock case.
+- Input validation was executed at the input-widget level, using the same parser
+  the screens use, not by opening each screen and typing.
+- Performance: one vCPU and 1 GB of memory, so the numbers are a conservative
+  upper bound rather than the owner's Windows machine. Printing and export were
+  not timed. Screens were measured by building the screen, without user
+  interaction.
+- The Windows package for this commit was built and delivered before the last
+  two fixes; a new package will be built after this review.
+
+WHAT I WANT FROM YOU
+1. Review the fixes since f015269 (DEF-05, DEF-06, DEF-03, DEF-07, DEF-08),
+   including that the same paste bug existed in the weight and price fields, and
+   say whether the approach is right and whether any cancel or pricing path can
+   still be wrong in a case the tests do not cover.
+2. Say whether the 133 NOT RUN report cases, and the 272 NOT RUN overall, can be
+   accepted as documented, or which of them must be executed before delivery.
+
+========== COPY TO HERE ==========
