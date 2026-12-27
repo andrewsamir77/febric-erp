@@ -984,7 +984,10 @@ def run_val(case):
         from app.ui.purchase_screen import count_spin
         _edit(3)
         sp = count_spin()
-        sp.lineEdit().setText(text)
+        from PySide6.QtWidgets import QApplication
+        QApplication.clipboard().setText(text)
+        sp.lineEdit().clear()
+        sp.lineEdit().paste()
         sp.interpretText()
         got = D(sp.value())
         err = None
