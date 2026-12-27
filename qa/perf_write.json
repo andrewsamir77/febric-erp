@@ -1,0 +1,291 @@
+{
+ "startup_login": {
+  "median": 0.042,
+  "p95": 0.042,
+  "runs": 1,
+  "ok": true,
+  "note": ""
+ },
+ "report:customer_profits": {
+  "median": 0.034,
+  "p95": 0.036,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:dyehouse_manufacturing": {
+  "median": 0.0,
+  "p95": 0.001,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:waste": {
+  "median": 0.0,
+  "p95": 0.0,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:payment_methods": {
+  "median": 0.003,
+  "p95": 0.004,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:order_tracking": {
+  "median": 0.0,
+  "p95": 0.0,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:order_tracking_summary": {
+  "median": 0.0,
+  "p95": 0.0,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:stock_adjustments": {
+  "median": 0.0,
+  "p95": 0.003,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:material_card": {
+  "median": 0.0,
+  "p95": 0.0,
+  "runs": 1,
+  "ok": false,
+  "note": "material_card() missing 1 required positional argument: 'end'"
+ },
+ "report:sales_volume": {
+  "median": 0.021,
+  "p95": 0.022,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:shortages": {
+  "median": 0.0,
+  "p95": 0.0,
+  "runs": 1,
+  "ok": false,
+  "note": "shortages() takes 1 positional argument but 2 were given"
+ },
+ "report:incoming_detail": {
+  "median": 0.001,
+  "p95": 0.001,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:incoming_by_supplier": {
+  "median": 0.0,
+  "p95": 0.0,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:incoming_by_warehouse": {
+  "median": 0.0,
+  "p95": 0.0,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:sales_detail_customer": {
+  "median": 0.216,
+  "p95": 0.224,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:sales_summary_customer": {
+  "median": 3.159,
+  "p95": 3.186,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:customer_returns": {
+  "median": 0.001,
+  "p95": 0.001,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:supplier_returns": {
+  "median": 0.001,
+  "p95": 0.001,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:warehouse_transfers": {
+  "median": 0.0,
+  "p95": 0.001,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:incoming_detail_supplier": {
+  "median": 0.001,
+  "p95": 0.001,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:incoming_detail_warehouse": {
+  "median": 0.0,
+  "p95": 0.0,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:customer_returns_summary": {
+  "median": 0.0,
+  "p95": 0.0,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:sales_detail_payment": {
+  "median": 0.103,
+  "p95": 0.116,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:adjustments_summary": {
+  "median": 0.0,
+  "p95": 0.001,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:dye_detail": {
+  "median": 0.0,
+  "p95": 0.0,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:opening_detail": {
+  "median": 0.0,
+  "p95": 0.001,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:opening_summary": {
+  "median": 0.0,
+  "p95": 0.0,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:opening_detail_ready": {
+  "median": 0.0,
+  "p95": 0.0,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:trial_balance": {
+  "median": 0.013,
+  "p95": 0.014,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:income_statement": {
+  "median": 0.014,
+  "p95": 0.014,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:balance_sheet": {
+  "median": 0.01,
+  "p95": 0.01,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:stock_by_lot": {
+  "median": 0.0,
+  "p95": 0.001,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:stock_value": {
+  "median": 0.0,
+  "p95": 0.0,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:customer_statement": {
+  "median": 0.0,
+  "p95": 0.0,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "report:supplier_statement": {
+  "median": 0.0,
+  "p95": 0.0,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "save_invoice_1_line": {
+  "median": 0.003,
+  "p95": 0.003,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "save_invoice_100_lines": {
+  "median": 0.05,
+  "p95": 0.051,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "cancel_invoice": {
+  "median": 0.009,
+  "p95": 0.011,
+  "runs": 3,
+  "ok": true,
+  "note": ""
+ },
+ "backup_pg_dump": {
+  "median": 0.969,
+  "p95": 0.969,
+  "runs": 1,
+  "ok": true,
+  "note": "1831949 bytes"
+ },
+ "restore_pg_restore": {
+  "median": 0.969,
+  "p95": 0.969,
+  "runs": 1,
+  "ok": true,
+  "note": ""
+ },
+ "_counts": {
+  "customers": 504,
+  "lots": 5001,
+  "sales_invoices": 20010,
+  "sales_invoice_lines": 20307,
+  "stock_ledger": 100311,
+  "journal_entries": 20027,
+  "journal_lines": 40054
+ }
+}
