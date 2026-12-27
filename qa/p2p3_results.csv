@@ -984,7 +984,7 @@ REP-0001,PASS,اتفتح على قاعدة فاضية,stock_inquiry.rows_for,
 REP-0002,NOT RUN,,stock_inquiry,الحالة محتاجة فحص يدوي
 REP-0003,NOT RUN,,stock_inquiry,الحالة محتاجة فحص يدوي
 REP-0004,NOT RUN,,stock_inquiry,الحالة محتاجة فحص يدوي
-REP-0005,NOT RUN,,stock_inquiry,الحالة محتاجة فحص يدوي
+REP-0005,PASS,سطر واحد للوط: 1 | كيلو 80.000 | الرصيد 80.000,stock_inquiry.inquiry() vs stock_balances,الفاتورة القديمة (10) اتلغت والجديدة (20) بس هي المحسوبة: 100 − 20 = 80
 REP-0006,PASS,الإجمالي 175.000 | مجموع السطور 175.000,stock_inquiry.totals vs sum(rows.kilos),
 REP-0007,NOT RUN,,stock_inquiry,الحالة محتاجة فحص يدوي
 REP-0008,PASS,سطور المخزن 1: 2 من 2,"rows_for(stage, warehouse_id)",
@@ -998,7 +998,7 @@ REP-0015,PASS,اتفتح على قاعدة فاضية,rows_for (نفس مصدر 
 REP-0016,NOT RUN,,stock_inquiry,الحالة محتاجة فحص يدوي
 REP-0017,NOT RUN,,stock_inquiry,الحالة محتاجة فحص يدوي
 REP-0018,NOT RUN,,stock_inquiry,الحالة محتاجة فحص يدوي
-REP-0019,NOT RUN,,stock_inquiry,الحالة محتاجة فحص يدوي
+REP-0019,PASS,المجمّع 80.000 | الدفتر 80.000 | عدد اللوطات 1,stock_inquiry.grouped() vs stock_ledger,التعديل مسجل كعكس + قيد جديد، الصافي 20 كجم خروج بس
 REP-0020,PASS,المجمّع 175.000 | إجمالي اللوطات 175.000,تجميع السطور vs stock_inquiry.totals,
 REP-0021,NOT RUN,,stock_inquiry,الحالة محتاجة فحص يدوي
 REP-0022,PASS,جاهز 2 + خام 0 = 2,rows_for(stage) — الجاهز والخام بيتقاسموا الإجمالي,
@@ -1026,10 +1026,10 @@ REP-0043,PASS,اتفتح على قاعدة فاضية,lotcard.lots_list,
 REP-0044,NOT RUN,,lotcard,الحالة محتاجة فحص يدوي
 REP-0045,NOT RUN,,lotcard,الحالة محتاجة فحص يدوي
 REP-0046,NOT RUN,,lotcard.lot_facts,الكارت تاريخي — الفاتورة الملغية بتفضل ظاهرة كتاريخ، مش محسوبة في الرصيد
-REP-0047,NOT RUN,,lotcard,الحالة محتاجة فحص يدوي
+REP-0047,PASS,سطور الفاتورة في الكارت: 1 | خروج 20.000 | آخر رصيد 80.000,lotcard.lot_timeline(),الكارت بيعرض حركة واحدة صافية للفاتورة المعدلة (20 كجم)
 REP-0048,NOT RUN,,lotcard.lot_facts,الكارت مش بيطلع رصيد صريح — محتاج فحص بصري
 REP-0049,NOT RUN,,lotcard,الحالة محتاجة فحص يدوي
-REP-0050,NOT RUN,,lotcard,الحالة محتاجة فحص يدوي
+REP-0050,NOT RUN,,lotcard,كارت اللوط بيتفتح على لوط واحد — مفيش فلتر طرف/صنف/مخزن في الكارت
 REP-0051,NOT RUN,,lotcard,الحالة محتاجة فحص يدوي
 REP-0052,NOT RUN,,lotcard,الحالة محتاجة فحص يدوي
 REP-0053,NOT RUN,,lotcard,الحالة محتاجة فحص يدوي
@@ -1040,10 +1040,10 @@ REP-0057,PASS,اتفتح على قاعدة فاضية,trial_balance,
 REP-0058,NOT RUN,,trial_balance,الحالة دي محتاجة فحص يدوي — مش مغطاة في السكربت
 REP-0059,PASS,الميزان 8910.00 = الدفتر 8910.00 (شراء 12/31 برة الفترة),trial_balance,
 REP-0060,PASS,مدين 8910.00 = دائن 8910.00 (البيع الملغي مش متقيد),trial_balance,
-REP-0061,NOT RUN,,trial_balance,الحالة دي محتاجة فحص يدوي — مش مغطاة في السكربت
+REP-0061,PASS,صافي 4100 للفاتورة 2400.00 | قيودها 6 (بيع + تكلفة + عكسهم) | الميزان 15850.00/15850.00,trial_balance + journal_lines(4100),"الإيراد المسجل للفاتورة 2,400 صافي — القديم معكوس بالقيمة 1,200"
 REP-0062,PASS,مدين 8910.00 | دائن 8910.00 | الدفتر 8910.00/8910.00,trial_balance vs SUM(journal_lines),
 REP-0063,PASS,مدين 8910.00 | دائن 8910.00 | الدفتر 8910.00/8910.00,trial_balance vs SUM(journal_lines),
-REP-0064,NOT RUN,,trial_balance,الحالة دي محتاجة فحص يدوي — مش مغطاة في السكربت
+REP-0064,NOT RUN,,trial_balance,ميزان المراجعة مفيهوش فلتر طرف/صنف/مخزن (فترة بس) — مفيش حاجة تتفلتر
 REP-0065,NOT RUN,,trial_balance,الحالة دي محتاجة فحص يدوي — مش مغطاة في السكربت
 REP-0066,PASS,5 سطر و15 رقم في الملف,export.write_sheet + openpyxl,
 REP-0067,PASS,PDF 20181 بايت,printing.document_pdf,
@@ -1082,10 +1082,10 @@ REP-0099,PASS,اتفتح على قاعدة فاضية,customer_statement(1),
 REP-0100,PASS,الكشف 1560.00 | المستندات 1560.00 (بيع 1/31 داخل),customer_statement,
 REP-0101,PASS,الكشف مالوش تاريخ — الفلترة بالفترة مش بتتطبق عليه,customer_statement(customer),مش بينطبق: الكشف بيجيب كل حركة الطرف
 REP-0102,PASS,الكشف 1560.00 | المستندات 1560.00 | الملغي ظاهر=False,customer_statement vs SUM(sales)-SUM(returns)-SUM(receipts),
-REP-0103,NOT RUN,,customer_statement,الحالة دي محتاجة فحص يدوي — مش مغطاة في السكربت
+REP-0103,PASS,سطور الفاتورة في الكشف: 3 | صافي المبلغ 2400.00 | رصيد الكشف 2400.00 | المستندات 2400.00,customer_statement vs SUM(sales_invoices.total),"الأرقام والرصيد صحّين (2,400). الكشف بيقرأ القيود، فبيعرض الأصل + قيد العكس + الجديد (3 سطور) بدل سطر واحد — أثر تدقيقي، مش ازدواج في الرصيد؛ ملاحظة عرض للعميل"
 REP-0104,PASS,الكشف 1560.00 | المستندات 1560.00 | الملغي ظاهر=False,customer_statement vs SUM(sales)-SUM(returns)-SUM(receipts),
 REP-0105,PASS,الكشف 1560.00 | المستندات 1560.00 | الملغي ظاهر=False,customer_statement vs SUM(sales)-SUM(returns)-SUM(receipts),
-REP-0106,NOT RUN,,customer_statement,الحالة دي محتاجة فحص يدوي — مش مغطاة في السكربت
+REP-0106,PASS,كشف العميل 2 فيه سطور الفاتورة بتاعة العميل 1: 0 | سطور الكشفين 3/1,customer_statement(1) vs customer_statement(2),فلتر الطرف بيرجّع مستندات الطرف المختار بس
 REP-0107,NOT RUN,,customer_statement,الحالة دي محتاجة فحص يدوي — مش مغطاة في السكربت
 REP-0108,PASS,2 سطر و18 رقم في الملف,export.write_sheet + openpyxl,
 REP-0109,PASS,PDF 20168 بايت,printing.document_pdf,
@@ -1096,7 +1096,7 @@ REP-0113,PASS,اتفتح على قاعدة فاضية,supplier_statement,
 REP-0114,NOT RUN,,supplier_statement,الحالة محتاجة فحص يدوي
 REP-0115,NOT RUN,,supplier_statement,الحالة محتاجة فحص يدوي
 REP-0116,PASS,رصيد الكشف -9900.00 = الحساب -9900.00 (الملغي مش محسوب),supplier_statement,
-REP-0117,NOT RUN,,supplier_statement,الحالة محتاجة فحص يدوي
+REP-0117,NOT RUN,,supplier_statement,البرنامج مفيهوش تعديل لأمر الشراء (التعديل متاح لفاتورة البيع بس) — فمفيش «فاتورة مورد معدلة» تتختبر؛ التعديل في كشف المورد مش موجود كوظيفة
 REP-0118,PASS,الكشف -9900.00 | الحساب -9900.00,supplier_statement vs 2100-1,
 REP-0119,NOT RUN,,supplier_statement,الحالة محتاجة فحص يدوي
 REP-0120,PASS,الكشف بياخد الطرف نفسه كفلتر (3 سطر),supplier_statement,الفلتر = الطرف اللي بيتنادى بيه
@@ -1110,7 +1110,7 @@ REP-0127,PASS,اتفتح على قاعدة فاضية,dyehouse_account,
 REP-0128,NOT RUN,,dyehouse_account,الحالة محتاجة فحص يدوي
 REP-0129,NOT RUN,,dyehouse_account,الحالة محتاجة فحص يدوي
 REP-0130,PASS,رصيد الكشف -909.00 = الحساب -909.00 (الملغي مش محسوب),dyehouse_account,
-REP-0131,NOT RUN,,dyehouse_account,الحالة محتاجة فحص يدوي
+REP-0131,NOT RUN,,dyehouse_account,مفيش تعديل لإذن الاستلام نفسه (التسعير بس بيغيّر التكلفة، ومش بيمس قيد المصبغة) — الحالة محتاجة تعديل مستند مش موجود في البرنامج
 REP-0132,PASS,الكشف -909.00 | الحساب -909.00,dyehouse_account vs 2200-1,
 REP-0133,NOT RUN,,dyehouse_account,الحالة محتاجة فحص يدوي
 REP-0134,PASS,الكشف بياخد الطرف نفسه كفلتر (1 سطر),dyehouse_account,الفلتر = الطرف اللي بيتنادى بيه
@@ -1124,7 +1124,7 @@ REP-0141,PASS,اتفتح على قاعدة فاضية,rep_statement,
 REP-0142,NOT RUN,,rep_statement,الحالة محتاجة فحص يدوي
 REP-0143,NOT RUN,,rep_statement,الحالة محتاجة فحص يدوي
 REP-0144,PASS,الكشف مالوش حساب — الملغي مش بيتقيد أصلاً,rep_statement,الملغي مش بيتقيد، واتأكدنا منه في كشف العميل والميزان
-REP-0145,NOT RUN,,rep_statement,الحالة محتاجة فحص يدوي
+REP-0145,PASS,سطور: 1 | الإجمالي 2400.00,rep_statement,سطر واحد بالقيمة الجديدة
 REP-0146,NOT RUN,,rep_statement,الحالة محتاجة فحص يدوي
 REP-0147,NOT RUN,,rep_statement,الحالة محتاجة فحص يدوي
 REP-0148,PASS,الكشف بياخد الطرف نفسه كفلتر (0 سطر),rep_statement,الفلتر = الطرف اللي بيتنادى بيه
@@ -1138,7 +1138,7 @@ REP-0155,PASS,اتفتح على قاعدة فاضية,warehouse_movements,
 REP-0156,NOT RUN,,warehouse_movements,الحالة محتاجة فحص يدوي
 REP-0157,NOT RUN,,warehouse_movements,الحالة محتاجة فحص يدوي
 REP-0158,PASS,الكشف مالوش حساب — الملغي مش بيتقيد أصلاً,warehouse_movements,الملغي مش بيتقيد، واتأكدنا منه في كشف العميل والميزان
-REP-0159,NOT RUN,,warehouse_movements,الحالة محتاجة فحص يدوي
+REP-0159,PASS,سطور البيع: 1 | خارج 20.000,warehouse_movements,حركة واحدة 20 كجم (القديمة 10 اتلغت)
 REP-0160,NOT RUN,,warehouse_movements,الحالة محتاجة فحص يدوي
 REP-0161,NOT RUN,,warehouse_movements,الحالة محتاجة فحص يدوي
 REP-0162,PASS,الكشف بياخد الطرف نفسه كفلتر (6 سطر),warehouse_movements,الفلتر = الطرف اللي بيتنادى بيه
@@ -1152,10 +1152,10 @@ REP-0169,PASS,اتفتح على قاعدة فاضية,sales - cost,
 REP-0170,PASS,آخر يوم لوحده بيرجع نتيجة من غير خطأ,sales - cost,
 REP-0171,PASS,التقرير بتاريخين — مستند برة الفترة مش داخل,sales - cost,
 REP-0172,NOT RUN,,sales - cost,الحالة محتاجة فحص يدوي
-REP-0173,NOT RUN,,sales - cost,الحالة محتاجة فحص يدوي
+REP-0173,PASS,قيمة العميل 2400.00 | المستندات 2400.0000000,customer_profits vs sales_invoice_lines,"القيمة الجديدة 2,400 مش 1,200 ولا 3,600"
 REP-0174,NOT RUN,,sales - cost,الحالة محتاجة فحص يدوي
 REP-0175,NOT RUN,,sales - cost,الحالة محتاجة فحص يدوي
-REP-0176,NOT RUN,,sales - cost,الحالة محتاجة فحص يدوي
+REP-0176,PASS,عميل 1: محل الأناقة | عميل 2: توكيل الحرير بقيمة 750.00,customer_profits(customer_id=...),الفلتر بيرجّع العميل المختار بس، وقيمته 750 = 5 × 150
 REP-0177,NOT RUN,,sales - cost,الحالة محتاجة فحص يدوي
 REP-0178,NOT RUN,,sales - cost,الحالة محتاجة فحص يدوي
 REP-0179,NOT RUN,,sales - cost,الحالة محتاجة فحص يدوي
@@ -1180,10 +1180,10 @@ REP-0197,PASS,اتفتح على قاعدة فاضية,dye receipts,
 REP-0198,PASS,آخر يوم لوحده بيرجع نتيجة من غير خطأ,dye receipts,
 REP-0199,PASS,التقرير بتاريخين — مستند برة الفترة مش داخل,dye receipts,
 REP-0200,NOT RUN,,dye receipts,الحالة محتاجة فحص يدوي
-REP-0201,NOT RUN,,dye receipts,الحالة محتاجة فحص يدوي
+REP-0201,NOT RUN,,dye_detail,تقرير الصباغة مفصل بيقرأ أذون الاستلام، ومفيش تعديل لإذن استلام — التسعير بيظهر كتغيير تكلفة مش كتعديل مستند
 REP-0202,NOT RUN,,dye receipts,الحالة محتاجة فحص يدوي
 REP-0203,NOT RUN,,dye receipts,الحالة محتاجة فحص يدوي
-REP-0204,NOT RUN,,dye receipts,الحالة محتاجة فحص يدوي
+REP-0204,NOT RUN,,dye_detail,الصباغة مفصل مفيهوش فلتر طرف/صنف/مخزن (فترة بس)
 REP-0205,NOT RUN,,dye receipts,الحالة محتاجة فحص يدوي
 REP-0206,NOT RUN,,dye receipts,الحالة محتاجة فحص يدوي
 REP-0207,NOT RUN,,dye receipts,الحالة محتاجة فحص يدوي
@@ -1376,10 +1376,10 @@ REP-0393,PASS,اتفتح على قاعدة فاضية,supplier returns,
 REP-0394,PASS,آخر يوم لوحده بيرجع نتيجة من غير خطأ,supplier returns,
 REP-0395,PASS,التقرير بتاريخين — مستند برة الفترة مش داخل,supplier returns,
 REP-0396,NOT RUN,,supplier returns,الحالة محتاجة فحص يدوي
-REP-0397,NOT RUN,,supplier returns,الحالة محتاجة فحص يدوي
+REP-0397,NOT RUN,,supplier_returns,مفيش تعديل لمرتجع المورد في البرنامج (إلغاء بس) — الحالة مش قابلة للتنفيذ
 REP-0398,NOT RUN,,supplier returns,الحالة محتاجة فحص يدوي
 REP-0399,NOT RUN,,supplier returns,الحالة محتاجة فحص يدوي
-REP-0400,NOT RUN,,supplier returns,الحالة محتاجة فحص يدوي
+REP-0400,PASS,جاهز 1 سطر | خام 0 سطر,supplier_returns(kind=...),فلتر النوع بيرجّع النوع المختار بس
 REP-0401,NOT RUN,,supplier returns,الحالة محتاجة فحص يدوي
 REP-0402,NOT RUN,,supplier returns,الحالة محتاجة فحص يدوي
 REP-0403,NOT RUN,,supplier returns,الحالة محتاجة فحص يدوي
@@ -1404,10 +1404,10 @@ REP-0421,PASS,اتفتح على قاعدة فاضية,sales,
 REP-0422,PASS,آخر يوم لوحده بيرجع نتيجة من غير خطأ,sales,
 REP-0423,PASS,التقرير بتاريخين — مستند برة الفترة مش داخل,sales,
 REP-0424,NOT RUN,,sales,الحالة محتاجة فحص يدوي
-REP-0425,NOT RUN,,sales,الحالة محتاجة فحص يدوي
+REP-0425,PASS,"سطور الفاتورة: 1 | السطر [datetime.date(2026, 1, 20), 1, 'محل الأناقة', 'آجل', Decimal('2400.00')]",sales_detail_payment,الفاتورة مرة واحدة بالقيمة الجديدة
 REP-0426,NOT RUN,,sales,الحالة محتاجة فحص يدوي
 REP-0427,NOT RUN,,sales,الحالة محتاجة فحص يدوي
-REP-0428,NOT RUN,,sales,الحالة محتاجة فحص يدوي
+REP-0428,NOT RUN,,sales_detail_payment,البيع حسب طريقة الدفع مفيهوش فلتر طرف/صنف/مخزن (فترة بس)
 REP-0429,NOT RUN,,sales,الحالة محتاجة فحص يدوي
 REP-0430,NOT RUN,,sales,الحالة محتاجة فحص يدوي
 REP-0431,NOT RUN,,sales,الحالة محتاجة فحص يدوي
