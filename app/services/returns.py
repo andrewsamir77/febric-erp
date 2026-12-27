@@ -5,7 +5,7 @@ from decimal import Decimal
 from app import db
 from app.errors import BusinessError
 from app.money import D, money
-from app.repos import docs, returns as repo
+from app.repos import docs, dye as dye_repo, returns as repo
 from app.services.concurrency import friendly_concurrency
 from app.services import lock, audit, lock, entries, perm, stock
 from app.services import stock_value as sv
@@ -146,13 +146,27 @@ def create_supplier_return(kind, doc_date, supplier_id, serial, notes, lines,
                         f"سطر {i}: اللوط {lot['lot_no']} مش خام مستني عند المصبغة")
                 # رصيد اللوط عند المصبغة بينقص بالمرتجع نفسه (الخام مش في
                 # دفتر المخزون، فالكيلو بيتخصم من اللوط على طول).
-                left_k = D(lot["kilos"])
-                left_c = int(lot["count_tops"])
+                # الكيلو اللي على إذن استلام ساري محسوب مستهلك — ما ينفعش يرجع
+                # للمورد قبل ما الإذن يتسعّر أو يتلغي.
+                hold = dye_repo.open_commitment(cur, lot["id"])
+                left_k = D(lot["kilos"]) - D(hold["k"])
+                left_c = int(lot["count_tops"]) - int(hold["c"])
+                held = dye_repo.commitment_label(hold)
                 if kilos > left_k:
+                    if held and D(hold["k"]) > 0:
+                        raise BusinessError(
+                            f"سطر {i}: اللوط {lot['lot_no']} عليه إذن استلام {held} "
+                            f"لسه ما اتسعرش — الكيلو ده محسوب مستهلك. المتاح "
+                            f"للارتجاع {left_k} كيلو. سعّر الإذن {held} أو الغيه الأول.")
                     raise BusinessError(
                         f"سطر {i}: المتبقي من اللوط {lot['lot_no']} عند المصبغة "
                         f"{left_k} كيلو بس")
                 if count > left_c:
+                    if held and int(hold["c"]) > 0:
+                        raise BusinessError(
+                            f"سطر {i}: اللوط {lot['lot_no']} عليه إذن استلام {held} "
+                            f"لسه ما اتسعرش — عدد الأتواب ده محسوب مستهلك. المتاح "
+                            f"{left_c} توب.")
                     raise BusinessError(
                         f"سطر {i}: المتبقي من اللوط {lot['lot_no']} عند المصبغة "
                         f"{left_c} توب بس")

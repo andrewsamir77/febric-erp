@@ -110,9 +110,16 @@ def create_dye_receipt(doc_date, dyehouse_id, warehouse_id, serial, notes, lines
                 raise BusinessError(f"سطر {i}: الكيلو الخام لازم يكون أكبر من صفر")
 
             back = repo.returned_kilos(cur, lot["id"])
-            base_k = D(lot["kilos"]) - D(back["k"])
-            base_c = int(lot["count_tops"]) - int(back["c"])
+            hold = repo.open_commitment(cur, lot["id"], exclude_doc_id=doc_id)
+            base_k = D(lot["kilos"]) - D(back["k"]) - D(hold["k"])
+            base_c = int(lot["count_tops"]) - int(back["c"]) - int(hold["c"])
             if raw_k > base_k:
+                held = repo.commitment_label(hold)
+                if held and D(hold["k"]) > 0:
+                    raise BusinessError(
+                        f"سطر {i}: اللوط {lot['lot_no']} عليه إذن استلام {held} لسه "
+                        f"ما اتسعرش — الكيلو ده محسوب مستهلك. المتاح للاستلام "
+                        f"{base_k} كيلو. سعّر الإذن {held} أو الغيه الأول.")
                 raise BusinessError(
                     f"سطر {i}: الكيلو الخام أكبر من اللي اتبعت للمصبغة "
                     f"({base_k} كيلو متبقي للوط {lot['lot_no']})")

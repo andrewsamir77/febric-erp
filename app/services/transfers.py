@@ -3,7 +3,7 @@
 from app import db
 from app.errors import BusinessError
 from app.money import D
-from app.repos import docs, transfers as repo
+from app.repos import docs, dye as dye_repo, transfers as repo
 from app.services import lock, audit, lock, perm, stock
 
 
@@ -99,20 +99,37 @@ def create_dye_transfer(doc_date, from_dh, to_dh, serial, notes, lines):
             if lot["dyehouse_id"] != from_dh:
                 raise BusinessError(
                     f"سطر {i}: اللوط {lot['lot_no']} مش عند المصبغة اللي منها")
-            want = D(ln.get("kilos") or lot["kilos"])
+            # الكيلو اللي على إذن استلام ساري (مسعّر أو لأ) محسوب مستهلك،
+            # فما ينفعش يتحول لمصبغة تانية.
+            hold = dye_repo.open_commitment(cur, lot["id"])
+            avail_k = D(lot["kilos"]) - D(hold["k"])
+            avail_c = int(lot["count_tops"]) - int(hold["c"])
+            want = D(ln.get("kilos") or avail_k)
             want_c = int(ln.get("count_tops") if ln.get("count_tops") is not None
-                         else lot["count_tops"])
+                         else avail_c)
             if want <= 0:
                 raise BusinessError(f"سطر {i}: الكيلو لازم يكون أكبر من صفر")
-            if want > D(lot["kilos"]):
+            if want > avail_k:
+                held = dye_repo.commitment_label(hold)
+                if held and D(hold["k"]) > 0:
+                    raise BusinessError(
+                        f"سطر {i}: اللوط {lot['lot_no']} عليه إذن استلام {held} لسه "
+                        f"ما اتسعرش — الكيلو ده محسوب مستهلك. المتاح للتحويل "
+                        f"{avail_k} كيلو. سعّر الإذن {held} أو الغيه الأول.")
                 raise BusinessError(
                     f"سطر {i}: الكيلو المطلوب أكبر من اللي عند المصبغة "
-                    f"({lot['kilos']} كيلو في اللوط {lot['lot_no']})")
-            if want_c > int(lot["count_tops"]):
+                    f"({avail_k} كيلو في اللوط {lot['lot_no']})")
+            if want_c > avail_c:
+                held = dye_repo.commitment_label(hold)
+                if held and int(hold["c"]) > 0:
+                    raise BusinessError(
+                        f"سطر {i}: اللوط {lot['lot_no']} عليه إذن استلام {held} لسه "
+                        f"ما اتسعرش — عدد الأتواب ده محسوب مستهلك. المتاح "
+                        f"{avail_c} توب.")
                 raise BusinessError(
                     f"سطر {i}: عدد الأتواب المطلوب أكبر من اللي عند المصبغة "
-                    f"({lot['count_tops']} توب في اللوط {lot['lot_no']})")
-            if want == D(lot["kilos"]) and want_c == int(lot["count_tops"]):
+                    f"({avail_c} توب في اللوط {lot['lot_no']})")
+            if want == avail_k and want_c == avail_c:
                 # اللوط كله بيتنقل بنفس رقمه
                 repo.set_lot_dyehouse(cur, lot["id"], to_dh)
                 repo.insert_dye_transfer_line(cur, doc_id, lot["id"], lot["kilos"],

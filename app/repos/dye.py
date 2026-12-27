@@ -131,6 +131,32 @@ def lines(doc_id):
         "WHERE l.doc_id = %s ORDER BY l.id", (doc_id,))
 
 
+def open_commitment(cur, lot_id, exclude_doc_id=None):
+    """الكيلو والأتواب المحجوزة على أذون استلام سارية لسه ما اترحّلش للمخزن.
+
+    إذن الاستلام غير المسعّر بيسيب اللوط خام عند المصبغة (stock_posted = FALSE)،
+    والكيلو اللي عليه محسوب مستهلك. أي حركة تانية (مرتجع مورد، تحويل مصابغ،
+    استلام تاني) لازم تشوفه مشغول وما تاخدش منه.
+    """
+    cur.execute(
+        "SELECT COALESCE(SUM(l.raw_kilos), 0) AS k, "
+        "       COALESCE(SUM(l.count_tops), 0) AS c, "
+        "       MIN(r.sys_no) AS sys_no, MIN(r.serial) AS serial, COUNT(*) AS docs "
+        "FROM dye_receipt_lines l JOIN dye_receipts r ON r.id = l.doc_id "
+        "WHERE l.lot_id = %s AND r.status = 'posted' AND l.stock_posted = FALSE "
+        "AND (%s IS NULL OR r.id <> %s)",
+        (lot_id, exclude_doc_id, exclude_doc_id))
+    return cur.fetchone()
+
+
+def commitment_label(row):
+    """وصف قصير للإذن اللي حاجز الكيلو: «1/D1»."""
+    if not row or not row.get("docs"):
+        return ""
+    serial = row.get("serial") or ""
+    return f"{row['sys_no']}/{serial}" if serial else str(row["sys_no"])
+
+
 def returned_kilos(cur, lot_id):
     """اللي رجع للمورد من اللوط ده (خام) قبل الاستلام."""
     cur.execute(

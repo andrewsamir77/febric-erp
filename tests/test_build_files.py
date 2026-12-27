@@ -28,7 +28,20 @@ def walk(suffix):
 
 
 bats = sorted(walk(".bat"))
-check("فيه ملفات .bat في المشروع", len(bats) >= 4, len(bats))
+# مش عدد: أسماء الملفات المطلوبة نفسها. ملف بيتشال أو بيتغيّر اسمه لازم
+# الاختبار يمسكه بالاسم، مش يعدّي لأنه لسه فيه ملفات .bat كفاية.
+REQUIRED_BATS = (
+    "run_all_tests.bat",
+    os.path.join("build_win", "build.bat"),
+    os.path.join("tools", "selfcheck.bat"),
+)
+missing_bats = [n for n in REQUIRED_BATS
+                if not os.path.exists(os.path.join(ROOT, n))]
+check("ملفات .bat المطلوبة موجودة بالاسم", not missing_bats, missing_bats)
+# tools/backup.bat اتشال بقرار المالك (النسخ الاحتياطي بقى نسخة مجلد pgdata
+# والبرنامج مقفول) — ما ينفعش يرجع بالغلط.
+check("tools/backup.bat مش موجود (اتشال بقرار المالك)",
+      not os.path.exists(os.path.join(ROOT, "tools", "backup.bat")))
 
 for path in bats:
     rel = os.path.relpath(path, ROOT)

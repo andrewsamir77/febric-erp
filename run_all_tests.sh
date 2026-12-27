@@ -25,6 +25,7 @@ SUITES=(
   "test_dye_transfer_available.py:fabric_dt"
   "test_edit_return_race.py:fabric_err"
   "test_dye_update_twice.py:fabric_du"
+  "test_dye_receipt_committed.py:fabric_drc"
   "test_opening_import_unknown_code.py:fabric_opn2"
   "test_opening_import_validation.py:fabric_opn3"
   "test_concurrent_accounts.py:fabric_conc"
