@@ -352,10 +352,14 @@ def _restore_dye_lots(cur, doc_id):
         if r["remainder_lot_id"]:
             cur.execute("UPDATE lots SET status = 'void', kilos = 0, count_tops = 0 "
                         "WHERE id = %s", (r["remainder_lot_id"],))
+        # تكلفة الإذن غير المسعّر ما بتتسجلش على السطر (raw_price = NULL)، واللوط
+        # بيفضل بتكلفة الشراء اللي اتحددت بعد كده. إرجاع التكلفة لـNULL بيمسح
+        # قيمة الخام من التقارير والحساب 1310 بيفضل فيه — فبنحتفظ بالتكلفة
+        # الحالية لو مفيش تكلفة محفوظة على السطر.
         cur.execute(
             "UPDATE lots SET stage = 'raw', received = FALSE, warehouse_id = NULL, "
-            "kilos = %s, count_tops = %s, cost_per_kg = %s, color_id = NULL "
-            "WHERE id = %s",
+            "kilos = %s, count_tops = %s, cost_per_kg = COALESCE(%s, cost_per_kg), "
+            "color_id = NULL WHERE id = %s",
             (D(r["sent_kilos"]), int(r["sent_count"]),
              D(r["raw_price"]) if r["raw_price"] is not None else None, r["lot_id"]))
 
