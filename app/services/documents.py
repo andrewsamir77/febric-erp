@@ -572,6 +572,23 @@ def _void_opening_lots(cur, doc_id):
 
 def _check_extra_deps(cur, table, doc_id, head):
     """الاعتماديات اللي بتمنع الإلغاء لكل نوع."""
+    if table == "transfers":
+        # إلغاء التحويل بيرجّع الكيلو جوه الأصل بتكلفة الأصل الحالية. لو الأصل
+        # اتقيّم بعد التحويل، إعادة التقييم بقت معتمدة على حالة ما بعد التحويل
+        # وما ينفعش تتلغي بعد إلغائه — فالترتيب الصح: إعادة التقييم الأول.
+        cur.execute(
+            "SELECT r.id, r.sys_no, lt.lot_no FROM revaluations r "
+            "JOIN revaluation_lines rl ON rl.doc_id = r.id "
+            "JOIN lots lt ON lt.id = rl.lot_id "
+            "WHERE r.status = 'posted' "
+            "AND rl.lot_id IN (SELECT lot_id FROM transfer_lines WHERE doc_id = %s) "
+            "AND r.created_at > %s ORDER BY r.id LIMIT 1",
+            (doc_id, head["created_at"]))
+        r = cur.fetchone()
+        if r:
+            raise BusinessError(
+                f"اللوط {r['lot_no']} اتعملّه إعادة تقييم بعد التحويل "
+                f"(مستند {r['sys_no']}) — الغِ إعادة التقييم الأول وبعدها الغِ التحويل.")
     if table == "revaluations":
         cur.execute(
             "SELECT lt.lot_no FROM revaluation_lines l JOIN lots lt ON lt.id = l.lot_id "

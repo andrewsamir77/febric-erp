@@ -29,6 +29,7 @@ SUITES=(
   "test_cancel_unpriced_receipt_keeps_cost.py:fabric_cuc"
   "test_cancel_transfer_revaluation.py:fabric_ctr"
   "test_purchase_reprice_unpriced_receipt.py:fabric_prp"
+  "test_cancel_transfer_after_revaluation_order.py:fabric_cto"
   "test_opening_import_unknown_code.py:fabric_opn2"
   "test_opening_import_validation.py:fabric_opn3"
   "test_concurrent_accounts.py:fabric_conc"

@@ -69,27 +69,29 @@ def transfer(lot, kilos="3", src=1, dst=2, tops=0):
 
 
 def main():
-    # 1) تحويل ← إعادة تقييم ← إلغاء التحويل
+    # 1) تحويل ← إعادة تقييم ← إلغاء التحويل: بقى مرفوض بالترتيب (شوف
+    #    test_cancel_transfer_after_revaluation_order.py)، فالاختبار ده بيغطي
+    #    الترتيب المسموح: إعادة التقييم ← التحويل ← الإلغاء.
     fresh()
     lot = buy_ready()
-    tr = transfer(lot)
     revaluation.create("2026-12-03", 1, "", [{"lot_id": lot, "new_cost": "60"}])
+    tr = transfer(lot)
     acc, calc, d = diff()
-    check("1) بعد التحويل وإعادة التقييم: 1300 مطابق", d == 0, (acc, calc))
+    check("1) بعد إعادة التقييم والتحويل: 1300 مطابق", d == 0, (acc, calc))
     documents.cancel_document("transfers", tr["doc_id"], "اختبار")
     acc, calc, d = diff()
     check("1) بعد إلغاء التحويل: 1300 مطابق", d == 0, (acc, calc))
     check("1) قيمة المخزون 600 (10 كجم × 60)", calc == D("600.00"), calc)
 
-    # 2) تقييمين قبل الإلغاء
+    # 2) تقييمين ثم تحويل ثم إلغاء
     fresh()
     lot = buy_ready()
-    tr = transfer(lot)
     revaluation.create("2026-12-03", 1, "", [{"lot_id": lot, "new_cost": "60"}])
     revaluation.create("2026-12-03", 1, "", [{"lot_id": lot, "new_cost": "70"}])
+    tr = transfer(lot)
     documents.cancel_document("transfers", tr["doc_id"], "اختبار")
     acc, calc, d = diff()
-    check("2) تقييمين ثم إلغاء: 1300 مطابق", d == 0, (acc, calc))
+    check("2) تقييمين ثم تحويل وإلغاء: 1300 مطابق", d == 0, (acc, calc))
 
     # 3) إعادة تقييم قبل التحويل (المسار القديم) — ما اتغيرش
     fresh()
