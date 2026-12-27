@@ -71,7 +71,10 @@ def customer_profits(start, end, customer_id=None):
         "  JOIN lots lt ON lt.id = l.lot_id "
         "  WHERE r.status = 'posted' AND r.doc_date BETWEEN %s AND %s "
         "  GROUP BY 1) rc ON rc.customer_id = c.id "
-        "WHERE (COALESCE(s.k, 0) <> 0 OR COALESCE(s.v, 0) <> 0" + where + ") "
+        # القوسين حوالين الشرط الأول ضروريين: من غيرهم الـ AND بتاع فلتر
+        # العميل بيتعلّق على الجزء التاني بس (OR)، فالفلتر بيعدّي كل العملاء
+        # اللي ليهم كيلو.
+        "WHERE (COALESCE(s.k, 0) <> 0 OR COALESCE(s.v, 0) <> 0)" + where + " "
         "ORDER BY value DESC",
         (start, end, start, end, start, end, start, end, start, end) +
         ((customer_id,) if customer_id else ()))
