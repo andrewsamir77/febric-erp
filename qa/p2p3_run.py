@@ -981,21 +981,23 @@ def run_val(case):
     if text is None:
         return "NOT RUN", "", "", "نوع القيمة مش مغطى"
     if places == "spin":
-        from PySide6.QtWidgets import QSpinBox
+        from app.ui.purchase_screen import count_spin
         _edit(3)
-        sp = QSpinBox()
-        sp.setRange(0, 1000000)
+        sp = count_spin()
         sp.lineEdit().setText(text)
         sp.interpretText()
         got = D(sp.value())
         err = None
-        ev = "QSpinBox(0..1000000) نص=%r → قيمة %s" % (text, got)
+        ev = "count_spin() نص=%r → قيمة %s" % (text, got)
         if val in ("كسر 1.5", "حروف abc", "لصق نص فيه سطرين", "−1"):
             ok = got in (D("0"), D("1"))
             return ("PASS" if ok else "FAIL"), f"القيمة اللي اتقبلت {got}", ev, \
                 "خانة العدد QSpinBox صحيحة وبتبدأ من صفر"
         if val in ("فاضية", "صفر"):
             return ("PASS" if got == 0 else "FAIL"), f"القيمة {got}", ev, ""
+        if val == "999999999999":
+            return ("PASS" if got == D("1000000") else "FAIL"), f"القيمة {got}", ev, \
+                "الرقم فوق الحد بيتقصّ عند 1,000,000"
         want = D(text.replace(",", "").translate(
             str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")))
         return ("PASS" if got == want else "FAIL"), f"القيمة {got}", ev, ""
