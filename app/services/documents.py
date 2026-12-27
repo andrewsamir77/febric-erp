@@ -465,6 +465,40 @@ def _untransfer(cur, doc_id):
                         "WHERE id = %s", (r["new_lot_id"],))
 
 
+def _transfer_merge_value(cur, doc_id, doc_date):
+    """إلغاء تحويل مخازن بيرجّع اللوط الفرعي جوه الأصل.
+
+    لو الأصل اتغيّرت تكلفته بعد التحويل (إعادة تقييم)، الكيلو الراجع بياخد تكلفة
+    الأصل، فيبقى في الدفاتر أغلى من اللي اتحرك بيه. الفرق بيتسجل على 1300 مقابل
+    حساب فروق إعادة التقييم، وإلا الحساب يفضل أقل من قيمة المخزون في التقارير.
+    """
+    from app.services import accounting as acc
+    from app.services.revaluation import ACCT_REVALUATION
+    cur.execute(
+        "SELECT l.kilos, lt.cost_per_kg AS sub_cost, parent.cost_per_kg AS parent_cost "
+        "FROM transfer_lines l JOIN lots lt ON lt.id = l.new_lot_id "
+        "JOIN lots parent ON parent.id = l.lot_id "
+        "WHERE l.doc_id = %s AND l.new_lot_id <> l.lot_id", (doc_id,))
+    total = D(0)
+    for r in cur.fetchall():
+        if r["sub_cost"] is None or r["parent_cost"] is None:
+            continue
+        total += money(D(r["kilos"]) * (D(r["parent_cost"]) - D(r["sub_cost"])))
+    if total == 0:
+        return
+    inv = acc.account(acc.INVENTORY)["id"]
+    rev = acc.account(ACCT_REVALUATION)["id"]
+    value = total if total > 0 else -total
+    if total > 0:
+        entry = [(inv, value, 0, "فرق تقييم كيلو راجع من تحويل ملغي"),
+                 (rev, 0, value, "فرق إعادة تقييم")]
+    else:
+        entry = [(rev, value, 0, "فرق إعادة تقييم"),
+                 (inv, 0, value, "فرق تقييم كيلو راجع من تحويل ملغي")]
+    acc.post_entry(cur, doc_date, "إلغاء تحويل — فرق تقييم الكيلو الراجع", entry,
+                   source_type="transfers_merge", source_id=doc_id)
+
+
 def _undye_transfer(cur, doc_id):
     """تحويل المصابغ: اللوط بيرجع للمصبغة اللي منه، والجزء المحوّل بيرجع لأصله."""
     cur.execute(
@@ -584,6 +618,7 @@ def _cancel_extra(table, doc_id, reason, in_open_month=False):
                            SHORT_STOCK if table == "transfers" else None)
         if table == "transfers":
             _untransfer(cur, doc_id)
+            _transfer_merge_value(cur, doc_id, reversal_date)
         elif table == "dye_transfers":
             _undye_transfer(cur, doc_id)
         elif table == "revaluations":
