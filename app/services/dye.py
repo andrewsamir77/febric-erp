@@ -226,6 +226,18 @@ def set_dye_prices(doc_id, prices):
         from app.services import cost_correction
         cost_correction.refuse_if_corrected_after(
             cur, [r["lot_id"] for r in rows], head["created_at"])
+        # إعادة التقييم بتغيّر تكلفة اللوط من غير حركة مخزن، فحارس الحركة ما
+        # بيشوفهاش؛ إعادة التسعير بعدها بتمسح فرق التقييم من التكلفة و1300
+        # بيفضل فيه. نفس حارس أمر الشراء، وبيمشي على اللوط وفروعه (الجزء
+        # المحوّل لمخزن تاني).
+        from app.services.purchases import _revalued_after
+        for row in rows:
+            rev = _revalued_after(cur, row["lot_id"], head["created_at"])
+            if rev:
+                raise BusinessError(
+                    f"اللوط {row['lot_no']} اتعملّه إعادة تقييم بعد الاستلام "
+                    f"(مستند {rev['sys_no']}) — الغِ إعادة التقييم الأول، أو "
+                    "صحّح التكلفة بتسوية.")
         from app.services import lock as lock_svc
         post_date = head["doc_date"]
         if lock_svc.is_locked(post_date):
