@@ -1,8 +1,9 @@
 """شاشة 8 (أمر شراء منتج جاهز) وشاشة 9 (أمر شراء خام)."""
 
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 
 from PySide6.QtCore import Qt
+from PySide6.QtGui import QValidator
 from PySide6.QtWidgets import (QComboBox, QDialog, QDoubleSpinBox, QHBoxLayout,
                                QLabel, QLineEdit, QMessageBox, QPushButton,
                                QSpinBox, QTableWidgetItem, QTabWidget,
@@ -10,6 +11,7 @@ from PySide6.QtWidgets import (QComboBox, QDialog, QDoubleSpinBox, QHBoxLayout,
 
 
 from app.ui.search_combo import SearchCombo
+from app.money import normalize_number
 from app.ui.errors import show_error
 from app import erp
 from app.services import codes as codes_svc
@@ -30,13 +32,49 @@ def price_spin():
 
 
 def count_spin():
-    s = QSpinBox()
-    s.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
-    s.setMaximum(1_000_000)
-    s.setMinimum(0)
-    s.setFixedWidth(90)
-    s.setAlignment(Qt.AlignmentFlag.AlignCenter)
-    return s
+    """خانة عدد الأتواب: أرقام عربية زي خانة الوزن، والرقم اللي فوق الحد
+    بيتقصّ عند الحد بدل ما يتحول لصفر في صمت."""
+    return CountSpin()
+
+
+class CountSpin(QSpinBox):
+    """عدد صحيح (عدد الأتواب).
+
+    QSpinBox العادي بيرفض الأرقام الهندية (١٢) والرقم اللي فوق الحد، وبيرجع صفر
+    من غير ما يقول حاجة — والحفظ بعدها بيرفض برسالة مالهاش علاقة باللي المستخدم
+    كتبه. الخانة دي بتترجم الأرقام الهندية والفاصلة العربية قبل القراءة، وبتقصّ
+    القيمة عند الحد الأعلى، والقيمة اللي مش رقم بترجع للي كانت عليه.
+    """
+
+    MAX = 1_000_000
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setButtonSymbols(QSpinBox.ButtonSymbols.NoButtons)
+        self.setRange(0, self.MAX)
+        self.setFixedWidth(90)
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+    def validate(self, text, pos):
+        clean = normalize_number(text)
+        if clean == "":
+            return (QValidator.State.Intermediate, clean, 0)
+        try:
+            int(Decimal(clean))
+        except (InvalidOperation, ValueError, ArithmeticError):
+            return super().validate(clean, pos)
+        return (QValidator.State.Acceptable, clean, len(clean))
+
+    def valueFromText(self, text):
+        clean = normalize_number(text)
+        try:
+            value = int(Decimal(clean))
+        except (InvalidOperation, ValueError, ArithmeticError):
+            return self.value()
+        return max(self.minimum(), min(self.maximum(), value))
+
+    def textFromValue(self, value):
+        return str(int(value))
 
 
 class PurchaseScreen(QWidget):
