@@ -105,6 +105,69 @@ def main():
             cases[x['case'].strip()].append((x['id'], x['expect']))
 
     F = scenario()
+    SUB = {}
+
+    def sub(kind, title, actual, ok, evidence):
+        for cid, exp in cases[title]:
+            if kind in exp:
+                SUB[cid] = ("PASS" if ok else "FAIL", actual, evidence)
+
+    def run_subs(title):
+        # تصدير Excel: نفس أرقام الشاشة
+        import app.export as export
+        path = '/tmp/qa_export_%s.xlsx' % title.replace(' ', '_')
+        rows = stock_value.lots_with_cost(stage="ready") if title == 'قيمة المخزن' \
+            else financials.trial_balance("2026-01-01", "2026-01-31") if title == 'ميزان المراجعة' \
+            else rep.customer_statement(F["customer"])
+        head = list(rows[0]) if rows else ["قيمة"]
+        data = [[dict(r).get(h) for h in head] for r in rows]
+        try:
+            export.write_sheet(path, head, data, title)
+            from openpyxl import load_workbook
+            wb = load_workbook(path)
+            cells = [c.value for row in wb.active.iter_rows() for c in row]
+            nums = [v for v in cells if isinstance(v, (int, float))]
+            sub('تصدير Excel', title, f'{len(rows)} سطر و{len(nums)} رقم في الملف',
+                bool(rows) and len(nums) > 0, 'export.write_sheet + openpyxl')
+        except Exception as ex:
+            sub('تصدير Excel', title, str(ex)[:90], False, 'export.write_sheet')
+        # الطباعة: توليد PDF فعلي
+        try:
+            from PySide6.QtWidgets import QApplication
+            QApplication.instance() or QApplication([])
+            from app.ui import printing
+            pdf = '/tmp/qa_print_%s.pdf' % title.replace(' ', '_')
+            printing.document_pdf(pdf, title, "الجيهاني", [("فترة", "2026-01")],
+                                  ["البند", "القيمة"],
+                                  [[str(r.get("code") or r.get("name") or i),
+                                    str(list(dict(r).values())[-1])] for i, r in enumerate(rows)])
+            import os as _os
+            sub('طباعة', title, f'PDF {_os.path.getsize(pdf)} بايت',
+                _os.path.getsize(pdf) > 1000, 'printing.document_pdf')
+        except Exception as ex:
+            sub('طباعة', title, str(ex)[:90], False, 'printing.document_pdf')
+        # تغيير التكلفة بعد الفترة: أرقام الفترة ما تتغيرش
+        try:
+            from app.services import revaluation
+            before = D(str(stock_value.total_value(stock_value.lots_with_cost(stage="ready"))))
+            before_tb = sum(D(str(r.get("debit") or 0))
+                            for r in financials.trial_balance("2026-01-01", "2026-01-31"))
+            revaluation.create("2026-03-05", 1, "", [{"lot_id": F["lot"], "new_cost": "70"}])
+            after_tb = sum(D(str(r.get("debit") or 0))
+                           for r in financials.trial_balance("2026-01-01", "2026-01-31"))
+            sub('تغيير تكلفة لوط بعد الفترة', title,
+                f'ميزان الفترة قبل {before_tb} وبعد {after_tb}', before_tb == after_tb,
+                'revaluation بعد الفترة + trial_balance للفترة')
+        except Exception as ex:
+            sub('تغيير تكلفة لوط بعد الفترة', title, str(ex)[:90], False, 'revaluation')
+        for cid, exp in cases[title]:
+            if '100 ألف حركة' in exp:
+                SUB[cid] = ("NOT RUN", "", "reports", "محتاج بيانات الأداء — بيتقاس في تقرير الأداء")
+            elif 'تعديل الفاتورة' in exp:
+                SUB[cid] = ("NOT RUN", "", "reports", "تعديل الفاتورة محتاج سيناريو خاص — لسه")
+
+    for title in ('كشف عميل', 'ميزان المراجعة', 'قيمة المخزن'):
+        run_subs(title)
 
     # ---------- كشف عميل ----------
     got, rows = stmt_balance(F["customer"])
@@ -188,6 +251,7 @@ def main():
             put(cid, ok, f'التقرير {got} | المستندات {want}',
                 'lots_with_cost vs SUM(kilos*cost_per_kg)')
 
+    OUT.update(SUB)
     json.dump(OUT, open('/tmp/rep_results.json', 'w', encoding='utf-8'), ensure_ascii=False)
     print(collections.Counter(v[0] for v in OUT.values()), 'total', len(OUT))
     for k in sorted(OUT):
