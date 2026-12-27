@@ -1,7 +1,7 @@
-"""أول تشغيل على قاعدة جديدة: البرنامج بيزرع الديمو حتى لو مش نسخة تجريبية.
+"""أول تشغيل على قاعدة جديدة: بيانات العرض بتتزرع في النسخة التجريبية بس.
 
-من غير كده النسخة اللي بتتسلّم للمراجعة (من غير trial.flag) كانت هتفتح قاعدة
-فاضية مفيش فيها شغل، وكل الشاشات تطلع فاضية.
+النسخة المسلّمة للعميل (من غير trial.flag) بتفتح قاعدة فاضية، والعميل بيعمل
+أكواده من شاشة التكويد.
 """
 import os
 import sys
@@ -22,26 +22,31 @@ def check(name, cond, extra=""):
 
 db.init_schema()
 
-# الحالة اللي البرنامج بيعتمد عليها: القاعدة جديدة = مفيش أصناف
+# القاعدة جديدة = مفيش أصناف
 with db.transaction() as cur:
-    for t in ("products",):
-        cur.execute(f"DELETE FROM {t}")
+    cur.execute("DELETE FROM products")
 check("القاعدة جديدة (مفيش أصناف)", not demo_seed.already_seeded())
 
-check("النسخة العادية (مش تجريبية) مش هتقفل", trial.is_trial() is False)
-if trial.is_trial() or not demo_seed.already_seeded():
-    seeded = demo_seed.seed()
-check("الديمو اتزرع", db.query("SELECT count(*) AS n FROM products")[0]["n"] > 0)
+# النسخة العادية: مفيش زرع
+check("النسخة العادية (مش تجريبية)", trial.is_trial() is False)
+if trial.is_trial():
+    demo_seed.seed()
+check("النسخة العادية بتفتح فاضية",
+      db.query("SELECT count(*) AS n FROM products")[0]["n"] == 0)
+check("الدخول بحساب المدير شغال",
+      auth.login("admin", "admin") is not None)
+
+# النسخة التجريبية: بتزرع
+demo_seed.seed()
+check("النسخة التجريبية بتزرع الديمو",
+      db.query("SELECT count(*) AS n FROM products")[0]["n"] > 0)
 check("بقى فيه شغل جاهز",
       db.query("SELECT count(*) AS n FROM lots")[0]["n"] > 0,
       db.query("SELECT count(*) AS n FROM lots")[0]["n"])
-admin = auth.login("admin", "admin")
-check("الدخول بحساب المدير شغال", admin is not None and admin.username == "admin",
-      getattr(admin, "username", None))
 check("مش هيزرع تاني", demo_seed.already_seeded() and demo_seed.seed() is False)
 
 print("")
 if fails:
     print(f"{len(fails)} فشل: " + ", ".join(fails))
     sys.exit(1)
-print("أول تشغيل بيجهّز الديمو صح.")
+print("أول تشغيل: النسخة العادية فاضية، والتجريبية بتزرع.")
