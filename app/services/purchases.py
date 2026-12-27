@@ -114,6 +114,24 @@ def create_purchase(kind, doc_date, supplier_id, dest_id, serial, notes, lines):
     return {"sys_no": sys_no, "doc_id": doc_id, "priced": priced}
 
 
+def _revalued_after(cur, lot_id, since):
+    """إعادة تقييم سارية على اللوط أو أي لوط فرعي منه بعد تاريخ معين.
+
+    إعادة التقييم بتغيّر تكلفة اللوط من غير حركة مخزن، فحارس lot_moved ما بيشوفهاش.
+    إعادة تسعير أمر الشراء بعدها بتمسح فرق التقييم من تكلفة اللوط و1310 بيفضل فيه.
+    """
+    cur.execute(
+        "WITH RECURSIVE tree(id) AS ("
+        "  SELECT id FROM lots WHERE id = %s"
+        "  UNION ALL"
+        "  SELECT l.id FROM lots l JOIN tree t ON l.parent_lot_id = t.id) "
+        "SELECT r.sys_no FROM revaluations r "
+        "JOIN revaluation_lines rl ON rl.doc_id = r.id "
+        "WHERE rl.lot_id IN (SELECT id FROM tree) AND r.status = 'posted' "
+        "AND r.created_at > %s ORDER BY r.id LIMIT 1", (lot_id, since))
+    return cur.fetchone()
+
+
 def lot_moved(cur, lot_id, doc_id, include_split=True):
     """هل اللوط اتحرك بعد الشراء؟ (بيع أو صباغة أو تحويل)
 
@@ -176,6 +194,8 @@ def set_prices(doc_id, prices, sale_prices=None):
         rows = repo.lines_with_ids(doc_id)
         if not rows:
             raise BusinessError("أمر الشراء مفيش فيه سطور.")
+        from app.repos import docs as docs_repo
+        head = docs_repo.header(cur, "purchases", doc_id)
         # اللوط اللي اتحرك بعد الشراء تكلفته اتقفلت: إعادة التسعير هتغيّر تكلفة
         # بضاعة اتباعت أو اتصبغت بالفعل.
         for row in rows:
@@ -184,8 +204,13 @@ def set_prices(doc_id, prices, sale_prices=None):
                 raise BusinessError(
                     f"اللوط {row['lot_no']} اتحرك بعد الشراء (بيع أو صباغة أو تحويل) — "
                     "تكلفته ما ينفعش تتغير من هنا. صحّح بتسوية أو إعادة تقييم.")
-        from app.repos import docs as docs_repo
-        head = docs_repo.header(cur, "purchases", doc_id)
+            if row["lot_id"]:
+                rev = _revalued_after(cur, row["lot_id"], head["created_at"])
+                if rev:
+                    raise BusinessError(
+                        f"اللوط {row['lot_no']} اتعملّه إعادة تقييم بعد الشراء "
+                        f"(مستند {rev['sys_no']}) — الغِ إعادة التقييم الأول، أو "
+                        "صحّح التكلفة بتسوية.")
         from app.services import cost_correction
         cost_correction.refuse_if_corrected_after(
             cur, [r["lot_id"] for r in rows if r["lot_id"]], head["created_at"])
