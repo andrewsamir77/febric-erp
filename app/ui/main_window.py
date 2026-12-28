@@ -147,11 +147,6 @@ class MainWindow(QMainWindow):
         self.nav.setExpandsOnDoubleClick(False)
         v.addWidget(self.nav, 1)
 
-        foot = QLabel("المرحلة 1 — الأساس والأكواد")
-        foot.setObjectName("SidebarFoot")
-        foot.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        v.addWidget(foot)
-
         self.key_items = {}
         self.nav.addTopLevelItem(self._nav_home())
 
