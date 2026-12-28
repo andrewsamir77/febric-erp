@@ -1,7 +1,7 @@
 """اختبار القايمة الجانبية الجديدة (7 أقسام زي برنامج العميل القديم).
 
-• 7 أقسام بالترتيب: الإعدادات، التكويد، مخزن الخيوط، مخزن الخام، مخزن الجاهز،
-  التخطيط، التقارير.
+• 8 أقسام بالترتيب: الإعدادات، الخزينة والمصروفات، التكويد، مخزن الخام،
+  مخزن الجاهز، الأرصدة الافتتاحية، التخطيط، التقارير.
 • كل شاشة ظاهرة في البرنامج موجودة في القايمة، والمخفية مش موجودة.
 • كل مفتاح في القايمة له شاشة وله صلاحية — مفيش مفتاح بيضيع.
 • الشاشات الأربعة اللي مستنية قرار العميل لسه موجودة وممكن تتفتح.
@@ -14,7 +14,8 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app import auth, db
 from app.screens import (BY_KEY, NAV, SCREENS, SECTION_CODES, SECTION_ORDER,
                          SECTION_PLAN, SECTION_RAW, SECTION_READY,
-                         SECTION_REPORTS, SECTION_SETTINGS, nav_sections)
+                         SECTION_REPORTS, SECTION_SETTINGS, SECTION_TREASURY,
+                         nav_sections)
 
 fails = []
 
@@ -29,17 +30,34 @@ db.init_schema()
 auth_screens = dict(auth.SCREENS)
 
 # ---------- 1) الأقسام السبعة ----------
-check("سبعة أقسام بالترتيب",
-      SECTION_ORDER == [SECTION_SETTINGS, SECTION_CODES, SECTION_RAW,
-                        SECTION_READY, "الأرصدة الافتتاحية",
+check("ثمانية أقسام بالترتيب",
+      SECTION_ORDER == [SECTION_SETTINGS, SECTION_TREASURY, SECTION_CODES,
+                        SECTION_RAW, SECTION_READY, "الأرصدة الافتتاحية",
                         SECTION_PLAN, SECTION_REPORTS],
       SECTION_ORDER)
-check("القايمة فيها سبعة أقسام", len(NAV) == 7, len(NAV))
+check("القايمة فيها ثمانية أقسام", len(NAV) == 8, len(NAV))
 check("الأرصدة الافتتاحية قسم لوحدها مش تحت المخزن",
       any(sec == "الأرصدة الافتتاحية"
           and any("opening" in keys for _g, keys in groups)
           for sec, groups in NAV),
       [s for s, _g in NAV])
+
+# ---------- 1ب) الخزينة والمصروفات قسم لوحدها، مش جوه الإعدادات ----------
+CASH = {"receipts", "payments", "expenses", "partner_withdrawals", "cheques"}
+treasury = {s.key for _g, screens in dict(nav_sections())[SECTION_TREASURY]
+            for s in screens}
+settings = {s.key for _g, screens in dict(nav_sections())[SECTION_SETTINGS]
+            for s in screens}
+check("الخزينة والمصروفات فيها الخمس شاشات", CASH <= treasury, sorted(CASH - treasury))
+check("الخمس شاشات اتشالت من الإعدادات", not (CASH & settings), sorted(CASH & settings))
+check("الإعدادات فيها الإعدادات والمستخدمين والاستيراد بس",
+      settings == {"settings", "users_admin", "import"}, sorted(settings))
+check("القسم الجديد بعد الإعدادات على طول",
+      SECTION_ORDER.index(SECTION_TREASURY) == SECTION_ORDER.index(SECTION_SETTINGS) + 1,
+      SECTION_ORDER)
+check("الخمس شاشات على القسم الجديد في بيانات الشاشة",
+      all(BY_KEY[k].section == SECTION_TREASURY for k in CASH),
+      {k: BY_KEY[k].section for k in CASH})
 
 # ---------- 2) كل شاشة ظاهرة موجودة في القايمة ----------
 nav_keys = [k for _sec, groups in NAV for _g, keys in groups for k in keys]
