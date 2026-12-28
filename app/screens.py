@@ -3,8 +3,9 @@
 دي المصدر الوحيد لقايمة الشاشات. auth.SCREENS بتتبني من هنا، فشاشة
 الصلاحيات بتفضل متطابقة مع القوايم اللي المستخدم بيشوفها في البرنامج.
 
-القايمة الجانبية 6 أقسام: الإعدادات، التكويد، مخزن الخام، مخزن الجاهز،
-التخطيط، التقارير — كل مخزن فيه حركته وتسعيره وتقارير رصيده لوحده.
+القايمة الجانبية 8 أقسام: الإعدادات، الخزينة والمصروفات، التكويد، مخزن الخام،
+مخزن الجاهز، الأرصدة الافتتاحية، التخطيط، التقارير — كل مخزن فيه حركته
+وتسعيره وتقارير رصيده لوحده.
 الخيوط والتصنيع والتشكيل اتشالوا من البرنامج (شغل العميل خام ← مصبغة ← جاهز
 أو شراء جاهز على طول).
 """
@@ -12,8 +13,9 @@
 APP_NAME = "نظام تجارة الأقمشة"
 APP_TAGLINE = "تجارة الأقمشة بالجملة"
 
-# الأقسام السبعة في القايمة الجانبية بالترتيب
+# الأقسام الثمانية في القايمة الجانبية بالترتيب
 SECTION_SETTINGS = "الإعدادات"
+SECTION_TREASURY = "الخزينة والمصروفات"
 SECTION_CODES = "التكويد"
 SECTION_RAW = "مخزن الخام"
 SECTION_READY = "مخزن الجاهز"
@@ -21,12 +23,13 @@ SECTION_PLAN = "التخطيط"
 SECTION_REPORTS = "التقارير"
 SECTION_OPENING = "الأرصدة الافتتاحية"
 
-SECTION_ORDER = [SECTION_SETTINGS, SECTION_CODES, SECTION_RAW,
+SECTION_ORDER = [SECTION_SETTINGS, SECTION_TREASURY, SECTION_CODES, SECTION_RAW,
                  SECTION_READY, SECTION_OPENING, SECTION_PLAN, SECTION_REPORTS]
 
 # وصف كل قسم في الشاشة الرئيسية
 SECTION_INFO = {
-    SECTION_SETTINGS: "إعدادات البرنامج والمستخدمين والصلاحيات، والخزينة والمصروفات.",
+    SECTION_SETTINGS: "إعدادات البرنامج والمستخدمين والصلاحيات.",
+    SECTION_TREASURY: "السندات والمصروفات وسحب الشركاء والشيكات.",
     SECTION_CODES: "كل التكويد من هنا: أصناف وألوان، عملاء، موردين، مخازن، مصابغ، فروع، مناديب، خزائن، شركاء.",
     SECTION_RAW: "الخام: أمر الشراء، المرتجع، التحويل، التسوية، إعادة التقييم، البيع، وتقارير رصيده.",
     SECTION_READY: "الجاهز: أمر الشراء، استلام المصبغة، تحديث التجهيز، البيع، وتقارير رصيده.",
@@ -65,19 +68,19 @@ SCREENS = [
     Screen('import', 'الاستيراد من Excel', SECTION_SETTINGS, None, True,
            'قالب لكل نوع، معاينة وفحص، وبعدين تأكيد — كله في معاملة واحدة',
            ),
-    Screen('receipts', 'سند قبض', SECTION_SETTINGS, None, True,
+    Screen('receipts', 'سند قبض', SECTION_TREASURY, None, True,
            'تحصيل من عميل — نقدي أو بشيك يدخل الشيكات تحت التحصيل',
            ),
-    Screen('payments', 'سند صرف', SECTION_SETTINGS, None, True,
+    Screen('payments', 'سند صرف', SECTION_TREASURY, None, True,
            'دفع لمورد/مصبغة/شريك نقدي، أو خصم من المورد بدون حركة نقدية',
            ),
-    Screen('expenses', 'المصروفات', SECTION_SETTINGS, None, True,
+    Screen('expenses', 'المصروفات', SECTION_TREASURY, None, True,
            'مصروف بنوعه وخزينته (إيجار، غاز، كهرباء…)',
            ),
-    Screen('partner_withdrawals', 'سحب الشركاء', SECTION_SETTINGS, None, True,
+    Screen('partner_withdrawals', 'سحب الشركاء', SECTION_TREASURY, None, True,
            'سحب شريك من خزينة ويظهر في كشف حسابه',
            ),
-    Screen('cheques', 'الشيكات', SECTION_SETTINGS, None, True,
+    Screen('cheques', 'الشيكات', SECTION_TREASURY, None, True,
            'متابعة الشيكات: تحصيل / تظهير لمورد / ارتداد، وتنبيه الاستحقاق',
            ),
     Screen('opening', 'الأرصدة الافتتاحية', SECTION_OPENING, None, True,
@@ -233,8 +236,10 @@ BY_KEY = {s.key: s for s in SCREENS}
 NAV = [
     (SECTION_SETTINGS, [
         ("", ["settings", "users_admin", "import"]),
-        ("الخزينة والمصروفات", ["receipts", "payments", "expenses",
-                                "partner_withdrawals", "cheques"]),
+    ]),
+    (SECTION_TREASURY, [
+        ("", ["receipts", "payments", "expenses",
+              "partner_withdrawals", "cheques"]),
     ]),
     (SECTION_OPENING, [
         ("", ["opening"]),
