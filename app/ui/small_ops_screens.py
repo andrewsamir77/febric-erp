@@ -85,9 +85,11 @@ class DyeUpdateScreen(QWidget):
         head.addStretch(1)
         lay.addLayout(head)
 
+        # العنوان فوق الخانات مش جانبها: العنوان طويل، ولما يبقى في نفس السطر
+        # مع الخانات بيتقص آخره على الشاشات الضيقة.
+        lay.addWidget(QLabel("الطرف المستحق على التكلفة"))
         party_row = QHBoxLayout()
         party_row.setSpacing(8)
-        party_row.addWidget(QLabel("الطرف المستحق على التكلفة"))
         self.party_type = SearchCombo()
         self.party_type.setFixedWidth(100)
         for code, label in ops.PARTY_TYPES:
