@@ -95,10 +95,10 @@ check("عنوانها عليها", page_titles(wh) == ["تحويل بين الم
 click("تحويل بين المصابغ", "transfer_dye"); dye = win.pages.get("transfer_dye")
 check("تحويل بين المصابغ = شاشة المصابغ", isinstance(dye, DyeTransferScreen), type(dye).__name__)
 check("عنوانها عليها", page_titles(dye) == ["تحويل بين المصابغ"], page_titles(dye))
-click("تحويل الجاهز لاستكمال تجهيزه", "raw_finishing"); fin = win.pages.get("raw_finishing")
+click("تحويل الجاهز لاستكمال التجهيز", "raw_finishing"); fin = win.pages.get("raw_finishing")
 check("استكمال التجهيز صفحة لوحده", fin is not dye)
 check("وعنوانه على الشاشة",
-      page_titles(fin) == ["تحويل الجاهز لاستكمال تجهيزه"], page_titles(fin))
+      page_titles(fin) == ["تحويل الجاهز لاستكمال التجهيز"], page_titles(fin))
 
 # ---------- 3) التسعير ----------
 want = [("تسعير الخام", "pricing_raw", "raw"),

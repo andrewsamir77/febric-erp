@@ -122,7 +122,7 @@ SCREENS = [
     Screen('ret_supplier_raw', 'مرتجع للمورد — خام', SECTION_RAW, 12, True,
            'رجوع خام للمورد من اللوط اللي عند المصبغة',
            ),
-    Screen('raw_finishing', 'تحويل الجاهز لاستكمال تجهيزه', SECTION_READY, 34, True,
+    Screen('raw_finishing', 'تحويل الجاهز لاستكمال التجهيز', SECTION_READY, 34, True,
            'نقل لوط خام من مصبغة/مجهّز لجهة تانية — نفس منطق تحويل المصابغ (بلوط فرعي)',
            ),
     Screen('stock_adjustment', 'تسوية المخزون', SECTION_RAW, 30, True,
