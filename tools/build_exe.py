@@ -40,6 +40,12 @@ PYINSTALLER_ARGS = [
     "main.py",
 ]
 
+# أيقونة البرنامج: بتتحط على الـexe وعلى الاختصار في الإنستولر.
+# لو الملف مش موجود البناء بيكمّل بأيقونة PyInstaller الافتراضية.
+_ICON = os.path.join(ROOT, "build_win", "app.ico")
+if os.path.exists(_ICON):
+    PYINSTALLER_ARGS[-1:-1] = ["--icon", _ICON]
+
 PROBE = ("import importlib,sys\n"
          "missing=[]\n"
          "for m in %r:\n"
