@@ -395,7 +395,9 @@ def _wait_ready(bindir, datadir, logpath, seconds=None):
                 next_probe = time.time() + 3
         if _proc is not None and _proc.poll() is not None:
             return _probe(bindir)  # العملية قفلت — مفيش فايدة من الانتظار
-        time.sleep(1)
+        # 0.1 ثانية مش ثانية: السيرفر عادةً بيرد في أقل من نص ثانية، والثانية
+        # كاملة كانت بتضيف تأخير ثابت على كل تشغيل.
+        time.sleep(0.1)
     return _probe(bindir)
 
 

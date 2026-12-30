@@ -64,6 +64,7 @@ SUITES=(
   "test_opening.py:fabric_op"
   "test_financials.py:fabric_fin"
   "test_embedded.py:fabric_emb"
+  "test_splash.py:fabric_spl"
   "test_build_files.py:fabric_bf"
   "test_selfcheck.py:fabric_chk"
   "test_color_stage.py:fabric_cs"
