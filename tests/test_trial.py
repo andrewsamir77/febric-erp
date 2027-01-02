@@ -216,6 +216,39 @@ check("تغيير المدة لـ 14 يوم من غير كود", days_with_build
 check("تغيير المدة لـ 30 يوم من غير كود", days_with_build(30) == "30")
 check("الملف اترجع لحاله بعد الاختبار", os.path.exists(BUILD_FILE) == had)
 
+# 7) بصمة بناء قديمة على نفس الجهاز مابتخلّيش النسخة الجديدة تفتح منتهية
+#    (المشكلة اللي حصلت: نسخة مبنية جديدة فتحت وبتقول إن المدة خلصت 27-12-2026
+#    لأن بصمة بناء قديمة كانت على الجهاز).
+import hashlib as _hashlib
+import hmac as _hmac
+import json as _json
+
+
+def write_mark(store, build, first_dt):
+    payload = _json.dumps({"b": build, "f": first_dt.isoformat(timespec="seconds"),
+                           "i": "x", "s": first_dt.isoformat(timespec="seconds")},
+                          separators=(",", ":"), sort_keys=True)
+    text = payload + "|" + _hmac.new(trial._SECRET, payload.encode("utf-8"),
+                                     _hashlib.sha256).hexdigest()
+    with open(store.file, "w", encoding="utf-8") as f:
+        f.write(text)
+
+
+old_build = tempfile.mkdtemp()
+ob_store = trial.Store(old_build)
+write_mark(ob_store, "b-build-from-december", now - timedelta(days=20))
+st = trial.state(now=now, store=ob_store)
+check("بصمة بناء قديمة بتتجاهل: النسخة تبدأ 7 أيام",
+      st["days_left"] == 7 and st["expired"] is False, st)
+check("وبتتكتب بصمة البناء الجديد مكانها",
+      trial.BUILD_ID in open(ob_store.file, encoding="utf-8").read())
+
+same_build = tempfile.mkdtemp()
+sb_store = trial.Store(same_build)
+write_mark(sb_store, trial.BUILD_ID, now - timedelta(days=20))
+st = trial.state(now=now, store=sb_store)
+check("نفس البناء و20 يوم: لسه منتهية", st["expired"] is True, st)
+
 print()
 print("FAILED: " + ", ".join(fails) if fails else "ALL PASSED")
 sys.exit(1 if fails else 0)

@@ -28,6 +28,7 @@ if not exist "%PGSRC%\bin\initdb.exe" goto :no_pgsql
 
 rem Trial length is written into a python module that becomes pyc inside the exe.
 > "%ROOT%\app\trial_build.py" echo TRIAL_DAYS = %TRIAL_DAYS%
+>> "%ROOT%\app\trial_build.py" echo BUILD_ID = "b%RANDOM%-%RANDOM%"
 python -c "import importlib.util,sys;spec=importlib.util.spec_from_file_location('t',r'%ROOT%\app\trial_build.py');m=importlib.util.module_from_spec(spec);spec.loader.exec_module(m);ok=isinstance(m.TRIAL_DAYS,int) and m.TRIAL_DAYS>0;print('TRIAL_DAYS =',m.TRIAL_DAYS);sys.exit(0 if ok else 1)"
 if errorlevel 1 goto :bad_days
 

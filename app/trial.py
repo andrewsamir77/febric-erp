@@ -28,6 +28,17 @@ try:
 except Exception:
     _build_days = DEFAULT_TRIAL_DAYS
 TRIAL_DAYS = int(_build_days)
+
+# بصمة البناء: رقم بيتغيّر مع كل بناء (build.bat بيكتبه في trial_build.py).
+# أي بصمة أول تشغيل قديمة (بناء أقدم، أو تجربة على جهاز البناء) بتتجاهل، فالنسخة
+# الجديدة بتبدأ عدّها من أول تشغيل ليها. من غير الرقم ده كانت أي علامة قديمة على
+# الجهاز بتخلّي النسخة الجديدة تفتح منتهية.
+try:
+    from app.trial_build import BUILD_ID as _build_id
+except Exception:
+    _build_id = "dev"
+BUILD_ID = str(_build_id)
+
 _SECRET = b"algehanytex-demo-2026-7b1f0c4a9d2e"
 _APP_DIR = "AlGehanyTex"
 _REG_KEY = r"Software\AlGehanyTex\Demo"
@@ -51,8 +62,8 @@ def _sign(payload):
 
 
 def _pack(first_run, install_id, seen):
-    payload = json.dumps({"f": first_run, "i": install_id, "s": seen},
-                         separators=(",", ":"), sort_keys=True)
+    payload = json.dumps({"b": BUILD_ID, "f": first_run, "i": install_id,
+                          "s": seen}, separators=(",", ":"), sort_keys=True)
     return payload + "|" + _sign(payload)
 
 
@@ -64,7 +75,8 @@ def _unpack(text):
         return None
     try:
         data = json.loads(payload)
-        return (str(data["f"]), str(data["i"]), str(data["s"]))
+        return (str(data.get("b", "")), str(data["f"]), str(data["i"]),
+                str(data["s"]))
     except Exception:
         return None
 
@@ -191,11 +203,13 @@ def _state(now, store, app_store):
     marks = []
     for st in stores:
         got = st.read()
-        if got is None:
+        # بصمة بناء تانية = مش بتاعتنا: بناء أقدم أو تجربة على جهاز البناء.
+        # بنتجاهلها ونبدأ عدّ من جديد بدل ما النسخة تفتح منتهية.
+        if got is None or got[0] != BUILD_ID:
             continue
         try:
-            marks.append((datetime.fromisoformat(got[0]),
-                          datetime.fromisoformat(got[2]), got))
+            marks.append((datetime.fromisoformat(got[1]),
+                          datetime.fromisoformat(got[3]), got))
         except Exception:
             continue
 
@@ -208,7 +222,7 @@ def _state(now, store, app_store):
         seen_s = first_s
     else:
         first, _, got = min(marks, key=lambda m: m[0])
-        first_s, install_id, seen_s = got
+        _build, first_s, install_id, seen_s = got
         seen = max([m[1] for m in marks] + [datetime.fromisoformat(seen_s)])
         if now > seen:
             seen = now
@@ -218,6 +232,8 @@ def _state(now, store, app_store):
 
     tampered = now < seen - timedelta(days=1)
     end = first + timedelta(days=TRIAL_DAYS)
+    # الأيام الكاملة الفاضلة (زي ما الشاشة بتعرضها): أول يوم بيظهر 6 لأن
+    # اللحظة اللي بعد أول تشغيل بتبقى 6.99 يوم، والاختبار بيقفل الرقم ده.
     left = (end - now).days if end > now else 0
     return {
         "first_run": first,
