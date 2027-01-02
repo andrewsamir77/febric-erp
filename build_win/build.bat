@@ -54,6 +54,13 @@ if not exist "%DIST%\pgdata_template\PG_VERSION" goto :bad_template
 
 rem Safety gate: the shipped folder must not contain a live cluster or trial state.
 if exist "%DIST%\pgsql\data" goto :dirty
+rem Version stamp in the shipped folder: which commit this build came from.
+set "COMMIT=unknown"
+for /f %%i in ('git rev-parse --short HEAD 2^>nul') do set "COMMIT=%%i"
+> "%DIST%\VERSION.txt" echo AlGehanyTex demo build
+>> "%DIST%\VERSION.txt" echo commit: %COMMIT%
+>> "%DIST%\VERSION.txt" echo built: %DATE% %TIME%
+>> "%DIST%\VERSION.txt" echo trial: %TRIAL_DAYS% days from the first run
 echo demo > "%DIST%\trial.flag"
 rem If the built app was run from dist, a trial mark is written inside it.
 rem That mark must not ship, or the client trial starts at the build date.
